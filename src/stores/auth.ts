@@ -195,6 +195,14 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         if (!profile?.salt) throw new Error("User profile not found");
 
         const masterKey = await EncryptionService.deriveMasterKey(pin, profile.salt);
+        // Saved items are encrypted with the key of the first PIN. A different
+        // PIN would make them unreadable, so this is only for first-time setup.
+        if (
+          profile.pin_verification &&
+          !(await EncryptionService.verifyPin(profile.pin_verification, masterKey))
+        ) {
+          throw new Error("Changing the master PIN is not supported yet");
+        }
         const pinVerification = await EncryptionService.createPinVerification(masterKey);
         await DatabaseService.updatePinVerification(user.id, pinVerification);
 

@@ -36,7 +36,7 @@ async function fillAccount(userId = "user-1") {
   await DatabaseService.createCategory(userId, "Unused", "bg-blue-500", key);
   const at = "2026-01-02T03:04:05.000Z";
   const bank = await DatabaseService.createItem(family.id, {
-    vaultId: family.id, categoryId: bills.id, type: "LOGIN", name: "Bank", isFavorite: true,
+    vaultId: family.id, categoryId: bills.id, type: "LOGIN", name: "Bank", isFavorite: true, folder: "Money",
     notes: 'line 1\nline 2, "quoted"', lastUpdated: at,
     data: { username: "joe", password: 'p,"w', totp: "ABC", passwordExpiryInterval: 90 },
   } as any, key);
@@ -107,6 +107,7 @@ describe.each([
     const before = await readAccount("user-1", key);
     expect(before.items).toHaveLength(3);
     expect(before.items[0].files).toHaveLength(2);
+    expect(before.items[0].folder).toBe("Money");
 
     const newKey = await newAccount();
     const result = await restoreAll(await read(blob));
@@ -127,8 +128,8 @@ it("holds no readable data in encrypted backups", async () => {
     const zip = await (await import("jszip")).default.loadAsync(await blob.arrayBuffer());
     for (const entry of Object.values(zip.files)) {
       if (entry.dir) continue;
-      const text = await entry.async("string");
-      for (const secret of ["Family", "Bills", "photo.png", "Dear Zo", 'p,"w']) {
+      const text = `${entry.name} ${await entry.async("string")}`;
+      for (const secret of ["Family", "Bills", "Money", "photo.png", "Dear Zo", 'p,"w']) {
         expect(text).not.toContain(secret);
       }
     }

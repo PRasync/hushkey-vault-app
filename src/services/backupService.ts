@@ -81,11 +81,11 @@ class BackupService {
         blob = await HushKeyBackupService.create(data, pin!);
       } else if (format === "zip") {
         blob = await ZIPService.createPasswordProtectedZip(
-          await this.toZipEntries(data),
+          await this.toZipEntries(data, false),
           password!
         );
       } else if (format === "raw_zip") {
-        blob = await ZIPService.createZip(await this.toZipEntries(data));
+        blob = await ZIPService.createZip(await this.toZipEntries(data, true));
       } else {
         blob = await ZIPService.createZip(await this.toCsvEntries(data));
       }
@@ -195,15 +195,22 @@ class BackupService {
     return entries;
   }
 
-  /** The CSV files, plus backup.json with every field, plus the attachments */
-  private async toZipEntries(data: BackupData): Promise<ZipEntry[]> {
+  /**
+   * The CSV files, plus backup.json with every field, plus the attachments.
+   * Names inside a ZIP are never encrypted, so an encrypted ZIP must leave the
+   * names of the attachments out. backup.json holds them.
+   */
+  private async toZipEntries(
+    data: BackupData,
+    withFileNames: boolean
+  ): Promise<ZipEntry[]> {
     const { contents, ...rest } = data;
     const entries = await this.toCsvEntries(data);
     entries.push({ name: "backup.json", content: JSON.stringify(rest) });
     for (const { id, name } of data.files) {
       const safeName = name.replace(/[/\\]/g, "_");
       entries.push({
-        name: `attachments/${id}/${safeName}`,
+        name: withFileNames ? `attachments/${id}/${safeName}` : `attachments/${id}`,
         content: contents.get(id)!,
       });
     }

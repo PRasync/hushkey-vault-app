@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import EncryptionService from "./encryption";
 
 class ZIPService {
   async createZip(
@@ -67,7 +68,7 @@ class ZIPService {
     result.set(new Uint8Array(encryptedData), salt.length + iv.length);
 
     // Convert to base64 for storage in ZIP
-    return btoa(String.fromCharCode(...result));
+    return EncryptionService.toBase64(result);
   }
 
   async decryptZip(

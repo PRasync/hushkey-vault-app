@@ -1,6 +1,7 @@
 import { Item, ItemType, Vault, UserProfile, LogEntry } from '../../types';
 
 export const INITIAL_USER: UserProfile = {
+  id: "",
   name: "Alex Sterling",
   email: "alex.sterling@example.com",
   avatar: "AS",

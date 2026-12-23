@@ -43,6 +43,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     groupItemsByCategory: false,
     categories: DEFAULT_CATEGORIES,
     accentColor: 'violet',
+    themePattern: 'none',
     notifications: DEFAULT_NOTIFICATION_SETTINGS
 };
 

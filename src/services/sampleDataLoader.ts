@@ -2,6 +2,8 @@
  * Sample Data Loader - Inserts demo vault items for new users during onboarding.
  */
 
+import { ItemType } from "../../types";
+import type { Item } from "../../types";
 import DatabaseService from "./database";
 
 const SAMPLE_VAULT_NAME = "Personal";
@@ -21,40 +23,40 @@ export async function loadSampleData(userId: string, masterKey: Uint8Array): Pro
 
   // Sample login
   await DatabaseService.createItem(vault.id, {
-    type: "login",
+    type: ItemType.LOGIN,
     name: "GitHub",
     data: {
       username: "your-username",
       password: "sample-password-123",
       url: "https://github.com",
-      notes: "Sample login — replace with your real credentials",
-    },
+    } as Item["data"],
+    notes: "Sample login — replace with your real credentials",
     isFavorite: true,
     lastUpdated: now,
   }, masterKey);
 
   // Sample secure note
   await DatabaseService.createItem(vault.id, {
-    type: "note",
+    type: ItemType.NOTE,
     name: "Welcome to HushKey",
     data: {
       content: "This is a sample secure note. Your notes are encrypted end-to-end and only you can read them.",
-    },
+    } as Item["data"],
     isFavorite: false,
     lastUpdated: now,
   }, masterKey);
 
   // Sample card
   await DatabaseService.createItem(vault.id, {
-    type: "card",
+    type: ItemType.CARD,
     name: "Sample Credit Card",
     data: {
-      cardholderName: "Your Name",
+      holderName: "Your Name",
       number: "4111111111111111",
       expiry: "12/28",
       cvv: "123",
-      notes: "Sample card — replace with your real card details",
-    },
+    } as Item["data"],
+    notes: "Sample card — replace with your real card details",
     isFavorite: false,
     lastUpdated: now,
   }, masterKey);

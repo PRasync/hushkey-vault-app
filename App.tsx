@@ -259,9 +259,8 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
             if (m && y)
               expiryDate = new Date(2000 + parseInt(y), parseInt(m) - 1);
           }
-          if (i.data.validTill || i.data.expiryDate) {
-            const dStr = i.data.validTill || i.data.expiryDate;
-            if (dStr && !isNaN(Date.parse(dStr))) expiryDate = new Date(dStr);
+          if (i.data.validTill && !isNaN(Date.parse(i.data.validTill))) {
+            expiryDate = new Date(i.data.validTill);
           }
           if (expiryDate) {
             const diffTime = expiryDate.getTime() - now.getTime();

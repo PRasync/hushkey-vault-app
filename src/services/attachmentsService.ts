@@ -66,7 +66,7 @@ class AttachmentsService {
     try {
       // Read file as ArrayBuffer
       const arrayBuffer = await file.arrayBuffer();
-      let fileData = new Uint8Array(arrayBuffer);
+      let fileData: Uint8Array = new Uint8Array(arrayBuffer);
 
       // Compress if beneficial
       const compressed = pako.deflate(fileData);

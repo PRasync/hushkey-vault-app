@@ -147,7 +147,13 @@ class EncryptionService {
    * Convert Uint8Array to Base64
    */
   toBase64(bytes: Uint8Array): string {
-    return btoa(String.fromCharCode(...Array.from(bytes)));
+    // Convert in chunks: too many arguments at once throws a RangeError
+    const CHUNK = 0x8000;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
   }
 
   /**

@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
 import { Lock, Eye, EyeOff, AlertCircle, Copy, Check, Shield, Clock, User, CreditCard, Wifi, Globe, StickyNote, Landmark, Database, Server, Terminal, IdCard, FileText } from 'lucide-react'
 import { useShareStore } from '../stores/shareStore'
-import { Item, ItemType } from '../../types'
+import { parseShareLink } from '../utils/shareLink'
 
 const getDetailedError = (error: string): { title: string; message: string } => {
   const lowerError = error.toLowerCase()
@@ -85,7 +84,8 @@ const formatExpiryTime = (dateString: string): { text: string; isUrgent: boolean
 }
 
 const ShareAccess: React.FC = () => {
-  const { token } = useParams<{ token: string }>()
+  // The router decodes the path, so read the original link
+  const { token, key } = parseShareLink(window.location.href)
   const { fetchShareMetadata, verifyPasswordAndDecrypt, recordShareAccess } = useShareStore()
 
   const [password, setPassword] = useState('')
@@ -110,10 +110,6 @@ const ShareAccess: React.FC = () => {
       setLoading(false)
       return
     }
-
-    const fullHash = window.location.href
-    const secondHashIndex = fullHash.indexOf('#', fullHash.indexOf('#') + 1)
-    const key = secondHashIndex > -1 ? fullHash.substring(secondHashIndex + 1) : null
 
     if (!key) {
       setError('Invalid share link - missing encryption key')
@@ -343,6 +339,78 @@ const ShareAccess: React.FC = () => {
     </div>
   )
 
+  const isVault = shareMetadata?.share_type === 'vault'
+  const vaultItems: any[] = Array.isArray(data.items) ? data.items : []
+
+  // prefix keeps "copied" marks apart when a vault shows many items
+  const renderFields = (item: any, prefix = '') => (
+    <>
+        {/* LOGIN fields */}
+        {item.data?.username && <FieldDisplay label="Username" value={item.data.username} field={`${prefix}username`} />}
+        {item.data?.password && <PasswordField label="Password" value={item.data.password} field={`${prefix}password`} />}
+        {item.data?.url && <LinkField label="Website URL" value={item.data.url} field={`${prefix}url`} />}
+        
+        {/* CARD fields */}
+        {item.data?.holderName && <FieldDisplay label="Cardholder Name" value={item.data.holderName} field={`${prefix}holderName`} />}
+        {item.data?.number && <FieldDisplay label="Card Number" value={item.data.number} field={`${prefix}number`} />}
+        {item.data?.expiry && <FieldDisplay label="Expiry" value={item.data.expiry} field={`${prefix}expiry`} />}
+        {item.data?.cvv && <PasswordField label="CVV" value={item.data.cvv} field={`${prefix}cvv`} />}
+        {item.data?.pin && <PasswordField label="PIN" value={item.data.pin} field={`${prefix}pin`} />}
+        
+        {/* WIFI fields */}
+        {item.data?.ssid && <FieldDisplay label="Network Name (SSID)" value={item.data.ssid} field={`${prefix}ssid`} />}
+        {item.data?.securityType && <FieldDisplay label="Security Type" value={item.data.securityType} field={`${prefix}securityType`} />}
+        
+        {/* BANK fields */}
+        {item.data?.bankName && <FieldDisplay label="Bank Name" value={item.data.bankName} field={`${prefix}bankName`} />}
+        {item.data?.accountNumber && <FieldDisplay label="Account Number" value={item.data.accountNumber} field={`${prefix}accountNumber`} />}
+        {item.data?.ifsc && <FieldDisplay label="IFSC/IBAN" value={item.data.ifsc} field={`${prefix}ifsc`} />}
+        {item.data?.swift && <FieldDisplay label="SWIFT/BIC" value={item.data.swift} field={`${prefix}swift`} />}
+        
+        {/* DATABASE fields */}
+        {item.data?.host && <FieldDisplay label="Host" value={item.data.host} field={`${prefix}host`} />}
+        {item.data?.port && <FieldDisplay label="Port" value={item.data.port} field={`${prefix}port`} />}
+        {item.data?.databaseName && <FieldDisplay label="Database Name" value={item.data.databaseName} field={`${prefix}databaseName`} />}
+        
+        {/* SERVER fields */}
+        {item.data?.ip && <FieldDisplay label="IP Address" value={item.data.ip} field={`${prefix}ip`} />}
+        {item.data?.hostname && <FieldDisplay label="Hostname" value={item.data.hostname} field={`${prefix}hostname`} />}
+        
+        {/* SSH_KEY fields */}
+        {item.data?.publicKey && <FieldDisplay label="Public Key" value={item.data.publicKey} field={`${prefix}publicKey`} multiline />}
+        {item.data?.privateKey && <PasswordField label="Private Key" value={item.data.privateKey} field={`${prefix}privateKey`} multiline />}
+        {item.data?.passphrase && <PasswordField label="Passphrase" value={item.data.passphrase} field={`${prefix}passphrase`} />}
+        
+        {/* ID_CARD fields */}
+        {item.data?.idName && <FieldDisplay label="ID Name" value={item.data.idName} field={`${prefix}idName`} />}
+        {item.data?.fullName && <FieldDisplay label="Full Name" value={item.data.fullName} field={`${prefix}fullName`} />}
+        {item.data?.validTill && <FieldDisplay label="Valid Till" value={item.data.validTill} field={`${prefix}validTill`} />}
+        
+        {/* IDENTITY fields */}
+        {item.data?.firstName && <FieldDisplay label="First Name" value={item.data.firstName} field={`${prefix}firstName`} />}
+        {item.data?.lastName && <FieldDisplay label="Last Name" value={item.data.lastName} field={`${prefix}lastName`} />}
+        {item.data?.email && <FieldDisplay label="Email" value={item.data.email} field={`${prefix}email`} />}
+        {item.data?.phone && <FieldDisplay label="Phone" value={item.data.phone} field={`${prefix}phone`} />}
+        {item.data?.address1 && <FieldDisplay label="Address" value={item.data.address1} field={`${prefix}address1`} />}
+        
+        {/* NOTE fields */}
+        {item.data?.content && (
+          <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Content</label>
+            <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed font-mono text-xs sm:text-sm">{item.data.content}</p>
+          </div>
+        )}
+        
+        {/* Common notes field */}
+        {item.notes && (
+          <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
+            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Notes</label>
+            <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed text-sm">{item.notes}</p>
+          </div>
+        )}
+    </>
+  )
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 flex flex-col">
       <header className="p-3 sm:p-6 border-b border-gray-800 bg-gray-950/50 backdrop-blur-sm">
@@ -371,7 +439,7 @@ const ShareAccess: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4 gap-1 text-xs sm:text-sm text-gray-400">
                     <span className="flex items-center gap-1">
                       <User size={12} className="sm:w-3.5 sm:h-3.5" />
-                      Shared {data.type}
+                      Shared {isVault ? `vault · ${vaultItems.length} item${vaultItems.length === 1 ? '' : 's'}` : data.type}
                     </span>
                     {data.createdAt && (
                       <span className="flex items-center gap-1">
@@ -421,68 +489,25 @@ const ShareAccess: React.FC = () => {
           </div>
 
           <div className="p-3 sm:p-6 space-y-3 sm:space-y-4">
-            {/* LOGIN fields */}
-            {data.data?.username && <FieldDisplay label="Username" value={data.data.username} field="username" />}
-            {data.data?.password && <PasswordField label="Password" value={data.data.password} field="password" />}
-            {data.data?.url && <LinkField label="Website URL" value={data.data.url} field="url" />}
-            
-            {/* CARD fields */}
-            {data.data?.holderName && <FieldDisplay label="Cardholder Name" value={data.data.holderName} field="holderName" />}
-            {data.data?.number && <FieldDisplay label="Card Number" value={data.data.number} field="number" />}
-            {data.data?.expiry && <FieldDisplay label="Expiry" value={data.data.expiry} field="expiry" />}
-            {data.data?.cvv && <PasswordField label="CVV" value={data.data.cvv} field="cvv" />}
-            {data.data?.pin && <PasswordField label="PIN" value={data.data.pin} field="pin" />}
-            
-            {/* WIFI fields */}
-            {data.data?.ssid && <FieldDisplay label="Network Name (SSID)" value={data.data.ssid} field="ssid" />}
-            {data.data?.securityType && <FieldDisplay label="Security Type" value={data.data.securityType} field="securityType" />}
-            
-            {/* BANK fields */}
-            {data.data?.bankName && <FieldDisplay label="Bank Name" value={data.data.bankName} field="bankName" />}
-            {data.data?.accountNumber && <FieldDisplay label="Account Number" value={data.data.accountNumber} field="accountNumber" />}
-            {data.data?.ifsc && <FieldDisplay label="IFSC/IBAN" value={data.data.ifsc} field="ifsc" />}
-            {data.data?.swift && <FieldDisplay label="SWIFT/BIC" value={data.data.swift} field="swift" />}
-            
-            {/* DATABASE fields */}
-            {data.data?.host && <FieldDisplay label="Host" value={data.data.host} field="host" />}
-            {data.data?.port && <FieldDisplay label="Port" value={data.data.port} field="port" />}
-            {data.data?.databaseName && <FieldDisplay label="Database Name" value={data.data.databaseName} field="databaseName" />}
-            
-            {/* SERVER fields */}
-            {data.data?.ip && <FieldDisplay label="IP Address" value={data.data.ip} field="ip" />}
-            {data.data?.hostname && <FieldDisplay label="Hostname" value={data.data.hostname} field="hostname" />}
-            
-            {/* SSH_KEY fields */}
-            {data.data?.publicKey && <FieldDisplay label="Public Key" value={data.data.publicKey} field="publicKey" multiline />}
-            {data.data?.privateKey && <PasswordField label="Private Key" value={data.data.privateKey} field="privateKey" multiline />}
-            {data.data?.passphrase && <PasswordField label="Passphrase" value={data.data.passphrase} field="passphrase" />}
-            
-            {/* ID_CARD fields */}
-            {data.data?.idName && <FieldDisplay label="ID Name" value={data.data.idName} field="idName" />}
-            {data.data?.fullName && <FieldDisplay label="Full Name" value={data.data.fullName} field="fullName" />}
-            {data.data?.validTill && <FieldDisplay label="Valid Till" value={data.data.validTill} field="validTill" />}
-            
-            {/* IDENTITY fields */}
-            {data.data?.firstName && <FieldDisplay label="First Name" value={data.data.firstName} field="firstName" />}
-            {data.data?.lastName && <FieldDisplay label="Last Name" value={data.data.lastName} field="lastName" />}
-            {data.data?.email && <FieldDisplay label="Email" value={data.data.email} field="email" />}
-            {data.data?.phone && <FieldDisplay label="Phone" value={data.data.phone} field="phone" />}
-            {data.data?.address1 && <FieldDisplay label="Address" value={data.data.address1} field="address1" />}
-            
-            {/* NOTE fields */}
-            {data.data?.content && (
-              <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Content</label>
-                <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed font-mono text-xs sm:text-sm">{data.data.content}</p>
-              </div>
-            )}
-            
-            {/* Common notes field */}
-            {data.notes && (
-              <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Notes</label>
-                <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed text-sm">{data.notes}</p>
-              </div>
+            {isVault ? (
+              vaultItems.length > 0 ? (
+                <>
+                  {data.notes && renderFields({ notes: data.notes }, 'vault-')}
+                  {vaultItems.map((item, index) => (
+                    <details key={index} className="bg-gray-900 border border-gray-800 rounded-lg">
+                      <summary className="cursor-pointer p-3 sm:p-4 text-sm sm:text-base font-medium text-white">
+                        {item.name}
+                        <span className="ml-2 text-xs text-gray-500">{item.type}</span>
+                      </summary>
+                      <div className="p-3 sm:p-4 pt-0 sm:pt-0 space-y-3">{renderFields(item, `${index}-`)}</div>
+                    </details>
+                  ))}
+                </>
+              ) : (
+                <p className="text-sm text-gray-400">This link was made with an older version and has no items. Ask the sender for a new link.</p>
+              )
+            ) : (
+              renderFields(data)
             )}
           </div>
 

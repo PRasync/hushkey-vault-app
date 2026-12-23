@@ -110,6 +110,7 @@ const db = new HushkeyDB();
 class IndexedDBService {
   private masterKey: Uint8Array | null = null;
   private userId: string | null = null;
+  private lastQueuedAt = 0;
 
   /**
    * Set master key for encryption
@@ -307,6 +308,9 @@ class IndexedDBService {
    */
   async queueChange(action: 'CREATE' | 'UPDATE' | 'DELETE', entityType: 'vault' | 'item' | 'category', entityId: string, data: any): Promise<void> {
     const userId = this.userId;
+    // The queue is sorted by time, so no two changes may share a timestamp
+    this.lastQueuedAt = Math.max(Date.now(), this.lastQueuedAt + 1);
+    const timestamp = new Date(this.lastQueuedAt).toISOString();
     const dataEncrypted = await this.encryptForDB(data);
     await db.syncQueue.add({
       id: crypto.randomUUID(),
@@ -315,7 +319,7 @@ class IndexedDBService {
       entityType,
       entityId,
       dataEncrypted,
-      timestamp: new Date().toISOString()
+      timestamp
     });
   }
 

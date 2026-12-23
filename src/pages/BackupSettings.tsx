@@ -20,12 +20,11 @@ import BackupOptionCard from "../components/BackupOptionCard";
 
 const BackupSettings: React.FC = () => {
   const navigate = useNavigate();
-  const { isBackingUp, isRestoring, progress, createBackup, restoreBackup } =
-    useBackupStore();
+  const { isBackingUp, progress, createBackup } = useBackupStore();
 
   const [activeTab, setActiveTab] = useState<"backup" | "import">("backup");
 
-  const [selectedFormat, setSelectedFormat] = useState<"hkb" | "csv" | "zip">(
+  const [selectedFormat, setSelectedFormat] = useState<"hkb" | "zip">(
     "hkb"
   );
 
@@ -34,7 +33,6 @@ const BackupSettings: React.FC = () => {
     "raw_csv"
   );
 
-  const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [zipPassword, setZipPassword] = useState("");
   const [hkbPin, setHkbPin] = useState("");
   const [alert, setAlert] = useState<{
@@ -70,11 +68,7 @@ const BackupSettings: React.FC = () => {
     const formatToUse = isRaw ? exportFormat : selectedFormat;
 
     // Check for unencrypted formats
-    if (
-      formatToUse === "csv" ||
-      formatToUse === "raw_csv" ||
-      formatToUse === "raw_zip"
-    ) {
+    if (formatToUse === "raw_csv" || formatToUse === "raw_zip") {
       setPendingBackupArgs({ isRaw });
       setShowSecurityWarning(true);
       return;
@@ -109,11 +103,10 @@ const BackupSettings: React.FC = () => {
     }
 
     try {
-      const blob = await createBackup({
-        format: formatToUse as any,
+      const { blob, missingFiles } = await createBackup({
+        format: formatToUse,
         password: formatToUse === "zip" ? zipPassword : undefined,
         pin: formatToUse === "hkb" ? hkbPin : undefined,
-        includeAttachments: formatToUse === "raw_zip",
       });
 
       const url = window.URL.createObjectURL(blob);
@@ -126,25 +119,21 @@ const BackupSettings: React.FC = () => {
         .replace("T", "-")
         .replace(":", "");
 
-      let ext = "zip";
-      if (formatToUse === "hkb") ext = "hkb";
-      else if (formatToUse === "csv") ext = "csv";
-      if (
-        formatToUse === "raw_csv" ||
-        formatToUse === "raw_zip" ||
-        formatToUse === "csv"
-      )
-        ext = "zip";
-
-      if (formatToUse === "csv") ext = "csv";
-
+      const ext = formatToUse === "hkb" ? "hkb" : "zip";
       a.download = `hushkey-export-${date}.${ext}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
 
-      setAlert({ type: "success", message: "Export created successfully!" });
+      setAlert(
+        missingFiles.length > 0
+          ? {
+              type: "warning",
+              message: `Backup created, but these attachments could not be read: ${missingFiles.join(", ")}`,
+            }
+          : { type: "success", message: "Backup created successfully!" }
+      );
       setZipPassword("");
       setHkbPin("");
       loadInfo();
@@ -305,7 +294,7 @@ const BackupSettings: React.FC = () => {
                   <BackupOptionCard
                     id="hkb"
                     title="HushKey Backup"
-                    description="Encrypted, portable format. Best for full restore."
+                    description="Encrypted. Holds vaults, items, categories and attachments."
                     icon={<Shield size={24} />}
                     selected={selectedFormat === "hkb"}
                     onSelect={(id) => setSelectedFormat(id as any)}
@@ -314,7 +303,7 @@ const BackupSettings: React.FC = () => {
                   <BackupOptionCard
                     id="zip"
                     title="Encrypted ZIP"
-                    description="Password-protected archive containing CSV files."
+                    description="Password-protected. Same content, plus CSV files."
                     icon={<Archive size={24} />}
                     selected={selectedFormat === "zip"}
                     onSelect={(id) => setSelectedFormat(id as any)}
@@ -394,12 +383,12 @@ const BackupSettings: React.FC = () => {
               </div>
 
               <p className="text-gray-400 text-sm mb-8 leading-relaxed">
-                Restore your data from a previous HushKey backup file (.hkb) or
-                an encrypted ZIP.
+                Restore vaults, items, categories and attachments from a HushKey
+                backup (.hkb) or a ZIP.
                 <br />
                 <br />
-                <span className="text-yellow-500">Warning:</span> Restoring may
-                overwrite existing items with the same ID.
+                Restoring adds copies. It never changes what is already in your
+                account. App settings and the trash are not restored.
               </p>
 
               <button

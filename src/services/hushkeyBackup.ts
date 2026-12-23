@@ -1,6 +1,12 @@
+import JSZip from "jszip";
 import EncryptionService from "./encryption";
 import { Item, Vault, Category, UserSettings } from "../../types";
 
+/**
+ * The .hkb file.
+ * 1.0 and 2.0: a JSON file (HKBFormat).
+ * 3.0: a ZIP with that JSON as backup.json, and each attachment as files/{id}.
+ */
 export interface HKBFormat {
   version: string;
   timestamp: string;
@@ -12,8 +18,16 @@ export interface HKBFormat {
     items: string;
     categories: string;
     settings: string;
+    files?: string; // New in V3
   };
   integrity: string;
+}
+
+export interface BackupFile {
+  id: string;
+  itemId: string;
+  name: string;
+  mimeType: string;
 }
 
 export interface BackupData {
@@ -21,164 +35,138 @@ export interface BackupData {
   items: Item[];
   categories: Category[];
   settings: UserSettings | null;
+  files: BackupFile[];
+  /** Content of each file by id. A file without content could not be read. */
+  contents: Map<string, Uint8Array>;
 }
 
 class HushKeyBackupService {
-  private readonly VERSION = "2.0"; // Bumped version
+  private readonly VERSION = "3.0";
 
-  // Version 2.0: Portable Backup
   // 1. Generate random Transient Key (32 bytes)
-  // 2. Encrypt Data with Transient Key
+  // 2. Encrypt Data and files with Transient Key
   // 3. Derive Key from PIN + Salt
   // 4. Encrypt Transient Key with PIN-Key -> Wrapped Key
   // 5. Store Wrapped Key, Salt, Data
-
-  async create(
-    data: BackupData,
-    pin: string // Need PIN to encrypt the key
-  ): Promise<HKBFormat> {
-    const salt = await EncryptionService.generateSalt();
+  async create(data: BackupData, pin: string): Promise<Blob> {
+    const salt = EncryptionService.generateSalt();
     const pinKey = await EncryptionService.deriveMasterKey(pin, salt);
-    const pinHash = await this.hashKey(pinKey); // For verification
-
-    // Generate transient key for data encryption
-    const transientKey = await EncryptionService.generateKey();
-
-    // Encrypt data with transient key
-    const vaultsEncrypted = await EncryptionService.encryptObject(
-      data.vaults,
-      transientKey
-    );
-    const itemsEncrypted = await EncryptionService.encryptObject(
-      data.items,
-      transientKey
-    );
-    const categoriesEncrypted = await EncryptionService.encryptObject(
-      data.categories,
-      transientKey
-    );
-    const settingsEncrypted = await EncryptionService.encryptObject(
-      data.settings,
-      transientKey
-    );
-
-    // Wrap the transient key with PIN key
-    // Encrypt the raw bytes of the transient key
-    const wrappedKey = await EncryptionService.encrypt(
-      JSON.stringify(Array.from(transientKey)),
-      pinKey
-    );
+    const transientKey = EncryptionService.generateKey();
+    const encrypt = (part: unknown) =>
+      EncryptionService.encryptObject(part, transientKey);
 
     const hkb: HKBFormat = {
       version: this.VERSION,
       timestamp: new Date().toISOString(),
       salt,
-      pinHash,
-      wrappedKey,
+      pinHash: await this.hashKey(pinKey),
+      wrappedKey: await EncryptionService.encrypt(
+        JSON.stringify(Array.from(transientKey)),
+        pinKey
+      ),
       data: {
-        vaults: vaultsEncrypted,
-        items: itemsEncrypted,
-        categories: categoriesEncrypted,
-        settings: settingsEncrypted,
+        vaults: await encrypt(data.vaults),
+        items: await encrypt(data.items),
+        categories: await encrypt(data.categories),
+        settings: await encrypt(data.settings),
+        files: await encrypt(data.files),
       },
       integrity: "",
     };
-
     hkb.integrity = await this.generateIntegrityHash(hkb);
-    return hkb;
+
+    const zip = new JSZip();
+    zip.file("backup.json", JSON.stringify(hkb));
+    for (const [id, content] of data.contents) {
+      zip.file(
+        `files/${id}`,
+        await EncryptionService.encryptBinary(content, transientKey)
+      );
+    }
+    return zip.generateAsync({ type: "blob" });
   }
 
-  async restore(
-    hkb: HKBFormat,
+  /**
+   * Open a backup of any version.
+   * Version 1 needs the master key of the account that made it.
+   */
+  async read(
+    file: Blob,
     pin: string,
     masterKey?: Uint8Array
   ): Promise<BackupData> {
-    const isValid = await this.verifyIntegrity(hkb);
-    if (!isValid) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b; // "PK"
+    let hkb: HKBFormat;
+    let zip: JSZip | null = null;
+    try {
+      zip = isZip ? await JSZip.loadAsync(bytes) : null;
+      hkb = JSON.parse(
+        zip
+          ? await zip.file("backup.json")!.async("string")
+          : new TextDecoder().decode(bytes)
+      );
+    } catch {
+      throw new Error("This is not a HushKey backup, or the file is damaged");
+    }
+
+    if (!(await this.verifyIntegrity(hkb))) {
       throw new Error("Backup file integrity check failed");
     }
 
-    let decryptKey: Uint8Array;
+    const key = await this.getDataKey(hkb, pin, masterKey);
+    const decrypt = <T>(part: string) =>
+      EncryptionService.decryptObject<T>(part, key);
 
-    if (hkb.version === "2.0" && hkb.wrappedKey) {
-      // V2: Derive PIN key -> Unwrap Transient Key
-      const pinKey = await EncryptionService.deriveMasterKey(pin, hkb.salt);
-      const pinHash = await this.hashKey(pinKey);
-
-      if (pinHash !== hkb.pinHash) {
-        throw new Error("Invalid PIN");
-      }
-
-      const transientKeyJson = await EncryptionService.decrypt(
-        hkb.wrappedKey,
-        pinKey
-      );
-      const transientKeyArray = JSON.parse(transientKeyJson) as number[];
-      decryptKey = new Uint8Array(transientKeyArray);
-    } else {
-      // V1: Legacy, uses Master Key directly (if provided)
-      // Or V1 might have reused PIN logic if masterKey was derived from PIN.
-      // Current codebase passed 'masterKey' to restore.
-      if (!masterKey) {
-        // Try deriving from PIN as fallback for V1 if it matches current account logic
-        // But V1 HKB stores data encrypted with the ACCOUNT'S master key.
-        // Correct V1 restore requires the Account Master Key.
-        throw new Error(
-          "This is a legacy backup requiring the Master Key. Please unlock deeply to restore."
+    const files = hkb.data.files
+      ? await decrypt<BackupFile[]>(hkb.data.files)
+      : [];
+    const contents = new Map<string, Uint8Array>();
+    for (const { id } of files) {
+      const entry = zip?.file(`files/${id}`);
+      if (!entry) continue;
+      try {
+        contents.set(
+          id,
+          await EncryptionService.decryptBinary(
+            await entry.async("uint8array"),
+            key
+          )
         );
+      } catch (error) {
+        console.error(`Cannot read file ${id} in the backup:`, error);
       }
-      decryptKey = masterKey;
     }
 
-    const vaults = await EncryptionService.decryptObject<Vault[]>(
-      hkb.data.vaults,
-      decryptKey
-    );
-    const items = await EncryptionService.decryptObject<Item[]>(
-      hkb.data.items,
-      decryptKey
-    );
-    const categories = await EncryptionService.decryptObject<Category[]>(
-      hkb.data.categories,
-      decryptKey
-    );
-    const settings = await EncryptionService.decryptObject<UserSettings>(
-      hkb.data.settings,
-      decryptKey
-    );
-
-    return { vaults, items, categories, settings };
+    return {
+      vaults: await decrypt<Vault[]>(hkb.data.vaults),
+      items: await decrypt<Item[]>(hkb.data.items),
+      categories: await decrypt<Category[]>(hkb.data.categories),
+      settings: await decrypt<UserSettings | null>(hkb.data.settings),
+      files,
+      contents,
+    };
   }
 
-  async validatePIN(hkb: HKBFormat, pin: string): Promise<boolean> {
-    try {
-      const derivedKey = await EncryptionService.deriveMasterKey(pin, hkb.salt);
-      const derivedHash = await this.hashKey(derivedKey);
-      return derivedHash === hkb.pinHash;
-    } catch (error) {
-      return false;
-    }
-  }
-
-  async validateFile(file: File): Promise<boolean> {
-    try {
-      const content = await file.text();
-      const hkb = JSON.parse(content) as HKBFormat;
-
-      if (
-        !hkb.version ||
-        !hkb.data ||
-        !hkb.integrity ||
-        !hkb.salt ||
-        !hkb.pinHash
-      ) {
-        return false;
+  private async getDataKey(
+    hkb: HKBFormat,
+    pin: string,
+    masterKey?: Uint8Array
+  ): Promise<Uint8Array> {
+    if (!hkb.wrappedKey) {
+      // V1 is encrypted with the master key of the account
+      if (!masterKey) {
+        throw new Error("Unlock your vault to open this old backup");
       }
-
-      return await this.verifyIntegrity(hkb);
-    } catch (error) {
-      return false;
+      return masterKey;
     }
+    const pinKey = await EncryptionService.deriveMasterKey(pin, hkb.salt);
+    if ((await this.hashKey(pinKey)) !== hkb.pinHash) {
+      throw new Error("Invalid PIN");
+    }
+    return new Uint8Array(
+      JSON.parse(await EncryptionService.decrypt(hkb.wrappedKey, pinKey))
+    );
   }
 
   private async generateIntegrityHash(hkb: HKBFormat): Promise<string> {

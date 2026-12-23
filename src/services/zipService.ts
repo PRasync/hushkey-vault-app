@@ -1,10 +1,15 @@
 import JSZip from "jszip";
 import EncryptionService from "./encryption";
 
+export interface ZipEntry {
+  name: string;
+  content: string | Uint8Array;
+}
+
+export type ZipContents = Record<string, Uint8Array>;
+
 class ZIPService {
-  async createZip(
-    files: { name: string; content: string | Blob }[]
-  ): Promise<Blob> {
+  async createZip(files: ZipEntry[]): Promise<Blob> {
     const zip = new JSZip();
 
     for (const file of files) {
@@ -20,102 +25,69 @@ class ZIPService {
     return zipBlob;
   }
 
+  /**
+   * Encrypt each file, then put it in the ZIP as {name}.enc:
+   * base64 of salt (16) + IV (12) + encrypted content.
+   */
   async createPasswordProtectedZip(
-    files: { name: string; content: string }[],
+    files: ZipEntry[],
     password: string
   ): Promise<Blob> {
-    const zip = new JSZip();
-
-    // Encrypt each file content before adding to ZIP
-    for (const file of files) {
-      const encrypted = await this.encryptString(file.content, password);
-      zip.file(file.name + ".enc", encrypted);
-    }
-
-    // Generate ZIP without additional encryption
-    const zipBlob = await zip.generateAsync({
-      type: "blob",
-      compression: "DEFLATE",
-      compressionOptions: { level: 9 },
-    });
-
-    return zipBlob;
-  }
-
-  private async encryptString(
-    content: string,
-    password: string
-  ): Promise<string> {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(content);
-
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    const passwordKey = await this.deriveKey(password, salt);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await this.deriveKey(password, salt);
 
-    const encryptedData = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      passwordKey,
-      data
-    );
-
-    // Combine salt + IV + encrypted data
-    const result = new Uint8Array(
-      salt.length + iv.length + encryptedData.byteLength
-    );
-    result.set(salt, 0);
-    result.set(iv, salt.length);
-    result.set(new Uint8Array(encryptedData), salt.length + iv.length);
-
-    // Convert to base64 for storage in ZIP
-    return EncryptionService.toBase64(result);
-  }
-
-  async decryptZip(
-    zipBlob: Blob,
-    password: string
-  ): Promise<{ [key: string]: string }> {
-    const zip = new JSZip();
-    await zip.loadAsync(zipBlob);
-
-    const decryptedFiles: { [key: string]: string } = {};
-
-    for (const [filename, file] of Object.entries(zip.files)) {
-      if (!file.dir && filename.endsWith(".enc")) {
-        const encryptedContent = await file.async("string");
-        const decrypted = await this.decryptString(encryptedContent, password);
-        const originalName = filename.replace(".enc", "");
-        decryptedFiles[originalName] = decrypted;
-      }
+    const encrypted: ZipEntry[] = [];
+    for (const { name, content } of files) {
+      const data =
+        typeof content === "string" ? new TextEncoder().encode(content) : content;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const body = new Uint8Array(
+        await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data)
+      );
+      const result = new Uint8Array(28 + body.length);
+      result.set(salt, 0);
+      result.set(iv, 16);
+      result.set(body, 28);
+      encrypted.push({
+        name: `${name}.enc`,
+        content: EncryptionService.toBase64(result),
+      });
     }
-
-    return decryptedFiles;
+    return this.createZip(encrypted);
   }
 
-  private async decryptString(
-    encryptedBase64: string,
-    password: string
-  ): Promise<string> {
-    // Decode from base64
-    const encryptedData = Uint8Array.from(atob(encryptedBase64), (c) =>
-      c.charCodeAt(0)
-    );
+  /** Read every file in a ZIP that is not encrypted. */
+  async readZip(zipBlob: Blob): Promise<ZipContents> {
+    const zip = await JSZip.loadAsync(await zipBlob.arrayBuffer());
+    const contents: ZipContents = {};
+    for (const file of Object.values(zip.files)) {
+      if (!file.dir) contents[file.name] = await file.async("uint8array");
+    }
+    return contents;
+  }
 
-    // Extract salt (16 bytes) + IV (12 bytes) + ciphertext
-    const salt = encryptedData.slice(0, 16);
-    const iv = encryptedData.slice(16, 28);
-    const data = encryptedData.slice(28);
+  /** Read every file in a ZIP made by createPasswordProtectedZip. */
+  async decryptZip(zipBlob: Blob, password: string): Promise<ZipContents> {
+    const contents: ZipContents = {};
+    // Older versions used a new salt for each file
+    const keys = new Map<string, CryptoKey>();
 
-    const passwordKey = await this.deriveKey(password, salt);
-
-    const decryptedData = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv },
-      passwordKey,
-      data
-    );
-
-    const decoder = new TextDecoder();
-    return decoder.decode(decryptedData);
+    for (const [name, content] of Object.entries(await this.readZip(zipBlob))) {
+      if (!name.endsWith(".enc")) continue;
+      const data = EncryptionService.fromBase64(new TextDecoder().decode(content));
+      const salt = data.slice(0, 16);
+      const saltId = salt.join();
+      const key = keys.get(saltId) ?? (await this.deriveKey(password, salt));
+      keys.set(saltId, key);
+      contents[name.slice(0, -".enc".length)] = new Uint8Array(
+        await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: data.slice(16, 28) },
+          key,
+          data.slice(28)
+        )
+      );
+    }
+    return contents;
   }
 
   private async deriveKey(

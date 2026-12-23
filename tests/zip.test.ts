@@ -6,6 +6,8 @@ it("makes and opens an encrypted ZIP with 1 MB of text", async () => {
   const zip = await ZIPService.createPasswordProtectedZip(
     [{ name: "items_login.csv", content }], "zip-password"
   );
-  expect(await ZIPService.decryptZip(zip, "zip-password")).toEqual({ "items_login.csv": content });
+  const opened = await ZIPService.decryptZip(zip, "zip-password");
+  expect(Object.keys(opened)).toEqual(["items_login.csv"]);
+  expect(new TextDecoder().decode(opened["items_login.csv"])).toBe(content);
   await expect(ZIPService.decryptZip(zip, "wrong")).rejects.toThrow();
 });

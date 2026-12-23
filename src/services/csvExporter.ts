@@ -1,6 +1,72 @@
 import { Item, ItemType, Vault, Category } from "../../types";
 import EncryptionService from "./encryption";
 
+/** The CSV column of each item field */
+const COLUMNS: Partial<Record<ItemType, Record<string, string>>> = {
+  [ItemType.LOGIN]: {
+    username: "Username",
+    password: "Password",
+    url: "URL",
+    totp: "TOTP Secret",
+  },
+  [ItemType.CARD]: {
+    holderName: "Cardholder Name",
+    number: "Card Number",
+    cvv: "CVV",
+    pin: "PIN",
+  },
+  [ItemType.IDENTITY]: {
+    email: "Email",
+    phone: "Phone",
+    address1: "Address",
+    city: "City",
+    state: "State",
+    postalCode: "Zip",
+    country: "Country",
+    passportNumber: "Passport",
+    licenseNumber: "License",
+  },
+  [ItemType.NOTE]: { content: "Content" },
+  [ItemType.WIFI]: {
+    ssid: "SSID",
+    password: "Password",
+    securityType: "Security Type",
+  },
+  [ItemType.BANK]: {
+    bankName: "Bank Name",
+    accountNumber: "Account Number",
+    branch: "Routing Number",
+    accountType: "Account Type",
+    ifsc: "IBAN",
+    swift: "SWIFT",
+  },
+  [ItemType.DATABASE]: {
+    dbType: "Type",
+    host: "Host",
+    port: "Port",
+    databaseName: "Database Name",
+    username: "Username",
+    password: "Password",
+  },
+  [ItemType.SERVER]: {
+    hostname: "Host",
+    ip: "IP Address",
+    username: "Username",
+    password: "Password",
+  },
+  [ItemType.SSH_KEY]: {
+    privateKey: "Private Key",
+    publicKey: "Public Key",
+    passphrase: "Passphrase",
+  },
+  [ItemType.ID_CARD]: {
+    cardTitle: "ID Type",
+    idName: "ID Number",
+    fullName: "Full Name",
+    validTill: "Expiry Date",
+  },
+};
+
 class CSVExporter {
   private escapeCSV(value: any): string {
     if (value === null || value === undefined) return "";
@@ -155,7 +221,7 @@ class CSVExporter {
         this.escapeCSV(item.name),
         this.escapeCSV(
           data.firstName
-            ? `${data.firstName} ${data.lastName}`
+            ? [data.firstName, data.lastName].filter(Boolean).join(" ")
             : data.fullName || ""
         ),
         this.escapeCSV(data.email),
@@ -491,47 +557,69 @@ class CSVExporter {
     return rows.join("\n");
   }
 
-  async parse(csv: string): Promise<any[]> {
-    const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length === 0) return [];
+  /** Read CSV text. Values in quotes can hold commas, quotes and new lines. */
+  parse(csv: string): Record<string, string>[] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let value = "";
+    let inQuotes = false;
 
-    const headers = this.parseCSVLine(lines[0]);
-    const result = [];
+    const endValue = () => {
+      row.push(value);
+      value = "";
+    };
+    const endRow = () => {
+      endValue();
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    };
 
-    for (let i = 1; i < lines.length; i++) {
-      const currentLine = this.parseCSVLine(lines[i]);
-      if (currentLine.length === headers.length) {
-        const obj: any = {};
-        for (let j = 0; j < headers.length; j++) {
-          obj[headers[j]] = currentLine[j];
-        }
-        result.push(obj);
-      }
+    for (let i = 0; i < csv.length; i++) {
+      const char = csv[i];
+      if (inQuotes) {
+        if (char !== '"') value += char;
+        else if (csv[i + 1] === '"') value += csv[++i];
+        else inQuotes = false;
+      } else if (char === '"') inQuotes = true;
+      else if (char === ",") endValue();
+      else if (char === "\n") endRow();
+      else if (char !== "\r") value += char;
     }
-    return result;
+    endRow();
+
+    const [headers, ...records] = rows;
+    return records.map((record) =>
+      Object.fromEntries(headers.map((header, i) => [header, record[i] ?? ""]))
+    );
   }
 
-  private parseCSVLine(text: string): string[] {
-    const result: string[] = [];
-    let start = 0;
-    let inQuotes = false;
-    for (let i = 0; i < text.length; i++) {
-      if (text[i] === '"') {
-        inQuotes = !inQuotes;
-      } else if (text[i] === "," && !inQuotes) {
-        let val = text.substring(start, i);
-        if (val.startsWith('"') && val.endsWith('"'))
-          val = val.slice(1, -1).replace(/""/g, '"');
-        result.push(val);
-        start = i + 1;
+  /** Build items from a CSV made by exportByType. */
+  parseItems(csv: string, type: ItemType): Item[] {
+    return this.parse(csv).map((row) => {
+      const data = {} as Record<string, any> & Item["data"];
+      for (const [field, header] of Object.entries(COLUMNS[type] ?? {})) {
+        if (row[header]) data[field] = row[header];
       }
-    }
-    let lastVal = text.substring(start);
-    if (lastVal.startsWith('"') && lastVal.endsWith('"'))
-      lastVal = lastVal.slice(1, -1).replace(/""/g, '"');
-    result.push(lastVal);
-
-    return result;
+      if (type === ItemType.CARD && row["Expiry Month"]) {
+        data.expiry = `${row["Expiry Month"]}/${row["Expiry Year"]}`;
+      }
+      if (type === ItemType.IDENTITY && row["Full Name"]) {
+        const [first, ...rest] = row["Full Name"].split(" ");
+        data.firstName = first;
+        data.lastName = rest.join(" ");
+      }
+      return {
+        id: crypto.randomUUID(),
+        type,
+        name: row["Name"],
+        notes: row["Notes"] || undefined,
+        vaultId: row["Vault"],
+        categoryId: row["Category"] || undefined,
+        isFavorite: row["Favorite"] === "true",
+        lastUpdated: row["Updated"] || new Date().toISOString(),
+        data,
+      };
+    });
   }
 
   async exportByType(items: Item[], type: ItemType): Promise<string> {

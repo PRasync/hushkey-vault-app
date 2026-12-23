@@ -132,7 +132,6 @@ export default defineConfig(({ mode }) => {
           manualChunks: {
             "vendor-react": ["react", "react-dom", "react-router-dom"],
             "vendor-supabase": ["@supabase/supabase-js"],
-            "vendor-aws": ["@aws-sdk/client-s3", "@aws-sdk/s3-request-presigner"],
             "vendor-charts": ["recharts"],
             "vendor-crypto": ["dexie", "pako", "jszip"],
             "vendor-ui": ["lucide-react", "qrcode.react"],

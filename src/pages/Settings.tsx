@@ -802,11 +802,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [currentPin, setCurrentPin] = useState("");
-  const [newPin, setNewPin] = useState("");
-  const [confirmPin, setConfirmPin] = useState("");
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [showPinModal, setShowPinModal] = useState(false);
   const [showClearDataModal, setShowClearDataModal] = useState(false);
   const [clearDataConfirmText, setClearDataConfirmText] = useState("");
   const [isDangerZoneOpen, setIsDangerZoneOpen] = useState(false);
@@ -962,30 +958,6 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
     }
   };
 
-  const handleChangePin = async () => {
-    if (newPin !== confirmPin) {
-      alert("PINs do not match");
-      return;
-    }
-    if (newPin.length !== 6) {
-      alert("PIN must be 6 digits");
-      return;
-    }
-    setIsLoading(true);
-    try {
-      await useAuthStore.getState().setupMasterPin(newPin);
-      alert("PIN changed successfully");
-      setShowPinModal(false);
-      setCurrentPin("");
-      setNewPin("");
-      setConfirmPin("");
-    } catch (err: any) {
-      alert("Error changing PIN: " + err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   return (
     <ModalLayout title="My Profile" onClose={onClose} maxWidth="max-w-lg">
       <div className="p-6 space-y-6">
@@ -1054,18 +1026,12 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        <div className="grid gap-3 pt-2">
           <button
             className="py-2.5 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors border border-gray-700"
             onClick={() => setShowPasswordModal(true)}
           >
             Change Password
-          </button>
-          <button
-            className="py-2.5 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors border border-gray-700"
-            onClick={() => setShowPinModal(true)}
-          >
-            Change Master PIN
           </button>
         </div>
 
@@ -1110,63 +1076,6 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 </button>
                 <button
                   onClick={handleChangePassword}
-                  disabled={isLoading}
-                  className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
-                >
-                  {isLoading ? "Saving..." : "Save"}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {showPinModal && (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-            onClick={() => setShowPinModal(false)}
-          >
-            <div
-              className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md p-6 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h4 className="text-lg font-bold text-white">
-                Change Master PIN
-              </h4>
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">
-                  New PIN (6 digits)
-                </label>
-                <input
-                  type="password"
-                  maxLength={6}
-                  value={newPin}
-                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
-                  className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1.5">
-                  Confirm PIN
-                </label>
-                <input
-                  type="password"
-                  maxLength={6}
-                  value={confirmPin}
-                  onChange={(e) =>
-                    setConfirmPin(e.target.value.replace(/\D/g, ""))
-                  }
-                  className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none"
-                />
-              </div>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setShowPinModal(false)}
-                  className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleChangePin}
                   disabled={isLoading}
                   className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
                 >

@@ -8,6 +8,8 @@ import { supabase } from "../supabaseClient";
 import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
+import SyncService from "../services/syncService";
+import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import { SoundService } from "../services/soundService";
 import { processInBatches } from "../utils/batchUtils";
@@ -68,11 +70,16 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
     try {
       if (navigator.onLine) {
         // Online: Fetch from server and rebuild IndexedDB
-        const allItems = vaultId
+        const pending = await SyncService.getPending("item");
+        const serverItems = vaultId
           ? await DatabaseService.getItems(vaultId, masterKey)
           : await DatabaseService.getAllItems(user.id, masterKey);
 
-        const items = allItems.filter((i) => !i.deletedAt);
+        const items = SyncService.applyPending(
+          serverItems,
+          pending,
+          itemFromChange
+        ).filter((i) => !i.deletedAt && (!vaultId || i.vaultId === vaultId));
 
         // Rebuild IndexedDB cache with encrypted data
         const itemRecords = await processInBatches(items, async (i) => ({
@@ -207,29 +214,8 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
       updatedAt: timestamp,
     });
 
-    // 3. Sync to server in background (fire and forget)
-    if (navigator.onLine) {
-      DatabaseService.createItem(vaultId, itemData, masterKey, itemId)
-        .then(() => {
-          DatabaseService.logActivity(
-            user.id,
-            "CREATE",
-            `Created ${item.type} item: ${item.name}`
-          );
-        })
-        .catch(async (error) => {
-          console.log("Item creation failed, queuing for sync");
-          await IndexedDBService.queueChange("CREATE", "item", itemId, {
-            vaultId,
-            ...itemData,
-          });
-        });
-    } else {
-      await IndexedDBService.queueChange("CREATE", "item", itemId, {
-        vaultId,
-        ...itemData,
-      });
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("CREATE", "item", itemId, { ...itemData, vaultId });
 
     return item;
   },
@@ -266,27 +252,12 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
       });
     }
 
-    // 3. Sync to server in background
-    if (navigator.onLine && user) {
-      DatabaseService.updateItem(itemId, updates, masterKey)
-        .then(() => {
-          DatabaseService.logActivity(
-            user.id,
-            "UPDATE",
-            `Updated item: ${updates.name || itemId}`
-          );
-        })
-        .catch(async (error) => {
-          console.log("Item update failed, queuing for sync");
-          await IndexedDBService.queueChange("UPDATE", "item", itemId, updates);
-        });
-    } else {
-      await IndexedDBService.queueChange("UPDATE", "item", itemId, updates);
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("UPDATE", "item", itemId, updates);
   },
 
   async deleteItem(itemId: string) {
-    const { user, masterKey } = useAuthStore.getState();
+    const { masterKey } = useAuthStore.getState();
     if (!masterKey) return;
 
     const timestamp = new Date().toISOString();
@@ -314,29 +285,8 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
       });
     }
 
-    // 3. Sync to server in background
-    if (navigator.onLine && user) {
-      DatabaseService.deleteItem(itemId)
-        .then(() => {
-          DatabaseService.logActivity(
-            user.id,
-            "DELETE",
-            `Moved item to trash: ${itemId}`
-          );
-        })
-        .catch(async (error) => {
-          console.log("Item deletion failed, queuing for sync");
-          await IndexedDBService.queueChange("DELETE", "item", itemId, {});
-        });
-    } else {
-      const existingQueue = await IndexedDBService.getSyncQueue();
-      const alreadyQueued = existingQueue.some(
-        (q) => q.entityId === itemId && q.action === "DELETE"
-      );
-      if (!alreadyQueued) {
-        await IndexedDBService.queueChange("DELETE", "item", itemId, {});
-      }
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("DELETE", "item", itemId);
   },
 
   async toggleFavorite(itemId: string) {
@@ -352,6 +302,7 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
 
     set({ isLoading: true });
     try {
+      const pending = await SyncService.getPending("vault");
       if (navigator.onLine) {
         const vaults = await DatabaseService.getVaults(user.id, masterKey);
 
@@ -362,7 +313,14 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
           itemCount: countMap[v.id] ?? 0,
         }));
 
-        set({ vaults: vaultsWithCounts, isLoading: false });
+        set({
+          vaults: SyncService.applyPending(
+            vaultsWithCounts,
+            pending,
+            vaultFromChange
+          ),
+          isLoading: false,
+        });
       } else {
         // Offline: Load from IndexedDB
         const cachedVaults = await IndexedDBService.getVaults(user.id);
@@ -386,7 +344,10 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
                 ? await EncryptionService.decrypt(v.notesEncrypted, masterKey)
                 : undefined,
           }));
-        set({ vaults, isLoading: false });
+        set({
+          vaults: SyncService.applyPending<Vault>(vaults, pending, vaultFromChange),
+          isLoading: false,
+        });
       }
     } catch (error) {
       console.error("Failed to load vaults:", error);
@@ -434,7 +395,6 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
 
     try {
       // Process sync queue first
-      const SyncService = (await import("../services/syncService")).default;
       await SyncService.processSyncQueue();
 
       // Then reload from server to rebuild IndexedDB
@@ -461,14 +421,8 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
 
 // Listen for online/offline events
 if (typeof window !== "undefined") {
-  window.addEventListener("online", async () => {
+  window.addEventListener("online", () => {
     useItemStore.getState().setOnlineStatus(true);
-    try {
-      const SyncService = (await import("../services/syncService")).default;
-      await SyncService.processSyncQueue();
-    } catch (error) {
-      console.error("Sync failed:", error);
-    }
   });
 
   window.addEventListener("offline", () => {

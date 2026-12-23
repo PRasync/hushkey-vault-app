@@ -195,13 +195,21 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         if (!profile?.salt) throw new Error("User profile not found");
 
         const masterKey = await EncryptionService.deriveMasterKey(pin, profile.salt);
+        // Saved items are encrypted with the key of the first PIN. A different
+        // PIN would make them unreadable, so this is only for first-time setup.
+        if (
+          profile.pin_verification &&
+          !(await EncryptionService.verifyPin(profile.pin_verification, masterKey))
+        ) {
+          throw new Error("Changing the master PIN is not supported yet");
+        }
         const pinVerification = await EncryptionService.createPinVerification(masterKey);
         await DatabaseService.updatePinVerification(user.id, pinVerification);
 
         await SecureMemoryService.initializeWrappingKey();
         const wrappedMasterKey = await SecureMemoryService.wrapMasterKey(masterKey);
         await IntegrityCheckerService.initialize(masterKey);
-        IndexedDBService.setMasterKey(masterKey);
+        IndexedDBService.setMasterKey(masterKey, user.id);
 
         let settings = await DatabaseService.getUserSettings(user.id);
         if (!settings) {
@@ -254,7 +262,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
           await SecureMemoryService.initializeWrappingKey();
           await IntegrityCheckerService.initialize(masterKey);
-          IndexedDBService.setMasterKey(masterKey);
+          IndexedDBService.setMasterKey(masterKey, user.id);
           const wrappedMasterKey = await SecureMemoryService.wrapMasterKey(masterKey);
 
           let settings = await IndexedDBService.getSettings(user.id);
@@ -331,7 +339,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
           const masterKey = await SecureMemoryService.unwrapMasterKey(wrappedMasterKey);
           await IntegrityCheckerService.initialize(masterKey);
-          IndexedDBService.setMasterKey(masterKey);
+          IndexedDBService.setMasterKey(masterKey, user.id);
 
           let settings = await IndexedDBService.getSettings(user.id);
           let userName = null;
@@ -498,7 +506,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             try {
               const masterKey = await SecureMemoryService.unwrapMasterKey(state.wrappedMasterKey);
               await IntegrityCheckerService.initialize(masterKey);
-              IndexedDBService.setMasterKey(masterKey);
+              IndexedDBService.setMasterKey(masterKey, state.user.id);
               set({ masterKey, isLoading: false });
             } catch {
               get().lock();

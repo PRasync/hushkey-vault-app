@@ -111,7 +111,7 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
 
         // 2. Derive master key from PIN + stored salt
         const masterKey = await EncryptionService.deriveMasterKey(pin, salt);
-        IndexedDBService.setMasterKey(masterKey);
+        IndexedDBService.setMasterKey(masterKey, userId);
 
         // 3. Save encrypted name
         if (formData.name.trim()) {

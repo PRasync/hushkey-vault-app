@@ -731,25 +731,17 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
 // --- Main App Logic ---
 
-const AppRoutes = () => {
+export const AppRoutes = () => {
   const appView = useAuthRedirect();
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Allow share route without authentication - check BEFORE any redirects
-  // Note: With HashRouter, location.pathname contains the route path (e.g., "/share/token")
-  // The encryption key is stored in window.location.hash after the route
-  if (location.pathname.startsWith("/share/")) {
-    return (
-      <React.Suspense fallback={null}>
-        <Routes>
-          <Route path="/share/:token" element={<ShareAccess />} />
-        </Routes>
-      </React.Suspense>
-    );
-  }
+  // Share links work without signing in.
+  // With HashRouter, location.pathname is the route path (e.g., "/share/token")
+  const isShareRoute = location.pathname.startsWith("/share/");
 
   useEffect(() => {
+    if (isShareRoute) return;
     if (appView === "app" && location.pathname === "/") {
       // Just unlocked — push into the app
       navigate("/vaults", { replace: true });
@@ -757,7 +749,22 @@ const AppRoutes = () => {
       // Locked/signed-out — collapse history to root so back button can't reach vault pages
       navigate("/", { replace: true });
     }
-  }, [appView, location.pathname, navigate]);
+  }, [appView, isShareRoute, location.pathname, navigate]);
+
+  // Keep this below all hooks: React needs the same hooks on every render
+  if (isShareRoute) {
+    return (
+      <React.Suspense fallback={null}>
+        <Routes>
+          {/* key: start clean when another link opens in the same tab */}
+          <Route
+            path="/share/:token"
+            element={<ShareAccess key={location.pathname + location.hash} />}
+          />
+        </Routes>
+      </React.Suspense>
+    );
+  }
 
   if (appView === "login") return <React.Suspense fallback={null}><LoginV2 /></React.Suspense>;
   if (appView === "onboarding") return <React.Suspense fallback={null}><OnboardingFlow onDone={() => {}} /></React.Suspense>;

@@ -8,6 +8,8 @@ import { supabase } from "../supabaseClient";
 import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
+import SyncService from "../services/syncService";
+import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import type { Vault, Item, Category } from "../../types";
 import { processInBatches } from "../utils/batchUtils";
@@ -66,16 +68,21 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
     set({ isLoading: true });
 
     try {
+      const pending = await SyncService.getPending("vault");
       if (navigator.onLine) {
         // Online: Fetch from server and rebuild IndexedDB
-        const vaults = await DatabaseService.getVaults(user.id, masterKey);
+        const serverVaults = await DatabaseService.getVaults(user.id, masterKey);
         // Optimize: Fetch all counts in one go
         const countsMap = await DatabaseService.getVaultItemCounts(user.id);
 
-        const vaultsWithCounts = vaults.map((v) => ({
-          ...v,
-          itemCount: countsMap[v.id] || 0,
-        }));
+        const vaultsWithCounts = SyncService.applyPending(
+          serverVaults.map((v) => ({
+            ...v,
+            itemCount: countsMap[v.id] || 0,
+          })),
+          pending,
+          vaultFromChange
+        );
 
         // Rebuild IndexedDB cache with encrypted data
         const vaultRecords = await processInBatches(vaultsWithCounts, async (v) => ({
@@ -125,7 +132,10 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
                 : undefined,
               deletedAt: v.deletedAt,
           }));
-        set({ vaults, isLoading: false });
+        set({
+          vaults: SyncService.applyPending<Vault>(vaults, pending, vaultFromChange),
+          isLoading: false,
+        });
       }
     } catch (error) {
       console.error("Failed to load vaults:", error);
@@ -182,33 +192,13 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
       updatedAt: timestamp,
     });
 
-    // 3. Sync to server in background
-    if (navigator.onLine) {
-      DatabaseService.createVault(
-        user.id,
-        name,
-        icon,
-        masterKey,
-        description,
-        notes,
-        vaultId
-      ).catch(async (error) => {
-        console.log("Vault creation failed, queuing for sync");
-        await IndexedDBService.queueChange("CREATE", "vault", vaultId, {
-          name,
-          icon,
-          description,
-          notes,
-        });
-      });
-    } else {
-      await IndexedDBService.queueChange("CREATE", "vault", vaultId, {
-        name,
-        icon,
-        description,
-        notes,
-      });
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("CREATE", "vault", vaultId, {
+      name,
+      icon,
+      description,
+      notes,
+    });
   },
 
   async updateVault(vaultId: string, updates: Partial<Vault>) {
@@ -248,22 +238,8 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
       });
     }
 
-    // 3. Sync to server in background
-    if (navigator.onLine) {
-      DatabaseService.updateVault(vaultId, updates, masterKey).catch(
-        async (error) => {
-          console.log("Vault update failed, queuing for sync");
-          await IndexedDBService.queueChange(
-            "UPDATE",
-            "vault",
-            vaultId,
-            updates
-          );
-        }
-      );
-    } else {
-      await IndexedDBService.queueChange("UPDATE", "vault", vaultId, updates);
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("UPDATE", "vault", vaultId, updates);
   },
 
   async deleteVault(vaultId: string) {
@@ -299,33 +275,8 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
       });
     }
 
-    // 3. Sync to server in background
-    if (navigator.onLine && user) {
-      DatabaseService.deleteVault(vaultId)
-        .then(async () => {
-          await supabase
-            .from("items")
-            .update({ is_deleted: true, deleted_at: timestamp })
-            .eq("vault_id", vaultId);
-          await DatabaseService.logActivity(
-            user.id,
-            "DELETE",
-            "Moved vault to trash"
-          );
-        })
-        .catch(async (error) => {
-          console.log("Vault deletion failed, queuing for sync");
-          await IndexedDBService.queueChange("DELETE", "vault", vaultId, {});
-        });
-    } else {
-      const existingQueue = await IndexedDBService.getSyncQueue();
-      const alreadyQueued = existingQueue.some(
-        (q) => q.entityId === vaultId && q.action === "DELETE"
-      );
-      if (!alreadyQueued) {
-        await IndexedDBService.queueChange("DELETE", "vault", vaultId, {});
-      }
-    }
+    // 3. Queue and sync to server in background
+    await SyncService.push("DELETE", "vault", vaultId);
   },
 
   async restoreVault(vaultId: string) {
@@ -431,9 +382,15 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
     try {
       if (navigator.onLine) {
         // Online: Fetch from server and rebuild IndexedDB
-        const items = vaultId
+        const pending = await SyncService.getPending("item");
+        const serverItems = vaultId
           ? await DatabaseService.getItems(vaultId, masterKey)
           : await DatabaseService.getAllItems(user.id, masterKey);
+        const items = SyncService.applyPending(
+          serverItems,
+          pending,
+          itemFromChange
+        ).filter((i) => !vaultId || i.vaultId === vaultId);
 
         // Rebuild IndexedDB cache with encrypted data
         const itemRecords = await processInBatches(items, async (i) => ({
@@ -862,7 +819,6 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
 
     try {
       // Process sync queue first
-      const SyncService = (await import("../services/syncService")).default;
       await SyncService.processSyncQueue();
 
       // Then reload from server to rebuild IndexedDB
@@ -886,14 +842,8 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
 
 // Listen for online/offline events
 if (typeof window !== "undefined") {
-  window.addEventListener("online", async () => {
+  window.addEventListener("online", () => {
     useVaultStore.getState().setOnlineStatus(true);
-    try {
-      const SyncService = (await import("../services/syncService")).default;
-      await SyncService.processSyncQueue();
-    } catch (error) {
-      console.error("Sync failed:", error);
-    }
   });
 
   window.addEventListener("offline", () => {

@@ -3,6 +3,7 @@ import { X, Copy, Clock, Check, QrCode, ShieldCheck, Scan, Lock, AlertCircle, Ey
 import { Item, Vault } from '../../types';
 import { useShareStore } from '../stores/shareStore';
 import { useAuthStore } from '../stores/auth';
+import { buildVaultShare, EMPTY_VAULT } from '../services/vaultShare';
 import { QRCodeSVG } from 'qrcode.react';
 
 interface ShareModalProps {
@@ -61,10 +62,11 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
     setError('')
 
     try {
+      const content = type === 'vault' ? await buildVaultShare(item as Vault, masterKey) : item
       const { token, key } = await createShare(
         user.id,
         type,
-        item,
+        content,
         masterKey,
         {
           itemId: type === 'item' ? item.id : undefined,
@@ -82,7 +84,8 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
       setShareUrl(url)
       setShareKey(key)
     } catch (err) {
-      setError('Failed to create share')
+      const isEmptyVault = err instanceof Error && err.message === EMPTY_VAULT
+      setError(isEmptyVault ? EMPTY_VAULT : 'Failed to create share')
       console.error(err)
     } finally {
       setIsGenerating(false)
@@ -133,6 +136,9 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
                 <div>
                   <h4 className="text-sm font-bold text-primary-200">Secure Sharing</h4>
                   <p className="text-xs text-primary-300/70 mt-1">Generate an encrypted link to share this {type} securely with anyone.</p>
+                  {type === 'vault' && (
+                    <p className="text-xs text-amber-300/90 mt-1">The link shows every item in this vault, including passwords. Later changes are not added.</p>
+                  )}
                 </div>
               </div>
 

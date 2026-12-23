@@ -4,7 +4,7 @@ import { useVaultStore } from '../stores/vaultStore';
 
 const SyncStatus: React.FC = () => {
   const { isOnline } = useVaultStore();
-  const [syncStatus, setSyncStatus] = useState({ pending: 0, syncing: false });
+  const [syncStatus, setSyncStatus] = useState({ pending: 0, failed: 0, syncing: false });
   const [lastSync, setLastSync] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -59,7 +59,11 @@ const SyncStatus: React.FC = () => {
         className="flex items-center gap-2 px-3 py-1.5 bg-orange-900/20 border border-orange-500/30 rounded-lg text-orange-400 text-xs hover:bg-orange-900/30 transition-colors"
       >
         <AlertCircle size={14} />
-        <span>{syncStatus.pending} pending</span>
+        <span>
+          {syncStatus.failed > 0
+            ? `${syncStatus.pending} not synced · Retry`
+            : `${syncStatus.pending} pending`}
+        </span>
       </button>
     );
   }

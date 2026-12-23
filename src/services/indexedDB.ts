@@ -57,8 +57,15 @@ interface SyncQueueRecord {
   action: 'CREATE' | 'UPDATE' | 'DELETE';
   entityType: 'vault' | 'item' | 'category';
   entityId: string;
-  data: any;
   timestamp: string;
+  /** Owner of the change. Missing on entries queued by older versions. */
+  userId?: string;
+  /** The change itself, encrypted with the master key */
+  dataEncrypted?: string;
+  /** Unencrypted change, only on entries queued by older versions */
+  data?: any;
+  /** Failed tries so far */
+  attempts?: number;
 }
 
 class HushkeyDB extends Dexie {
@@ -102,12 +109,17 @@ const db = new HushkeyDB();
 
 class IndexedDBService {
   private masterKey: Uint8Array | null = null;
+  private userId: string | null = null;
 
   /**
    * Set master key for encryption
    */
-  setMasterKey(key: Uint8Array): void {
+  setMasterKey(key: Uint8Array, userId: string): void {
     this.masterKey = key;
+    this.userId = userId;
+    this.encryptOldQueue(key.slice(), userId).catch((error) =>
+      console.error('Failed to encrypt old sync queue:', error)
+    );
   }
 
   /**
@@ -294,21 +306,62 @@ class IndexedDBService {
    * Queue a change for sync when back online
    */
   async queueChange(action: 'CREATE' | 'UPDATE' | 'DELETE', entityType: 'vault' | 'item' | 'category', entityId: string, data: any): Promise<void> {
+    const userId = this.userId;
+    const dataEncrypted = await this.encryptForDB(data);
     await db.syncQueue.add({
       id: crypto.randomUUID(),
+      userId: userId ?? undefined,
       action,
       entityType,
       entityId,
-      data,
+      dataEncrypted,
       timestamp: new Date().toISOString()
     });
   }
 
   /**
-   * Get pending sync queue
+   * Get pending sync queue of the current user, oldest first
    */
   async getSyncQueue(): Promise<SyncQueueRecord[]> {
-    return await db.syncQueue.orderBy('timestamp').toArray();
+    const queue = await db.syncQueue.orderBy('timestamp').toArray();
+    return queue.filter((change) => !change.userId || change.userId === this.userId);
+  }
+
+  async getSyncQueueItem(id: string): Promise<SyncQueueRecord | undefined> {
+    return await db.syncQueue.get(id);
+  }
+
+  /**
+   * Decrypt the content of a queued change
+   */
+  async readChange(change: SyncQueueRecord, key: Uint8Array): Promise<any> {
+    if (!change.dataEncrypted) return change.data ?? {};
+    return await EncryptionService.decryptObject(change.dataEncrypted, key);
+  }
+
+  /**
+   * Record a failed try. Returns the number of failed tries so far.
+   */
+  async markSyncFailed(change: SyncQueueRecord): Promise<number> {
+    const attempts = (change.attempts ?? 0) + 1;
+    await db.syncQueue.update(change.id, { attempts });
+    return attempts;
+  }
+
+  /**
+   * Older versions queued changes unencrypted. Encrypt what is left of them.
+   */
+  private async encryptOldQueue(key: Uint8Array, userId: string): Promise<void> {
+    try {
+      const old = await db.syncQueue.filter((change) => !change.dataEncrypted).toArray();
+      for (const change of old) {
+        const dataEncrypted = await EncryptionService.encryptObject(change.data ?? {}, key);
+        // update() skips entries that were synced and removed meanwhile
+        await db.syncQueue.update(change.id, { dataEncrypted, userId, data: undefined });
+      }
+    } finally {
+      key.fill(0);
+    }
   }
 
   /**
@@ -316,13 +369,6 @@ class IndexedDBService {
    */
   async clearSyncQueueItem(id: string): Promise<void> {
     await db.syncQueue.delete(id);
-  }
-
-  /**
-   * Get pending changes count
-   */
-  async getPendingChangesCount(): Promise<number> {
-    return await db.syncQueue.count();
   }
 
   /**

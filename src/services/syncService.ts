@@ -1,164 +1,302 @@
 /**
- * Sync Service for offline/online data synchronization
+ * Sync Service
+ *
+ * Every local change goes through push(): it is saved (encrypted) in the
+ * on-device queue first, then sent to the server. A change leaves the queue
+ * only after the server accepted it.
  */
 
 import IndexedDBService from "./indexedDB";
+import type { SyncQueueRecord } from "./indexedDB";
 import DatabaseService from "./database";
+import { supabase } from "../supabaseClient";
 import { useAuthStore } from "../stores/auth";
+
+export interface PendingChange {
+  action: SyncQueueRecord["action"];
+  entityId: string;
+  timestamp: string;
+  data: any;
+}
+
+const RETRY_BASE_MS = 5_000;
+const RETRY_MAX_MS = 5 * 60_000;
 
 class SyncService {
   private isSyncing = false;
-  private retryAttempts = new Map<string, number>();
-  private maxRetries = 3;
-  private baseDelay = 1000; // 1 second
+  private runAgain = false;
+  private currentRun: Promise<void> = Promise.resolve();
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * Process sync queue when coming back online
+   * Save a change on the device, then send it in the background.
+   * Resolves once the change is safely queued.
    */
-  async processSyncQueue(): Promise<void> {
-    if (this.isSyncing || !navigator.onLine) return;
+  async push(
+    action: SyncQueueRecord["action"],
+    entityType: SyncQueueRecord["entityType"],
+    entityId: string,
+    data: any = {}
+  ): Promise<void> {
+    await IndexedDBService.queueChange(action, entityType, entityId, data);
+    void this.processSyncQueue();
+  }
 
-    const { user, masterKey } = useAuthStore.getState();
-    if (!user || !masterKey) return;
-
+  /**
+   * Send queued changes in order. Resolves when the queue has been tried.
+   * A call made while a run is active joins it and triggers one more pass.
+   */
+  processSyncQueue(): Promise<void> {
+    if (this.isSyncing) {
+      this.runAgain = true;
+      return this.currentRun;
+    }
     this.isSyncing = true;
+    this.currentRun = this.run();
+    return this.currentRun;
+  }
+
+  private async run(): Promise<void> {
+    let failedAttempts: number[] = [];
+    // lock() wipes the shared key in place, so work on a copy
+    let key: Uint8Array | null = null;
 
     try {
-      const queue = await IndexedDBService.getSyncQueue();
-      console.log(`Processing ${queue.length} queued changes...`);
+      do {
+        this.runAgain = false;
+        failedAttempts = [];
 
-      for (const item of queue) {
-        const retries = this.retryAttempts.get(item.id) || 0;
+        const { user, masterKey } = useAuthStore.getState();
+        if (!navigator.onLine || !user || !masterKey) break;
+        key?.fill(0);
+        key = masterKey.slice();
 
-        if (retries >= this.maxRetries) {
-          console.error(
-            `Max retries reached for ${item.entityType} ${item.entityId}`
-          );
-          await IndexedDBService.clearSyncQueueItem(item.id);
-          this.retryAttempts.delete(item.id);
-          continue;
-        }
+        // Without a session the server ignores writes but reports no error
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user?.id !== user.id) break;
 
-        try {
-          switch (item.entityType) {
-            case "vault":
-              await this.syncVault(item, masterKey);
-              break;
-            case "item":
-              await this.syncItem(item, masterKey);
-              break;
-            case "category":
-              await this.syncCategory(item, masterKey);
-              break;
-          }
-
-          await IndexedDBService.clearSyncQueueItem(item.id);
-          this.retryAttempts.delete(item.id);
-          console.log(`Synced ${item.entityType} ${item.entityId}`);
-        } catch (error) {
-          console.error(
-            `Failed to sync ${item.entityType} ${item.entityId}:`,
-            error
-          );
-          this.retryAttempts.set(item.id, retries + 1);
-
-          // Exponential backoff
-          const delay = this.baseDelay * Math.pow(2, retries);
-          await new Promise((resolve) => setTimeout(resolve, delay));
-        }
-      }
+        failedAttempts = await this.sendAll(user.id, key);
+      } while (this.runAgain);
+    } catch (error) {
+      console.error("Sync run failed:", error);
     } finally {
+      key?.fill(0);
       this.isSyncing = false;
+      this.scheduleRetry(failedAttempts);
     }
   }
 
-  private async syncVault(item: any, masterKey: Uint8Array): Promise<void> {
-    const { user } = useAuthStore.getState();
-    if (!user) return;
+  /** One pass over the queue. Returns the attempt count of each failure. */
+  private async sendAll(userId: string, key: Uint8Array): Promise<number[]> {
+    const failed: number[] = [];
+    const blocked = new Set<string>();
 
-    switch (item.action) {
+    for (const { id } of await IndexedDBService.getSyncQueue()) {
+      const { user, isUnlocked } = useAuthStore.getState();
+      if (!isUnlocked || user?.id !== userId || !navigator.onLine) break;
+
+      // Read again: another tab may have sent it already
+      const change = await IndexedDBService.getSyncQueueItem(id);
+      // Keep the order of changes to the same entry
+      if (!change || blocked.has(change.entityId)) continue;
+
+      try {
+        const data = await IndexedDBService.readChange(change, key);
+        await this.send(change, data, userId, key);
+        await IndexedDBService.clearSyncQueueItem(id);
+      } catch (error) {
+        console.error(
+          `Failed to sync ${change.entityType} ${change.entityId}:`,
+          error
+        );
+        blocked.add(change.entityId);
+        failed.push(await IndexedDBService.markSyncFailed(change));
+      }
+    }
+
+    return failed;
+  }
+
+  private scheduleRetry(failedAttempts: number[]): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    if (failedAttempts.length === 0) return;
+
+    const delay = Math.min(
+      RETRY_BASE_MS * 2 ** (Math.min(...failedAttempts) - 1),
+      RETRY_MAX_MS
+    );
+    this.retryTimer = setTimeout(() => void this.processSyncQueue(), delay);
+  }
+
+  private async send(
+    change: SyncQueueRecord,
+    data: any,
+    userId: string,
+    key: Uint8Array
+  ): Promise<void> {
+    try {
+      switch (change.entityType) {
+        case "vault":
+          return await this.sendVault(change, data, userId, key);
+        case "item":
+          return await this.sendItem(change, data, userId, key);
+        case "category":
+          return await this.sendCategory(change, data, userId, key);
+      }
+    } catch (error: any) {
+      // The row was created earlier, but the reply never reached us
+      const alreadyCreated =
+        change.action === "CREATE" &&
+        error?.code === "23505" &&
+        String(error?.message).includes("_pkey");
+      if (!alreadyCreated) throw error;
+    }
+  }
+
+  private async sendVault(
+    { action, entityId }: SyncQueueRecord,
+    data: any,
+    userId: string,
+    key: Uint8Array
+  ): Promise<void> {
+    switch (action) {
       case "CREATE":
         await DatabaseService.createVault(
-          user.id,
-          item.data.name,
-          item.data.icon,
-          masterKey,
-          item.data.description,
-          item.data.notes,
-          item.entityId
+          userId,
+          data.name,
+          data.icon,
+          key,
+          data.description,
+          data.notes,
+          entityId
         );
         break;
       case "UPDATE":
-        await DatabaseService.updateVault(item.entityId, item.data, masterKey);
+        await DatabaseService.updateVault(entityId, data, key);
         break;
-      case "DELETE":
-        await DatabaseService.deleteVault(item.entityId);
+      case "DELETE": {
+        await DatabaseService.deleteVault(entityId);
+        const { error } = await supabase
+          .from("items")
+          .update({ is_deleted: true, deleted_at: new Date().toISOString() })
+          .eq("vault_id", entityId);
+        if (error) throw error;
+        this.log(userId, "DELETE", "Moved vault to trash");
         break;
+      }
     }
   }
 
-  private async syncItem(item: any, masterKey: Uint8Array): Promise<void> {
-    switch (item.action) {
+  private async sendItem(
+    { action, entityId }: SyncQueueRecord,
+    data: any,
+    userId: string,
+    key: Uint8Array
+  ): Promise<void> {
+    switch (action) {
       case "CREATE":
-        await DatabaseService.createItem(
-          item.data.vaultId,
-          item.data,
-          masterKey,
-          item.entityId
-        );
+        await DatabaseService.createItem(data.vaultId, data, key, entityId);
+        this.log(userId, "CREATE", `Created ${data.type} item: ${data.name}`);
         break;
       case "UPDATE":
-        await DatabaseService.updateItem(item.entityId, item.data, masterKey);
+        await DatabaseService.updateItem(entityId, data, key);
+        this.log(userId, "UPDATE", `Updated item: ${data.name || entityId}`);
         break;
       case "DELETE":
-        await DatabaseService.deleteItem(item.entityId);
+        await DatabaseService.deleteItem(entityId);
+        this.log(userId, "DELETE", `Moved item to trash: ${entityId}`);
         break;
     }
   }
 
-  private async syncCategory(item: any, masterKey: Uint8Array): Promise<void> {
-    const { user } = useAuthStore.getState();
-    if (!user) return;
-
-    switch (item.action) {
+  private async sendCategory(
+    { action, entityId }: SyncQueueRecord,
+    data: any,
+    userId: string,
+    key: Uint8Array
+  ): Promise<void> {
+    switch (action) {
       case "CREATE":
         await DatabaseService.createCategory(
-          user.id,
-          item.data.name,
-          item.data.color,
-          masterKey,
-          item.entityId
+          userId,
+          data.name,
+          data.color,
+          key,
+          entityId
         );
         break;
       case "DELETE":
-        await DatabaseService.deleteCategory(item.entityId);
+        await DatabaseService.deleteCategory(entityId);
         break;
     }
   }
 
-  /**
-   * Get sync status
-   */
-  async getSyncStatus(): Promise<{ pending: number; syncing: boolean }> {
-    const pending = await IndexedDBService.getPendingChangesCount();
-    return { pending, syncing: this.isSyncing };
+  private log(userId: string, action: string, details: string): void {
+    DatabaseService.logActivity(userId, action, details).catch((error) =>
+      console.error("Failed to log activity:", error)
+    );
   }
 
   /**
-   * Force sync now
+   * Changes the server does not have yet. Read these BEFORE fetching from
+   * the server, then pass them to applyPending, so nothing slips between.
    */
-  async forceSyncNow(): Promise<void> {
-    if (!navigator.onLine) {
-      throw new Error("Cannot sync while offline");
+  async getPending(
+    entityType: SyncQueueRecord["entityType"]
+  ): Promise<PendingChange[]> {
+    const { masterKey } = useAuthStore.getState();
+    if (!masterKey) return [];
+
+    const pending: PendingChange[] = [];
+    for (const change of await IndexedDBService.getSyncQueue()) {
+      if (change.entityType !== entityType) continue;
+      try {
+        const data = await IndexedDBService.readChange(change, masterKey);
+        pending.push({
+          action: change.action,
+          entityId: change.entityId,
+          timestamp: change.timestamp,
+          data,
+        });
+      } catch (error) {
+        console.error(`Cannot read queued change ${change.id}:`, error);
+      }
     }
-    await this.processSyncQueue();
+    return pending;
   }
 
-  /**
-   * Clear retry attempts
-   */
-  clearRetries(): void {
-    this.retryAttempts.clear();
+  /** Lay pending changes over a list loaded from the server or the cache. */
+  applyPending<T extends { id: string }>(
+    list: T[],
+    pending: PendingChange[],
+    fromCreate: (change: PendingChange) => T
+  ): T[] {
+    const byId = new Map(list.map((entry) => [entry.id, entry]));
+    for (const change of pending) {
+      const current = byId.get(change.entityId);
+      if (change.action === "DELETE") {
+        byId.delete(change.entityId);
+      } else if (change.action === "CREATE") {
+        if (!current) byId.set(change.entityId, fromCreate(change));
+      } else if (current) {
+        byId.set(change.entityId, { ...current, ...change.data });
+      }
+    }
+    return [...byId.values()];
+  }
+
+  async getSyncStatus(): Promise<{
+    pending: number;
+    failed: number;
+    syncing: boolean;
+  }> {
+    const queue = await IndexedDBService.getSyncQueue();
+    return {
+      pending: queue.length,
+      failed: queue.filter((change) => change.attempts).length,
+      syncing: this.isSyncing,
+    };
   }
 }
 

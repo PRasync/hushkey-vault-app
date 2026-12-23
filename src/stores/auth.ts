@@ -201,7 +201,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         await SecureMemoryService.initializeWrappingKey();
         const wrappedMasterKey = await SecureMemoryService.wrapMasterKey(masterKey);
         await IntegrityCheckerService.initialize(masterKey);
-        IndexedDBService.setMasterKey(masterKey);
+        IndexedDBService.setMasterKey(masterKey, user.id);
 
         let settings = await DatabaseService.getUserSettings(user.id);
         if (!settings) {
@@ -254,7 +254,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
           await SecureMemoryService.initializeWrappingKey();
           await IntegrityCheckerService.initialize(masterKey);
-          IndexedDBService.setMasterKey(masterKey);
+          IndexedDBService.setMasterKey(masterKey, user.id);
           const wrappedMasterKey = await SecureMemoryService.wrapMasterKey(masterKey);
 
           let settings = await IndexedDBService.getSettings(user.id);
@@ -331,7 +331,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
           const masterKey = await SecureMemoryService.unwrapMasterKey(wrappedMasterKey);
           await IntegrityCheckerService.initialize(masterKey);
-          IndexedDBService.setMasterKey(masterKey);
+          IndexedDBService.setMasterKey(masterKey, user.id);
 
           let settings = await IndexedDBService.getSettings(user.id);
           let userName = null;
@@ -498,7 +498,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             try {
               const masterKey = await SecureMemoryService.unwrapMasterKey(state.wrappedMasterKey);
               await IntegrityCheckerService.initialize(masterKey);
-              IndexedDBService.setMasterKey(masterKey);
+              IndexedDBService.setMasterKey(masterKey, state.user.id);
               set({ masterKey, isLoading: false });
             } catch {
               get().lock();

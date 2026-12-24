@@ -3,7 +3,9 @@ import { useParams, useNavigate, useSearchParams, useLocation } from 'react-rout
 import { useItemStore } from '../stores/itemStore';
 import { useAuthStore } from '../stores/auth';
 import { useData } from '../../App';
-import { FaviconService } from '../services/faviconService';
+import { SiteIcon } from '../components/SiteIcon';
+import { iconHost } from '../stores/iconStore';
+import { detectCardType } from '../utils/cardType';
 import { FileAttachments } from '../components/FileAttachments';
 import { useAttachments } from '../hooks/useAttachments';
 import SyncService from '../services/syncService';
@@ -25,17 +27,6 @@ interface ItemDetailProps {
     isNew?: boolean;
 }
 
-const getFaviconUrl = (url?: string) => {
-    if (!url) return null;
-    try {
-        const urlToCheck = url.startsWith('http') ? url : `https://${url}`;
-        const domain = new URL(urlToCheck).hostname;
-        return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
-    } catch (e) {
-        return null;
-    }
-}
-
 const getInitials = (text?: string) => {
     if (!text) return '?';
     const words = text.trim().split(/\s+/);
@@ -43,21 +34,14 @@ const getInitials = (text?: string) => {
     return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
-const FaviconImage = ({ url, fallbackText, faviconData }: { url?: string; fallbackText?: string; faviconData?: string }) => {
-    const [imgError, setImgError] = React.useState(false);
+const siteOf = (item: Partial<Item>) =>
+    item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
 
-    // Use stored favicon data if available
-    if (faviconData && !imgError) {
-        return <img src={faviconData} alt="" className="w-full h-full object-cover rounded-full" onError={() => setImgError(true)} />;
-    }
-
-    const initials = getInitials(fallbackText);
-    return (
-        <div className="w-full h-full rounded-full bg-primary-900/30 flex items-center justify-center text-primary-400 font-bold text-sm">
-            {initials}
-        </div>
-    );
-}
+const Initials = ({ text }: { text?: string }) => (
+    <div className="w-full h-full rounded-full bg-primary-900/30 flex items-center justify-center text-primary-400 font-bold text-sm">
+        {getInitials(text)}
+    </div>
+);
 
 const formatBytes = (bytes: number, decimals = 2) => {
     if (!+bytes) return '0 Bytes';
@@ -191,7 +175,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
     const [showPin, setShowPin] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [cardProviderLocked, setCardProviderLocked] = useState(false);
-    const [showCardProviderManual, setShowCardProviderManual] = useState(false);
     const cardMockupRef = useRef<HTMLDivElement>(null);
     const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
     const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
@@ -213,8 +196,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
     const [idCardError, setIdCardError] = useState('');
     const [urlInputValue, setUrlInputValue] = useState('');
     const [showDomainSuggestions, setShowDomainSuggestions] = useState(false);
-    const [faviconUrl, setFaviconUrl] = useState<string | null>(null);
-    const faviconTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // TOTP State
     const [isTotpSetupOpen, setIsTotpSetupOpen] = useState(false);
@@ -376,22 +357,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
         updateDataField('url', fullUrl);
         validateUrl(fullUrl);
         setShowDomainSuggestions(value.length > 0 && !value.includes('.'));
-
-        // Clear previous timeout
-        if (faviconTimeoutRef.current) {
-            clearTimeout(faviconTimeoutRef.current);
-        }
-
-        // Store favicon URL
-        if (value && validateUrl(fullUrl)) {
-            faviconTimeoutRef.current = setTimeout(() => {
-                const faviconUrl = FaviconService.getFaviconUrl(fullUrl);
-                if (faviconUrl) {
-                    setFormData(prev => ({ ...prev, faviconData: faviconUrl }));
-                    setFaviconUrl(faviconUrl);
-                }
-            }, 1500);
-        }
     };
 
     const applySuggestion = (domain: string) => {
@@ -533,24 +498,13 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
         setIsSaving(true);
         try {
-            // Generate favicon URL if not already present
-            let faviconData = formData.faviconData;
-            if (!faviconData && [ItemType.LOGIN, ItemType.BANK, ItemType.DATABASE].includes(formData.type!)) {
-                const url = formData.type === ItemType.LOGIN ? formData.data?.url :
-                    formData.type === ItemType.BANK ? formData.data?.website :
-                        formData.data?.host;
-                if (url) {
-                    faviconData = FaviconService.getFaviconUrl(url) || undefined;
-                }
-            }
-
             if (isNew) {
                 const newItem = await createItem(formData.vaultId!, {
                     ...formData,
                     name: formData.name!,
                     type: formData.type || ItemType.LOGIN,
                     isFavorite: false,
-                    faviconData,
+                    faviconData: undefined, // older versions kept a link here
                     data: finalData as any
                 });
 
@@ -574,7 +528,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 await new Promise(resolve => setTimeout(resolve, 800));
                 navigate(-1);
             } else {
-                await updateItem(itemId!, { ...formData, faviconData, data: finalData });
+                await updateItem(itemId!, { ...formData, faviconData: undefined, data: finalData });
 
                 // Commit staged attachment deletions
                 if (pendingAttachmentDeletes.length > 0) {
@@ -599,7 +553,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 setOriginalPassword(finalData.password);
                 // Sync formData with the updated data (including new passwordLastModified)
                 // so getExpiryText() reflects the reset expiry countdown immediately.
-                setFormData(prev => ({ ...prev, faviconData, data: finalData as any }));
+                setFormData(prev => ({ ...prev, data: finalData as any }));
                 setIsEditing(false);
             }
         } catch (error) {
@@ -1783,38 +1737,12 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono text-lg tracking-widest ${formData.data?.provider ? 'pr-20' : ''}`}
                                     value={(formData.data?.number || '').match(/.{1,4}/g)?.join(' ') || formData.data?.number || ''}
-                                    onChange={async (e) => {
-                                        const value = e.target.value.replace(/\s/g, '').replace(/\D/g, '').slice(0, 16);
+                                    onChange={(e) => {
+                                        const value = e.target.value.replace(/\D/g, '').slice(0, 16);
                                         updateDataField('number', value);
-
-                                        if (value.length === 8) {
-                                            try {
-                                                const res = await fetch(`/api/binlist/${value}`);
-                                                if (res.ok) {
-                                                    const data = await res.json();
-                                                    const scheme = data.scheme?.toLowerCase();
-                                                    if (['visa', 'mastercard', 'amex'].includes(scheme)) {
-                                                        updateDataField('provider', scheme);
-                                                        setCardProviderLocked(true);
-                                                        setShowCardProviderManual(false);
-                                                    }
-                                                } else if (res.status === 429 || !res.ok) {
-                                                    // Show manual selection on error or rate limit
-                                                    setShowCardProviderManual(true);
-                                                    setCardProviderLocked(false);
-                                                }
-                                            } catch (error) {
-                                                // Show manual selection on network error
-                                                setShowCardProviderManual(true);
-                                                setCardProviderLocked(false);
-                                            }
-                                        } else if (value.length < 8) {
-                                            if (cardProviderLocked) {
-                                                updateDataField('provider', '');
-                                                setCardProviderLocked(false);
-                                            }
-                                            setShowCardProviderManual(false);
-                                        }
+                                        const provider = detectCardType(value);
+                                        if (provider || cardProviderLocked) updateDataField('provider', provider ?? '');
+                                        setCardProviderLocked(!!provider);
                                     }}
                                     placeholder="0000 0000 0000 0000"
                                 />
@@ -2247,9 +2175,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             {/* Header */}
                             <div className="flex items-start gap-4 mb-8">
                                 <div className="p-3 bg-gray-800 rounded-2xl text-primary-400 shadow-inner relative overflow-hidden">
-                                    {formData.type === ItemType.LOGIN && (formData.faviconData || formData.data?.url) ? (
+                                    {iconHost(siteOf(formData)) ? (
                                         <div className="w-10 h-10 rounded-full bg-gray-900 flex items-center justify-center overflow-hidden">
-                                            <FaviconImage url={formData.data?.url} fallbackText={formData.name} faviconData={formData.faviconData} />
+                                            <SiteIcon url={siteOf(formData)} fallback={<Initials text={formData.name} />} />
                                         </div>
                                     ) : (
                                         getHeaderIcon()

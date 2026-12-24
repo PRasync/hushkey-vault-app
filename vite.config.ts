@@ -1,5 +1,6 @@
 import path from "path";
 import { defineConfig, loadEnv } from "vite";
+import type { Connect } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync } from "fs";
@@ -26,6 +27,22 @@ const pageCsp = (serverUrl?: string) => {
     .replace("wss://*.supabase.co", `wss://${host}`);
 };
 
+/** On Vercel, the files in api/ run on the server. Do the same here. */
+const runIcons: Connect.NextHandleFunction = async (req, res) => {
+  const { default: icons } = await import("./api/icons.js");
+  const body: Buffer[] = [];
+  for await (const chunk of req) body.push(chunk as Buffer);
+  const answer = await icons.fetch(
+    new Request("http://localhost/api/icons", {
+      method: req.method,
+      body: req.method === "POST" ? Buffer.concat(body) : undefined,
+    })
+  );
+  res.statusCode = answer.status;
+  res.setHeader("Content-Type", "application/json");
+  res.end(await answer.text());
+};
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
   return {
@@ -35,17 +52,14 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: "0.0.0.0",
-      proxy: {
-        // Proxy /api/binlist/* -> https://lookup.binlist.net/*
-        "/api/binlist": {
-          target: "https://lookup.binlist.net",
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/binlist/, ""),
-        },
-      },
     },
     preview: { headers },
     plugins: [
+      {
+        name: "api",
+        configureServer: (server) => { server.middlewares.use("/api/icons", runIcons); },
+        configurePreviewServer: (server) => { server.middlewares.use("/api/icons", runIcons); },
+      },
       {
         name: "csp-tag",
         apply: "build",

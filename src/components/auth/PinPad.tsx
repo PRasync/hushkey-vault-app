@@ -63,7 +63,7 @@ export const PinPad: React.FC<PinPadProps> = ({
             {digit}
           </button>
         ))}
-        {extra ?? <div />}
+        {extra || <div />}
         <button type="button" onClick={() => add("0")} disabled={busy} className={keyClass}>
           0
         </button>

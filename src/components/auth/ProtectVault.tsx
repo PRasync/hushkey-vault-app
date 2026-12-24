@@ -10,12 +10,23 @@ export const PassphraseAndCode: React.FC<{
   onDone: (passphrase: string, recoveryCode: string) => Promise<void>;
   button: string;
   children?: React.ReactNode;
-}> = ({ onDone, button, children }) => {
+  /** Leave without a new passphrase. Hidden once the code is shown. */
+  onSkip?: () => void;
+}> = ({ onDone, button, children, onSkip }) => {
   const [passphrase, setPassphrase] = useState<string | null>(null);
   const [code] = useState(newRecoveryCode);
 
   if (passphrase === null) {
-    return <NewPassphrase onDone={setPassphrase}>{children}</NewPassphrase>;
+    return (
+      <div className="flex flex-col gap-4">
+        <NewPassphrase onDone={setPassphrase}>{children}</NewPassphrase>
+        {onSkip && (
+          <button onClick={onSkip} className={linkClass}>
+            Remind me next time
+          </button>
+        )}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-4">
@@ -34,16 +45,15 @@ const ProtectVault: React.FC = () => {
 
   return (
     <AuthCard subtitle={recovered ? "Set a new passphrase" : "Make your vault safer"}>
-      <PassphraseAndCode onDone={protectVault} button="Finish">
+      <PassphraseAndCode
+        onDone={protectVault}
+        button="Finish"
+        onSkip={recovered ? undefined : postponeUpgrade}
+      >
         {recovered
           ? "Your vault is open. Your old passphrase and recovery code stop working after this step."
           : "A 6-digit PIN alone is too short to protect your vault on the server. Your data stays as it is, and you keep your PIN on this device."}
       </PassphraseAndCode>
-      {!recovered && (
-        <button onClick={postponeUpgrade} className={`${linkClass} mt-4 w-full text-center`}>
-          Remind me next time
-        </button>
-      )}
     </AuthCard>
   );
 };

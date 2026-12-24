@@ -575,7 +575,7 @@ const Guardian: React.FC = () => {
   const { items: contextItems } = useData();
   const { items: storeItems, loadItems } = useItemStore();
   const { user } = useAuthStore();
-  const { isScanning, scanProgress, lastScan, findings, compromisedCount: storeCompromisedCount, startScan, startBreachCheck, fetchLatestScan, fetchFindings } = useGuardianStore();
+  const { isScanning, scanProgress, lastScan, findings, compromisedCount: storeCompromisedCount, breachCheck, error: scanError, startScan, startBreachCheck, fetchLatestScan, fetchFindings } = useGuardianStore();
   const { backupHealth, loadBackupHealth } = useBackupStore();
   
   // Load items on mount
@@ -847,11 +847,8 @@ const Guardian: React.FC = () => {
       if (!user) return;
       
       try {
-          if (types.includes('darkweb')) {
-              await startBreachCheck(user.id, items);
-          } else {
-              await startScan(user.id, items);
-          }
+          if (types.some(type => type !== 'darkweb')) await startScan(user.id, items);
+          if (types.includes('darkweb')) await startBreachCheck(user.id, items);
           // lastScanTime is now computed from lastScan
       } catch (error) {
           console.error('Scan failed:', error);
@@ -1095,6 +1092,18 @@ const Guardian: React.FC = () => {
                 </button>
             </div>
             
+            {(scanError || (breachCheck && breachCheck.unchecked > 0)) && !isScanning && (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-yellow-900/20 border border-yellow-900/50 text-yellow-200 text-sm" role="alert">
+                    <span>{scanError || "Some passwords could not be checked for breaches. They may not be safe."}</span>
+                    <button
+                        onClick={() => user && startBreachCheck(user.id, items)}
+                        className="px-3 py-1.5 rounded-lg bg-yellow-600/30 hover:bg-yellow-600/40 font-medium"
+                    >
+                        Check for breaches again
+                    </button>
+                </div>
+            )}
+
             {/* Tabs & Actions */}
             <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-2 bg-gray-900/50 p-1.5 rounded-xl border border-gray-800">
@@ -1168,7 +1177,10 @@ const Guardian: React.FC = () => {
                     icon={AlertTriangle}
                     color="text-red-500"
                     alert={compromisedCount > 0}
-                    subtext={compromisedCount > 0 ? "Immediate action required" : "No breaches detected"}
+                    subtext={compromisedCount > 0 ? "Immediate action required"
+                        : !breachCheck ? "Not checked yet"
+                        : breachCheck.unchecked > 0 ? "Some passwords were not checked"
+                        : "No breaches detected"}
                 />
 
                 {/* 5. Vault Distribution - Spans 2 cols */}

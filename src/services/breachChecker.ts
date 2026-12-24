@@ -1,66 +1,54 @@
 /**
  * Breach Checker Service - Have I Been Pwned Integration
+ * Only the first 5 characters of the hash leave the device.
  */
 
-interface BreachResult {
-  compromised: boolean;
-  breachCount: number;
-}
+/** Undefined: could not be checked. That is not the same as safe. */
+export type BreachCount = number | undefined;
+
+const PAUSE_MS = 200;
+/** After this many failures in a row, the service is taken as unreachable */
+const MAX_FAILURES = 3;
 
 async function sha1Hash(password: string): Promise<string> {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(password);
-  const hashBuffer = await crypto.subtle.digest('SHA-1', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const data = new TextEncoder().encode(password);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-1", data));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
-export async function checkPasswordBreach(password: string): Promise<BreachResult> {
+/** How often the password was seen in known breaches. Throws when unknown. */
+export async function checkPasswordBreach(password: string): Promise<number> {
   const hash = await sha1Hash(password);
-  const prefix = hash.substring(0, 5);
-  const suffix = hash.substring(5);
-  
-  try {
-    const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
-    const text = await response.text();
-    
-    const lines = text.split('\n');
-    for (const line of lines) {
-      const [hashSuffix, count] = line.split(':');
-      if (hashSuffix === suffix) {
-        return { compromised: true, breachCount: parseInt(count) };
-      }
-    }
-    
-    return { compromised: false, breachCount: 0 };
-  } catch (error) {
-    console.error('Breach check failed:', error);
-    throw error;
+  const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`);
+  // An error page has no matches either, and would look like "safe"
+  if (!response.ok) throw new Error(`Breach service answered ${response.status}`);
+
+  for (const line of (await response.text()).split("\n")) {
+    const [suffix, count] = line.trim().split(":");
+    if (suffix === hash.slice(5)) return parseInt(count);
   }
+  return 0;
 }
 
 export async function checkMultiplePasswords(
   passwords: string[],
   onProgress?: (current: number, total: number) => void
-): Promise<Map<string, BreachResult>> {
-  const results = new Map<string, BreachResult>();
-  
-  for (let i = 0; i < passwords.length; i++) {
-    const password = passwords[i];
-    
-    // Rate limit: 1 request per 5 seconds
-    if (i > 0) {
-      await new Promise(resolve => setTimeout(resolve, 5000));
-    }
-    
+): Promise<Map<string, BreachCount>> {
+  const unique = [...new Set(passwords)];
+  const results = new Map<string, BreachCount>();
+  let failures = 0;
+
+  for (const [i, password] of unique.entries()) {
+    if (failures >= MAX_FAILURES) break; // the rest stays unknown
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
     try {
-      const result = await checkPasswordBreach(password);
-      results.set(password, result);
-      onProgress?.(i + 1, passwords.length);
+      results.set(password, await checkPasswordBreach(password));
+      failures = 0;
     } catch (error) {
-      results.set(password, { compromised: false, breachCount: 0 });
+      console.error("Breach check failed:", error);
+      failures++;
     }
+    onProgress?.(i + 1, unique.length);
   }
-  
   return results;
 }

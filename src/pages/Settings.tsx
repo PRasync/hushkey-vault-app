@@ -1651,8 +1651,6 @@ const Settings: React.FC = () => {
     user: authUser,
     lock,
     signOut: authSignOut,
-    setUnlockMethod,
-    unlockMethod: authUnlockMethod,
     autoLockMinutes,
     setAutoLockMinutes,
   } = useAuthStore();

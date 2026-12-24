@@ -7,6 +7,7 @@ import EncryptionService from './encryption';
 import { StorageProvider } from './storage/types';
 import { SupabaseStorageProvider } from './storage/supabaseProvider';
 import { supabase } from '../supabaseClient';
+import { readAllPages } from './database';
 import pako from 'pako';
 
 const ALLOWED_TYPES = [
@@ -33,6 +34,14 @@ export interface UploadProgress {
   loaded: number;
   total: number;
   percentage: number;
+}
+
+export interface AttachmentRow {
+  id: string;
+  item_id: string;
+  name_encrypted: string;
+  mime_type: string;
+  file_data_encrypted: string;
 }
 
 class AttachmentsService {
@@ -66,7 +75,7 @@ class AttachmentsService {
     try {
       // Read file as ArrayBuffer
       const arrayBuffer = await file.arrayBuffer();
-      let fileData = new Uint8Array(arrayBuffer);
+      let fileData: Uint8Array = new Uint8Array(arrayBuffer);
 
       // Compress if beneficial
       const compressed = pako.deflate(fileData);
@@ -169,28 +178,35 @@ class AttachmentsService {
 
     if (error) throw error;
 
-    const path = fileData.file_data_encrypted;
     const fileName = customFileName || (await EncryptionService.decrypt(fileData.name_encrypted, masterKey));
     const mimeType = fileData.mime_type;
+    const content = await this.readContent(fileData.file_data_encrypted, masterKey);
 
-    // Download encrypted file
+    return { blob: new Blob([content], { type: mimeType }), fileName, mimeType };
+  }
+
+  /** Every attachment of the signed-in user, still encrypted */
+  async getAllRows(): Promise<AttachmentRow[]> {
+    return readAllPages<AttachmentRow>((from, to) =>
+      supabase
+        .from('file_attachments')
+        .select('id, item_id, name_encrypted, mime_type, file_data_encrypted')
+        .order('id')
+        .range(from, to)
+    );
+  }
+
+  /** Download a stored file and return its original content */
+  async readContent(path: string, masterKey: Uint8Array): Promise<Uint8Array> {
     const encryptedBlob = await this.storageProvider.download(path);
     const encryptedData = new Uint8Array(await encryptedBlob.arrayBuffer());
-
-    // Decrypt
     const decryptedData = await EncryptionService.decryptBinary(encryptedData, masterKey);
 
-    // Try decompress
-    let finalData: Uint8Array;
     try {
-      finalData = pako.inflate(decryptedData);
+      return pako.inflate(decryptedData);
     } catch {
-      finalData = decryptedData;
+      return decryptedData; // stored without compression
     }
-
-    const blob = new Blob([finalData], { type: mimeType });
-
-    return { blob, fileName, mimeType };
   }
 
   async viewFile(fileId: string, masterKey: Uint8Array): Promise<string> {

@@ -62,7 +62,7 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
       // Decrypt items
       const deletedItems = await Promise.all(
         itemsData.map(async (item) => {
-          const decryptedData = await EncryptionService.decryptObject(item.data_encrypted, masterKey);
+          const decryptedData = await EncryptionService.decryptObject<Partial<Item>>(item.data_encrypted, masterKey);
           return {
             id: item.id,
             vaultId: item.vault_id,
@@ -73,7 +73,7 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
             lastUpdated: item.updated_at,
             deletedAt: item.deleted_at,
             ...decryptedData,
-          };
+          } as Item;
         })
       );
 

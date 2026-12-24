@@ -113,6 +113,24 @@ it("keeps the order of changes to one item and does not block others", async () 
   expect(await db.syncQueue.count()).toBe(0);
 });
 
+it("keeps the order of changes made in the same millisecond", async () => {
+  const key = unlock();
+  network.online = false;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const item = await items().createItem("vault-1", login("v0"));
+    for (let i = 1; i <= 8; i++) {
+      await items().updateItem(item.id, { name: `v${i}` } as any);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+  network.online = true;
+  await sync();
+  expect(await db.syncQueue.count()).toBe(0);
+  expect((await read(server.rows("items")[0], key)).name).toBe("v8");
+});
+
 it("does not replay an old edit over a newer one", async () => {
   const key = unlock();
   const item = await items().createItem("vault-1", login("v1"));

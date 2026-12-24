@@ -1,9 +1,8 @@
 import { create } from 'zustand'
-import BackupService, { BackupOptions, BackupProgress, BackupHealth, RestoreResult } from '../services/backupService'
+import BackupService, { BackupOptions, BackupProgress, BackupHealth, BackupResult } from '../services/backupService'
 
 interface BackupState {
   isBackingUp: boolean
-  isRestoring: boolean
   progress: BackupProgress | null
   lastBackupDate: Date | null
   backupHealth: BackupHealth | null
@@ -11,8 +10,7 @@ interface BackupState {
 }
 
 interface BackupActions {
-  createBackup: (options: BackupOptions) => Promise<Blob>
-  restoreBackup: (file: File, pin?: string, password?: string) => Promise<RestoreResult>
+  createBackup: (options: BackupOptions) => Promise<BackupResult>
   loadBackupHealth: () => Promise<void>
   loadLastBackupDate: () => Promise<void>
   updateProgress: (progress: BackupProgress) => void
@@ -21,7 +19,6 @@ interface BackupActions {
 
 const initialState: BackupState = {
   isBackingUp: false,
-  isRestoring: false,
   progress: null,
   lastBackupDate: null,
   backupHealth: null,
@@ -35,7 +32,7 @@ export const useBackupStore = create<BackupState & BackupActions>((set, get) => 
     set({ isBackingUp: true, progress: null })
 
     try {
-      const blob = await BackupService.createBackup(options, (progress) => {
+      const result = await BackupService.createBackup(options, (progress) => {
         set({ progress })
       })
 
@@ -43,36 +40,9 @@ export const useBackupStore = create<BackupState & BackupActions>((set, get) => 
       await get().loadBackupHealth()
 
       set({ isBackingUp: false, progress: null })
-      return blob
-    } catch (error) {
-      set({ isBackingUp: false, progress: null })
-      throw error
-    }
-  },
-
-  restoreBackup: async (file: File, pin?: string, password?: string) => {
-    set({ isRestoring: true, progress: null })
-
-    try {
-      let result: RestoreResult
-
-      if (file.name.endsWith('.hkb')) {
-        if (!pin) throw new Error('PIN required for HKB restore')
-        const authStore = await import('./auth')
-        const masterKey = authStore.useAuthStore.getState().masterKey
-        if (!masterKey) throw new Error('Master key not available')
-
-        result = await BackupService.restoreFromHKB(file, pin, masterKey, (progress) => {
-          set({ progress })
-        })
-      } else {
-        throw new Error('Unsupported file format')
-      }
-
-      set({ isRestoring: false, progress: null })
       return result
     } catch (error) {
-      set({ isRestoring: false, progress: null })
+      set({ isBackingUp: false, progress: null })
       throw error
     }
   },

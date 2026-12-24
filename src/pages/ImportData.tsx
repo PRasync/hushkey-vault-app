@@ -13,37 +13,33 @@ import {
   X,
   Lock,
 } from "lucide-react";
-import HushKeyBackupService, {
-  HKBFormat,
-  BackupData,
-} from "../services/hushkeyBackup";
-import DatabaseService from "../services/database";
+import HushKeyBackupService from "../services/hushkeyBackup";
+import type { BackupData } from "../services/hushkeyBackup";
 import BackupService from "../services/backupService";
+import type { RestoreResult } from "../services/backupService";
+import type { Item } from "../../types";
 
 // Types for Preview Items
 interface PreviewItem {
   id: string; // generated ID for tracking
-  originalId?: string;
   type: string;
   name: string;
   desc?: string;
-  status: "valid" | "invalid";
-  error?: string;
-  data: any; // The actual data to import
+  data: Item; // The item to import
   selected: boolean;
-  vaultId?: string; // Optional: If import has structure
-  categoryId?: string;
 }
 
 const ImportData: React.FC = () => {
   const navigate = useNavigate();
-  const { user: authUser, masterKey } = useAuthStore();
+  const { masterKey } = useAuthStore();
   const [step, setStep] = useState<
     "upload" | "decrypt" | "preview" | "processing" | "complete"
   >("upload");
   const [file, setFile] = useState<File | null>(null);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [backup, setBackup] = useState<BackupData | null>(null);
+  const [result, setResult] = useState<RestoreResult | null>(null);
   const [previewItems, setPreviewItems] = useState<PreviewItem[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -54,14 +50,10 @@ const ImportData: React.FC = () => {
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     const f = acceptedFiles[0];
     if (f) {
-      if (f.name.endsWith(".hkb") || f.name.endsWith(".json")) {
+      setError(null);
+      if (f.name.endsWith(".hkb")) {
         setFile(f);
-        setStep(f.name.endsWith(".hkb") ? "decrypt" : "preview");
-        if (f.name.endsWith(".json")) {
-          // Treating JSON as potentially unencrypted HKB for legacy support
-          handleParseHKBJSON(f);
-        }
-        setError(null);
+        setStep("decrypt");
       } else if (f.name.endsWith(".zip")) {
         setFile(f);
         handleParseZip(f);
@@ -75,16 +67,16 @@ const ImportData: React.FC = () => {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
-      "application/json": [".hkb", ".json"],
+      "application/json": [".hkb"],
       "application/zip": [".zip"],
     },
     maxFiles: 1,
   });
 
-  const mapBackupDataToPreview = (data: BackupData): PreviewItem[] => {
-    const items: PreviewItem[] = [];
-    data.items.forEach((item: any, idx) => {
-      items.push({
+  const showPreview = (data: BackupData) => {
+    setBackup(data);
+    setPreviewItems(
+      data.items.map((item, idx) => ({
         id: `item-${idx}`,
         type: item.type,
         name: item.name || "Untitled Item",
@@ -92,14 +84,11 @@ const ImportData: React.FC = () => {
           item.data?.username ||
           item.data?.content?.substring(0, 30) ||
           "No description",
-        status: "valid",
-        data: item, // Full item structure
+        data: item,
         selected: true,
-        vaultId: item.vaultId,
-        categoryId: item.categoryId,
-      });
-    });
-    return items;
+      }))
+    );
+    setStep("preview");
   };
 
   // --- Step 2: Decrypt (HKB or ZIP) ---
@@ -107,41 +96,12 @@ const ImportData: React.FC = () => {
     if (!file) return;
     setIsProcessing(true);
     setError(null);
-
     try {
-      if (file.name.endsWith(".zip")) {
-        if (!password) {
-          throw new Error("Password is required.");
-        }
-        const data = await BackupService.parseEncryptedZip(file, password);
-        if (data) {
-          setPreviewItems(mapBackupDataToPreview(data));
-          setStep("preview");
-        } else {
-          throw new Error("Failed to decrypt or parse ZIP. Wrong password?");
-        }
-      } else {
-        // HKB
-        if (!pin) {
-          throw new Error("PIN is required.");
-        }
-        const text = await file.text();
-        const hkb = JSON.parse(text) as HKBFormat;
-
-        const isValid = await HushKeyBackupService.validatePIN(hkb, pin);
-        if (!isValid && hkb.version === "2.0") {
-          throw new Error("Invalid PIN.");
-        }
-
-        const data = await HushKeyBackupService.restore(
-          hkb,
-          pin,
-          masterKey || undefined
-        );
-
-        setPreviewItems(mapBackupDataToPreview(data));
-        setStep("preview");
-      }
+      showPreview(
+        file.name.endsWith(".zip")
+          ? await BackupService.readEncryptedZip(file, password)
+          : await HushKeyBackupService.read(file, pin, masterKey ?? undefined)
+      );
     } catch (err: any) {
       setError("Decryption failed: " + err.message);
     } finally {
@@ -149,49 +109,13 @@ const ImportData: React.FC = () => {
     }
   };
 
-  const handleParseHKBJSON = async (f: File) => {
-    // Legacy JSON support (unencrypted HKB structure?)
-    // Not strictly required but good for robustness
-    setStep("preview");
-    // Implementation omitted for brevity unless needed
-  };
-
   const handleParseZip = async (f: File) => {
     setIsProcessing(true);
-    setError(null);
     try {
-      // 1. Try Raw Parse first (assuming unencrypted)
-      const data = await BackupService.parseRawZip(f);
-      if (data) {
-        setPreviewItems(mapBackupDataToPreview(data));
-        setStep("preview");
-      } else {
-        // 2. Check if encrypted
-        const isEncrypted = await BackupService.isEncryptedZip(f);
-        if (isEncrypted) {
-          setStep("decrypt");
-        } else {
-          throw new Error(
-            "Could not parse ZIP file. It may be corrupted or in an unsupported format."
-          );
-        }
-      }
+      if (await BackupService.isEncryptedZip(f)) setStep("decrypt");
+      else showPreview(await BackupService.readRawZip(f));
     } catch (e: any) {
-      // If error in parseRawZip (e.g. not a zip), we catch here
-      // But we should double check if it's encrypted before failing?
-      // Actually parseRawZip handles non-zip gracefully?
-      // Let's rely on isEncryptedZip check.
-      try {
-        // If parseRawZip failed, maybe it WAS encrypted and threw error?
-        // Let's check explicitly.
-        const isEncrypted = await BackupService.isEncryptedZip(f);
-        if (isEncrypted) {
-          setStep("decrypt");
-          return; // Stop here, wait for password
-        }
-      } catch {}
-
-      setError("Failed to parse ZIP: " + e.message);
+      setError("Failed to read ZIP: " + e.message);
       setStep("upload");
     } finally {
       setIsProcessing(false);
@@ -216,55 +140,13 @@ const ImportData: React.FC = () => {
 
   // --- Step 4: Process Import ---
   const processImport = async () => {
-    if (!authUser || !masterKey) return;
+    if (!backup) return;
+    setError(null);
     setStep("processing");
     setProgress(0);
-
-    const selected = previewItems.filter((i) => i.selected);
-    const total = selected.length;
-
     try {
-      const vaultName = `Imported ${new Date().toLocaleDateString()}`;
-      // Create new Vault
-      const newVault = await DatabaseService.createVault(
-        authUser.id,
-        vaultName,
-        "archive", // icon
-        masterKey,
-        "Imported items"
-      );
-
-      for (let i = 0; i < total; i++) {
-        const item = selected[i];
-
-        // Assign to new vault
-        // item.data holds the Full Item Object
-        const itemObject = item.data;
-
-        const itemData = {
-          ...itemObject,
-          vaultId: newVault.id,
-          // If the item has `data` property (inner data), it is preserved.
-          // We strip ID and metadata to create fresh
-        };
-
-        delete itemData.id;
-        delete itemData.created_at;
-        delete itemData.updated_at; // These might differ in naming case in DB types vs Item type?
-        delete itemData.createdAt; // Internal type uses camelCase?
-        delete itemData.updatedAt;
-
-        // Ensure type and data are present
-        if (!itemData.type || !itemData.data) {
-          console.warn("Skipping invalid item", itemData);
-          continue;
-        }
-
-        await DatabaseService.createItem(newVault.id, itemData, masterKey);
-
-        setProgress(Math.round(((i + 1) / total) * 100));
-      }
-
+      const chosen = previewItems.filter((i) => i.selected).map((i) => i.data);
+      setResult(await BackupService.restore(backup, chosen, setProgress));
       setStep("complete");
     } catch (err: any) {
       setError("Import error: " + err.message);
@@ -483,17 +365,40 @@ const ImportData: React.FC = () => {
           {/* COMPLETE STEP */}
           {step === "complete" && (
             <div className="text-center py-12 animate-in zoom-in duration-300">
-              <div className="w-20 h-20 bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6">
-                <CheckCircle size={40} />
+              <div
+                className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${
+                  result?.failed.length
+                    ? "bg-yellow-500/20 text-yellow-500"
+                    : "bg-emerald-500/20 text-emerald-500"
+                }`}
+              >
+                {result?.failed.length ? (
+                  <AlertCircle size={40} />
+                ) : (
+                  <CheckCircle size={40} />
+                )}
               </div>
               <h2 className="text-2xl font-bold text-white mb-2">
-                Import Successful!
+                {result?.failed.length
+                  ? "Import finished with problems"
+                  : "Import Successful!"}
               </h2>
               <p className="text-gray-400 mb-8">
-                Successfully imported{" "}
-                {previewItems.filter((i) => i.selected).length} items into a new
-                vault.
+                Added {result?.items} items, {result?.vaults} vaults,{" "}
+                {result?.categories} categories and {result?.files} attachments.
               </p>
+              {!!result?.failed.length && (
+                <div className="mb-8 max-w-md mx-auto text-left bg-yellow-900/20 border border-yellow-900/50 rounded-xl p-4">
+                  <p className="text-yellow-200 font-medium mb-2">
+                    Not imported ({result.failed.length}). Keep your backup file.
+                  </p>
+                  <ul className="text-sm text-gray-300 list-disc pl-5 max-h-48 overflow-y-auto">
+                    {result.failed.map((name, i) => (
+                      <li key={i}>{name}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <button
                 onClick={() => navigate("/")}

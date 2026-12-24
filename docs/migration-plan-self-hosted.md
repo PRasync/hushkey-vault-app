@@ -318,9 +318,12 @@ export default app;
 
 ## Phase 6 — File Storage (MinIO)
 
-Replace Supabase Storage with MinIO (S3-compatible). The existing
-`S3StorageProvider` in `src/services/storage/s3Provider.ts` works unchanged —
-just point it at MinIO.
+Replace Supabase Storage with MinIO (S3-compatible).
+
+The app has no S3 code. The old `S3StorageProvider` was never connected and was
+removed after 1.1.9. A new one must implement `StorageProvider`
+(`src/services/storage/types.ts`) and get signed links from a server, because
+storage keys must never be in the web app.
 
 ### Configuration
 
@@ -338,11 +341,10 @@ VITE_STORAGE_REGION=us-east-1
 - [ ] Add MinIO service to Docker Compose
 - [ ] Write `docker/minio/init-bucket.sh` to create `hushkey-vault` bucket on first boot
 - [ ] Configure MinIO with default credentials for dev
-- [ ] Verify existing `S3StorageProvider` connects to MinIO successfully
+- [ ] Write an S3 `StorageProvider` that uses signed links from a server
 - [ ] Test file upload (encrypted blob → MinIO)
 - [ ] Test file download (MinIO → decrypt → return)
 - [ ] Test file deletion
-- [ ] Guard `initializeBucket()` in `fileStorage.ts` to only run when provider is `supabase`
 - [ ] Update `.env.example` with MinIO configuration
 - [ ] Add production note: change MinIO credentials, enable TLS
 
@@ -360,7 +362,7 @@ need updating.
 |------|--------|-------|
 | `src/services/notificationService.ts` | Route email calls through Caddy (already works if path matches) | 0* |
 | `src/services/database.ts` | `deleteUserAccount()` — same as above | 0* |
-| `src/services/fileStorage.ts` | Guard `initializeBucket()` with provider check | ~5 |
+| `src/services/attachmentsService.ts` | Use the new S3 provider | ~5 |
 | `.env.example` | Add self-hosted configuration section | ~15 |
 | `src/supabaseClient.ts` | No change (reads from env) | 0 |
 
@@ -371,7 +373,6 @@ sends to `{SUPABASE_URL}/functions/v1/{name}` which Caddy forwards to the worker
 
 - [ ] Verify `supabase.functions.invoke()` sends to correct path via Caddy
 - [ ] If path doesn't match, create a thin wrapper that routes to `/functions/v1/`
-- [ ] Guard `initializeBucket()` to skip when `VITE_STORAGE_PROVIDER !== 'supabase'`
 - [ ] Update root `.env.example` with both Supabase and self-hosted configs
 - [ ] Remove any hardcoded Supabase URLs (search codebase for `supabase.co`)
 - [ ] Verify full user flow: signup → onboarding → create vault → add item → lock → unlock

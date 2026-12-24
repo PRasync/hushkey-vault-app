@@ -19,6 +19,24 @@ interface UserProfile {
   updated_at: string;
 }
 
+const PAGE_SIZE = 1000;
+
+/** Supabase returns at most 1000 rows at a time, without an error. Read them all. */
+export async function readAllPages<T>(
+  readPage: (
+    from: number,
+    to: number
+  ) => PromiseLike<{ data: T[] | null; error: unknown }>
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await readPage(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...data!);
+    if (data!.length < PAGE_SIZE) return rows;
+  }
+}
+
 class DatabaseService {
   /**
    * Save user profile (salt for key derivation)
@@ -421,14 +439,16 @@ class DatabaseService {
    * Get all items across all vaults for a user
    */
   async getAllItems(userId: string, masterKey: Uint8Array): Promise<Item[]> {
-    const { data, error } = await supabase
-      .from("items")
-      .select("*, vaults!inner(user_id)")
-      .eq("vaults.user_id", userId)
-      .eq("is_deleted", false)
-      .is("deleted_at", null);
-
-    if (error) throw error;
+    const data = await readAllPages((from, to) =>
+      supabase
+        .from("items")
+        .select("*, vaults!inner(user_id)")
+        .eq("vaults.user_id", userId)
+        .eq("is_deleted", false)
+        .is("deleted_at", null)
+        .order("id")
+        .range(from, to)
+    );
 
     const items = await Promise.all(
       data.map(async (item) => {
@@ -437,7 +457,6 @@ class DatabaseService {
         >(item.data_encrypted, masterKey);
 
         return {
-          id: item.id,
           vaultId: item.vault_id,
           categoryId: item.category_id,
           type: item.type,
@@ -446,6 +465,7 @@ class DatabaseService {
           lastUpdated: item.updated_at,
           deletedAt: item.deleted_at,
           ...decryptedData,
+          id: item.id,
         } as Item;
       })
     );

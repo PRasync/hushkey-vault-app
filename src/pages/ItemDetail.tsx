@@ -6,6 +6,7 @@ import { useData } from '../../App';
 import { FaviconService } from '../services/faviconService';
 import { FileAttachments } from '../components/FileAttachments';
 import { useAttachments } from '../hooks/useAttachments';
+import SyncService from '../services/syncService';
 import AttachmentsService from '../services/attachmentsService';
 import { Item, ItemType, FileAttachment } from '../../types';
 import { ArrowLeft, Save, Trash2, Eye, EyeOff, Copy, RefreshCw, Edit2, Share2, X, ExternalLink, ShieldAlert, ShieldCheck, Shield, ChevronDown, QrCode, AlertCircle, Clock, Upload, Image as ImageIcon, Camera, Database, Server, Terminal, IdCard, FileText, Download, Paperclip, File as FileIcon, Bell, Globe, CreditCard, Wifi, User, Landmark, RectangleHorizontal, Plus, Layers, Lock, Check, Copy as CopyIcon, Key, Trash, Scan } from 'lucide-react';
@@ -555,6 +556,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
                 // Upload staged files now that we have an itemId
                 if (stagedFiles.length > 0 && user && masterKey) {
+                    // The server refuses files for an item it does not have yet
+                    await SyncService.processSyncQueue();
                     const failedUploads: string[] = [];
                     for (const file of stagedFiles) {
                         try {

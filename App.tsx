@@ -40,6 +40,8 @@ import ScreenshotProtection from "./src/components/ScreenshotProtection";
 
 const LoginV2 = React.lazy(() => import("./src/pages/LoginV2"));
 const OnboardingFlow = React.lazy(() => import("./src/components/OnboardingFlow"));
+const DeviceSetup = React.lazy(() => import("./src/components/DeviceSetup"));
+const ProtectVault = React.lazy(() => import("./src/components/auth/ProtectVault"));
 const Items = React.lazy(() => import("./src/pages/Items"));
 const Vaults = React.lazy(() => import("./src/pages/Vaults"));
 const Guardian = React.lazy(() => import("./src/pages/Guardian"));
@@ -744,8 +746,8 @@ export const AppRoutes = () => {
     if (appView === "app" && location.pathname === "/") {
       // Just unlocked — push into the app
       navigate("/vaults", { replace: true });
-    } else if ((appView === "login" || appView === "onboarding") && location.pathname !== "/") {
-      // Locked/signed-out — collapse history to root so back button can't reach vault pages
+    } else if (appView !== "app" && appView !== "loading" && location.pathname !== "/") {
+      // Locked, signed-out or in setup — collapse history to root so back button can't reach vault pages
       navigate("/", { replace: true });
     }
   }, [appView, isShareRoute, location.pathname, navigate]);
@@ -766,7 +768,9 @@ export const AppRoutes = () => {
   }
 
   if (appView === "login") return <React.Suspense fallback={null}><LoginV2 /></React.Suspense>;
-  if (appView === "onboarding") return <React.Suspense fallback={null}><OnboardingFlow onDone={() => {}} /></React.Suspense>;
+  if (appView === "setup") return <React.Suspense fallback={null}><OnboardingFlow /></React.Suspense>;
+  if (appView === "device") return <React.Suspense fallback={null}><DeviceSetup /></React.Suspense>;
+  if (appView === "protect") return <React.Suspense fallback={null}><ProtectVault /></React.Suspense>;
   if (appView !== "app") return null;
 
   return (

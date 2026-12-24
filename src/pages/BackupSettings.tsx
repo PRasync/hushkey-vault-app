@@ -16,6 +16,7 @@ import {
   Settings,
   Database,
 } from "lucide-react";
+import { checkPassphrase } from "../services/vaultKey";
 import BackupOptionCard from "../components/BackupOptionCard";
 
 const BackupSettings: React.FC = () => {
@@ -92,14 +93,18 @@ const BackupSettings: React.FC = () => {
     if (formatToUse === "hkb" && !hkbPin) {
       setAlert({
         type: "error",
-        message: "Please enter your PIN for the backup",
+        message: "Please enter a password for the backup",
       });
       return;
     }
 
-    if (formatToUse === "hkb" && hkbPin.length < 4) {
-      setAlert({ type: "error", message: "PIN must be at least 4 digits" });
-      return;
+    // Anyone who gets the file can try passwords as often as they like
+    if (formatToUse === "hkb" || formatToUse === "zip") {
+      const problem = checkPassphrase(formatToUse === "hkb" ? hkbPin : zipPassword);
+      if (problem) {
+        setAlert({ type: "error", message: `Backup password: ${problem}` });
+        return;
+      }
     }
 
     try {
@@ -328,17 +333,18 @@ const BackupSettings: React.FC = () => {
                 {selectedFormat === "hkb" && (
                   <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
                     <label className="text-sm font-medium text-gray-400">
-                      Set Backup PIN
+                      Set Backup Password
                     </label>
                     <input
                       type="password"
                       value={hkbPin}
                       onChange={(e) => setHkbPin(e.target.value)}
-                      placeholder="Enter PIN (used to restore)"
-                      className="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-white focus:border-primary-500 focus:outline-none tracking-widest"
+                      placeholder="At least 12 characters"
+                      className="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-white focus:border-primary-500 focus:outline-none"
                     />
                     <p className="text-xs text-gray-500">
-                      You will need this PIN to restore items from this backup.
+                      You need this password to restore the backup. You can use
+                      your passphrase.
                     </p>
                   </div>
                 )}

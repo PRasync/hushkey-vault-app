@@ -136,11 +136,11 @@ it("holds no readable data in encrypted backups", async () => {
   }
 });
 
-it("refuses a wrong PIN, a wrong password and a damaged file", async () => {
+it("refuses a wrong password and a damaged file", async () => {
   await fillAccount();
   const hkb = (await BackupService.createBackup({ format: "hkb", pin: PIN })).blob;
   const zip = (await BackupService.createBackup({ format: "zip", password: PASSWORD })).blob;
-  await expect(HushKeyBackupService.read(hkb, "000000")).rejects.toThrow("Invalid PIN");
+  await expect(HushKeyBackupService.read(hkb, "000000")).rejects.toThrow("Wrong password or PIN");
   await expect(BackupService.readEncryptedZip(zip, "nope")).rejects.toThrow("Wrong password");
   await expect(HushKeyBackupService.read(hkb.slice(0, 5000), PIN)).rejects.toThrow("damaged");
   await expect(HushKeyBackupService.read(new Blob(["hello"]), PIN)).rejects.toThrow("not a HushKey backup");

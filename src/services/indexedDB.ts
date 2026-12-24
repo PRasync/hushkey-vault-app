@@ -269,14 +269,6 @@ class IndexedDBService {
     await db.metadata.clear();
   }
 
-  async saveUserProfile(userId: string, salt: string): Promise<void> {
-    await db.metadata.put({ key: `profile_${userId}`, salt, updated_at: new Date().toISOString() });
-  }
-
-  async getUserProfile(userId: string): Promise<any> {
-    return await db.metadata.get(`profile_${userId}`);
-  }
-
   async saveSettings(userId: string, settings: any): Promise<void> {
     const encrypted = await this.encryptForDB(settings);
     await db.metadata.put({ key: `settings_${userId}`, data: encrypted, updated_at: new Date().toISOString() });

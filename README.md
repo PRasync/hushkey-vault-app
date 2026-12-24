@@ -10,7 +10,7 @@ HushKey Vault is a secure, privacy-first password manager built with modern web 
 
 ## ✨ Features
 
-- **🔐 Zero-Knowledge Architecture**: Your master password never leaves your device. All data is encrypted using AES-256-GCM.
+- **🔐 Zero-Knowledge Architecture**: Your passphrase, PIN and recovery code never leave your device. All data is encrypted using AES-256-GCM. See [how it works](docs/vault-key.md).
 - **🛡️ Guardian Security Dashboard**: Monitor your password health, check for breaches, and get actionable security insights.
 - **📂 diverse Item Types**: Store Logins, Credit Cards, Identities, Secure Notes, WiFi credentials, SSH Keys, and more.
 - **🔗 Secure Sharing**: Share items or entire vaults securely with time-limited and password-protected links.
@@ -64,7 +64,7 @@ HushKey Vault is a secure, privacy-first password manager built with modern web 
 - **State Management**: Zustand
 - **Database (Local)**: Dexie.js (IndexedDB wrapper)
 - **Backend/Sync**: Supabase
-- **Encryption**: Web Crypto API (AES-GCM, PBKDF2)
+- **Encryption**: Web Crypto API (AES-GCM), Argon2id
 
 ## 🚀 Getting Started
 

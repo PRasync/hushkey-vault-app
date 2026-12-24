@@ -1,3 +1,5 @@
+> **Old.** This describes version 1.1.10 and older. See [vault-key.md](vault-key.md) for the current design.
+
 # HushKey Vault — Auth Flow (v2)
 
 ```mermaid

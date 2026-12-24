@@ -1,16 +1,17 @@
 import { expect, it } from "vitest";
 import {
-  checkPassphrase, lockWithPassphrase, lockWithRecoveryCode, newRecoveryCode, newVaultKey,
+  checkPassphrase, cleanPassphrase, lockWithPassphrase, lockWithRecoveryCode, newRecoveryCode, newVaultKey,
   openWithPassphrase, openWithRecoveryCode, suggestPassphrase, WrongSecretError,
 } from "../src/services/vaultKey";
+import { getWordHelp, replaceWord } from "../src/services/wordHelp";
 
 it("opens with the passphrase only, for the same user only", async () => {
   const key = newVaultKey();
   const lock = await lockWithPassphrase(key, "correct horse  battery", "user-1");
   expect(await openWithPassphrase(lock, "correct horse  battery", "user-1")).toEqual(key);
-  // A phone keyboard adds spaces
-  expect(await openWithPassphrase(lock, " correct horse battery ", "user-1")).toEqual(key);
-  await expect(openWithPassphrase(lock, "Correct horse battery", "user-1")).rejects.toThrow(WrongSecretError);
+  // A phone keyboard adds spaces and capital letters
+  expect(await openWithPassphrase(lock, " Correct horse BATTERY ", "user-1")).toEqual(key);
+  await expect(openWithPassphrase(lock, "correct horse batery", "user-1")).rejects.toThrow(WrongSecretError);
   await expect(openWithPassphrase(lock, "correct horse  battery", "user-2")).rejects.toThrow(WrongSecretError);
   expect(JSON.stringify(lock)).not.toContain("horse");
 });
@@ -35,6 +36,23 @@ it("makes random recovery codes and passphrases that pass the check", async () =
     expect(phrase.split(" ")).toHaveLength(5);
     expect(checkPassphrase(phrase)).toBeNull();
   }
+});
+
+// Existing passphrases stop working if this ever changes
+it("keeps the rules that clean a passphrase", () => {
+  expect(cleanPassphrase("  My  DOG\teats\nÉclairs ２ ")).toBe("my dog eats éclairs 2");
+});
+
+it("helps with the spelling of words from the list", async () => {
+  const { WORDS } = await import("../src/services/wordlist");
+  const help = (text: string) => getWordHelp(text, WORDS);
+  expect(help("vaguely capi")).toEqual({ index: 1, kind: "complete", options: ["capillary", "capital", "capitol"] });
+  expect(help("Vagely ripeness ")).toMatchObject({ index: 0, kind: "correct" });
+  expect(help("Vagely ripeness ")!.options[0]).toBe("vaguely");
+  expect(help("vaguely capilary spud")!.options).toContain("capillary");
+  expect(help("vaguely ripeness rundown spud jovial")).toBeNull();
+  expect(help("")).toBeNull();
+  expect(replaceWord("Vagely ripeness", 0, "vaguely")).toBe("vaguely ripeness ");
 });
 
 it("refuses weak passphrases", () => {

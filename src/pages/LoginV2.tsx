@@ -230,6 +230,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           onChange={(value) => { setText(value); setError(""); }}
           placeholder="Passphrase"
           autoFocus
+          wordHelp
           disabled={busy}
         />
       )}

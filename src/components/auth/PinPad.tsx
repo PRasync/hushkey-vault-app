@@ -14,8 +14,13 @@ interface PinPadProps {
   extra?: React.ReactNode;
 }
 
+// The keys look the same at all times, also when pressed. Otherwise someone
+// who sees the screen can read the PIN. Only the dots show that a key worked.
 const keyClass =
-  "w-16 h-16 rounded-full bg-gray-900/50 hover:bg-gray-800 border border-gray-800 text-2xl font-medium text-white transition-all active:scale-95 mx-auto disabled:opacity-50";
+  "w-16 h-16 rounded-full bg-gray-900/50 border border-gray-800 text-2xl font-medium text-white mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]";
+
+/** A clicked key would keep the focus, and typing then shows a ring around it */
+const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 export const PinPad: React.FC<PinPadProps> = ({
   pin, onChange, onComplete, busy = false, error = false, extra,
@@ -33,9 +38,16 @@ export const PinPad: React.FC<PinPadProps> = ({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (/^\d$/.test(event.key)) add(event.key);
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      // By position too: a number pad without Num Lock sends arrows, and French
+      // keyboards send "&" for 1
+      const digit = /^\d$/.test(event.key)
+        ? event.key
+        : event.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
+      if (digit) add(digit);
       else if (event.key === "Backspace") remove();
+      else return;
+      event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -57,7 +69,7 @@ export const PinPad: React.FC<PinPadProps> = ({
           ))
         )}
       </div>
-      <div className="grid grid-cols-3 gap-4 w-full px-4">
+      <div className="grid grid-cols-3 gap-4 w-full px-4" onMouseDown={keepFocus}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
           <button key={digit} type="button" onClick={() => add(digit)} disabled={busy} className={keyClass}>
             {digit}
@@ -72,7 +84,7 @@ export const PinPad: React.FC<PinPadProps> = ({
           onClick={remove}
           disabled={busy}
           aria-label="Delete last digit"
-          className="w-16 h-16 rounded-full text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-95 mx-auto disabled:opacity-50"
+          className="w-16 h-16 rounded-full text-gray-400 mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]"
         >
           <Delete size={22} className="mx-auto" />
         </button>

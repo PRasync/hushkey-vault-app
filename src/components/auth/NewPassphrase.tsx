@@ -50,7 +50,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
     <form onSubmit={submit} className="flex flex-col gap-4">
       <StepHeader icon={<KeyRound size={28} />} title="Create a passphrase">
         {children ??
-          "You type it once on each new device. Do not use the password you sign in with."}
+          "You type it once on each new device. Capital letters do not matter. Do not use the password you sign in with."}
       </StepHeader>
       <button type="button" onClick={suggest} className={secondaryButtonClass}>
         <Sparkles size={16} /> {suggested ? "Suggest another" : "Suggest a strong one"}
@@ -73,6 +73,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         value={again}
         onChange={(value) => { setAgain(value); setError(""); }}
         placeholder="Repeat passphrase"
+        wordHelp={!!suggested}
         disabled={busy}
       />
       {error && <p className="text-red-400 text-sm text-center">{error}</p>}

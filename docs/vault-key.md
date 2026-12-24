@@ -15,6 +15,9 @@ changing a PIN or passphrase never touches the data.
 | PIN | This device only (IndexedDB) | Argon2id, then a device key that cannot be exported |
 | Biometrics | This device only (IndexedDB) | A secret from the passkey (WebAuthn PRF), given only after the check |
 
+Capital letters and extra spaces in a passphrase are ignored. This rule can
+never change: existing passphrases would stop working.
+
 Each lock is tied to the user and its purpose. A copied lock does not open.
 
 The server never gets anything made from the PIN: 6 digits are too few to
@@ -35,6 +38,13 @@ is remembered, so an interrupted setup continues at the right step.
 | New device | Passphrase, or recovery code. Then set PIN |
 | Opened with the recovery code | New passphrase and code (cannot be skipped), then PIN |
 | Account from 1.1.10 or older | PIN, then new passphrase and code (can wait) |
+
+## Auto-lock
+
+The vault locks after the chosen time without activity, also when a phone was
+asleep. "Immediately" locks when the app is left. The setup screens have no
+timer, so there is time to write things down. Entering the vault after them
+checks the time again.
 
 ## Accounts from 1.1.10 and older
 

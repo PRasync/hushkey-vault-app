@@ -424,11 +424,15 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           if (!sameKey(await DeviceKeys.openWithPin(id, pin), currentKey())) {
             throw new Error("The PIN was not saved. Please try again.");
           }
-          set({ hasPin: true, deviceSetup: get().deviceSetup ?? { isNewAccount: false } });
+          set({
+            hasPin: true,
+            deviceSetup: get().deviceSetup ?? { isNewAccount: false },
+            lastActivity: Date.now(),
+          });
           await log(id, "UPDATE", "PIN set on this device");
         },
 
-        finishDeviceSetup: () => set({ deviceSetup: null }),
+        finishDeviceSetup: () => set({ deviceSetup: null, lastActivity: Date.now() }),
 
         async enableBiometric() {
           await BiometricService.enable(currentUser(), currentKey());
@@ -525,7 +529,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             await verifyKeys(user.id, vaultKey, { passphrase, recoveryCode });
             // Only now is it safe to remove the old way in
             await DatabaseService.removeServerPin(user.id);
-            set({ account: "ready", protect: null });
+            set({ account: "ready", protect: null, lastActivity: Date.now() });
             await log(user.id, "UPDATE", "Passphrase and recovery code set");
           } finally {
             vaultKey.fill(0);

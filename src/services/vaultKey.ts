@@ -142,9 +142,12 @@ export async function openWithRandom(
 
 const passphrasePurpose = (userId: string) => `hushkey/passphrase/${userId}`;
 
-/** Phone keyboards add spaces and use other forms of the same letter */
+/**
+ * Capital letters do not matter, and neither do extra spaces: phone keyboards
+ * add both. Never change this. It would lock out everyone with a passphrase.
+ */
 export const cleanPassphrase = (text: string) =>
-  text.normalize("NFKC").trim().replace(/\s+/g, " ");
+  text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
 
 export const MIN_PASSPHRASE_LENGTH = 12;
 
@@ -155,7 +158,7 @@ export function checkPassphrase(text: string): string | null {
     return `Use at least ${MIN_PASSPHRASE_LENGTH} characters`;
   }
   if (/^[\d\s]+$/.test(passphrase)) return "Use words or letters, not only numbers";
-  if (new Set(passphrase.toLowerCase()).size < 6) return "This is too easy to guess";
+  if (new Set(passphrase).size < 6) return "This is too easy to guess";
   if (/password|qwerty|abcdef|12345/i.test(passphrase) && passphrase.length < 20) {
     return "This is too easy to guess";
   }

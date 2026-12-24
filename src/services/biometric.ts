@@ -16,7 +16,7 @@ export class BiometricCancelledError extends Error {
 }
 
 const UNSUPPORTED =
-  "This device or browser cannot protect the vault with biometrics. Please use your PIN.";
+  "This browser or phone cannot protect the vault with biometrics. It needs Chrome on Android, or iOS 18.4 or newer. Please use your PIN.";
 
 const toUserError = (error: any): Error => {
   if (error?.name === "NotAllowedError" || error?.name === "AbortError") {
@@ -62,6 +62,10 @@ export class BiometricService {
           authenticatorSelection: {
             authenticatorAttachment: "platform",
             userVerification: "required",
+            // A full passkey. Without this, Android makes a simpler key that
+            // cannot give a secret.
+            residentKey: "required",
+            requireResidentKey: true,
           },
           timeout: 60000,
           extensions: { prf: { eval: { first: prfSalt } } } as any,
@@ -69,11 +73,10 @@ export class BiometricService {
       })) as PublicKeyCredential;
 
       const { prf } = credential.getClientExtensionResults() as any;
-      if (!prf?.enabled && !prf?.results) throw new Error(UNSUPPORTED);
-
       const credentialId = new Uint8Array(credential.rawId);
-      // Some devices give the secret only at the next check
-      const secret = prf.results?.first
+      // Many devices give the secret only at the next check, and some say
+      // here that they cannot although they can. So always ask.
+      const secret = prf?.results?.first
         ? new Uint8Array(prf.results.first)
         : await this.askSecret(credentialId, prfSalt);
       await DeviceKeys.saveBiometric(user.id, credentialId, prfSalt, secret, vaultKey);

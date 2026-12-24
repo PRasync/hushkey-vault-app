@@ -9,7 +9,7 @@ export function parseWebsite(text: string): Website {
   let rest = text.trim();
   let scheme: Website["scheme"] = "https";
   // Pasted into the field after a typed one: https://https://example.com
-  for (let match; (match = rest.match(/^(https?):\/{1,2}/i)); ) {
+  for (let match; (match = rest.match(/^(https?):\/\//i)); ) {
     scheme = match[1].toLowerCase() as Website["scheme"];
     rest = rest.slice(match[0].length).trim();
   }

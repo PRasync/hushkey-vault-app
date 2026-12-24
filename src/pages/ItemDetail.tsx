@@ -4,6 +4,8 @@ import { useItemStore } from '../stores/itemStore';
 import { useAuthStore } from '../stores/auth';
 import { useData } from '../../App';
 import { SiteIcon } from '../components/SiteIcon';
+import { WebsiteField } from '../components/WebsiteField';
+import { websiteUrl } from '../utils/website';
 import { iconHost } from '../stores/iconStore';
 import { detectCardType } from '../utils/cardType';
 import { FileAttachments } from '../components/FileAttachments';
@@ -189,13 +191,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
     const [originalPassword, setOriginalPassword] = useState<string | undefined>(undefined);
 
     // Validation State
-    const [urlError, setUrlError] = useState('');
     const [descriptionError, setDescriptionError] = useState('');
     const [usernameError, setUsernameError] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [idCardError, setIdCardError] = useState('');
-    const [urlInputValue, setUrlInputValue] = useState('');
-    const [showDomainSuggestions, setShowDomainSuggestions] = useState(false);
 
     // TOTP State
     const [isTotpSetupOpen, setIsTotpSetupOpen] = useState(false);
@@ -279,8 +278,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         ...duplicateData,
                         vaultId: duplicateData.vaultId || initialVaultId
                     });
-                    const url = duplicateData.data?.url || '';
-                    setUrlInputValue(url.replace(/^https?:\/\//, ''));
                 } else {
                     setFormData({
                         type: typeParam || ItemType.LOGIN,
@@ -297,8 +294,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     // Capture the current password so handleSave can detect changes
                     // without relying on the (potentially empty) store items array.
                     setOriginalPassword(existing.data?.password);
-                    const url = existing.data?.url || '';
-                    setUrlInputValue(url.replace(/^https?:\/\//, ''));
 
 
                     if (location.state && (location.state as any).isEditing) {
@@ -334,39 +329,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
         }
         return () => clearInterval(interval);
     }, [formData.data?.totp, formData.type]);
-
-    const validateUrl = (url: string) => {
-        if (!url) {
-            setUrlError('');
-            return true;
-        }
-        try {
-            const urlToCheck = url.startsWith('http') ? url : `https://${url}`;
-            new URL(urlToCheck);
-            setUrlError('');
-            return true;
-        } catch (e) {
-            setUrlError('Please enter a valid URL');
-            return false;
-        }
-    };
-
-    const handleUrlChange = (value: string) => {
-        setUrlInputValue(value);
-        const fullUrl = value ? `https://${value}` : '';
-        updateDataField('url', fullUrl);
-        validateUrl(fullUrl);
-        setShowDomainSuggestions(value.length > 0 && !value.includes('.'));
-    };
-
-    const applySuggestion = (domain: string) => {
-        const baseUrl = urlInputValue.split('.')[0];
-        const newValue = `${baseUrl}.${domain}`;
-        setUrlInputValue(newValue);
-        updateDataField('url', `https://${newValue}`);
-        setShowDomainSuggestions(false);
-        validateUrl(`https://${newValue}`);
-    };
 
     const validateDescription = (desc: string) => {
         if (!desc) {
@@ -458,8 +420,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             return;
         }
 
-        if (formData.type === ItemType.LOGIN && formData.data?.url && !validateUrl(formData.data.url)) {
-            alert("Please fix the URL error before saving.");
+        const site = siteOf(formData);
+        if (site && !websiteUrl(site)) {
+            alert("Please check the website address before saving.");
             return;
         }
 
@@ -575,7 +538,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             }
             setIsEditing(false);
             setPendingAttachmentDeletes([]);
-            setUrlError('');
             setDescriptionError('');
             setUsernameError('');
             setPasswordError('');
@@ -633,10 +595,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             ...prev,
             data: { ...prev.data, [field]: value }
         }));
-
-        if (field === 'url') {
-            validateUrl(value);
-        }
     };
 
     const generateAndSetPassword = () => {
@@ -913,65 +871,16 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
                         {renderExpiryDropdown()}
 
-                        {hasValue(formData.data?.url) && <div className="space-y-1 group mt-2">
-                            <label className={labelClass}>Website URL</label>
-                            <div className="relative">
-                                {isEditing ? (
-                                    <>
-                                        <div className="flex items-center w-full bg-gray-950 border border-gray-800 rounded-lg overflow-hidden focus-within:border-primary-500">
-                                            <span className={`px-3 py-3 select-none ${urlInputValue ? 'text-white' : 'text-gray-500'}`}>https://</span>
-                                            <input
-                                                type="text"
-                                                {...autoCompleteProps}
-                                                className={`flex-1 bg-transparent border-none outline-none py-3 pr-3 ${urlError ? 'text-red-400' : 'text-white'}`}
-                                                value={urlInputValue}
-                                                onChange={(e) => handleUrlChange(e.target.value)}
-                                                onFocus={() => setShowDomainSuggestions(urlInputValue.length > 0 && !urlInputValue.includes('.'))}
-                                                onBlur={() => setTimeout(() => setShowDomainSuggestions(false), 200)}
-                                                placeholder="example.com"
-                                            />
-                                        </div>
-                                        {showDomainSuggestions && (
-                                            <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden">
-                                                {['com', 'in', 'net'].map(domain => (
-                                                    <button
-                                                        key={domain}
-                                                        type="button"
-                                                        onClick={() => applySuggestion(domain)}
-                                                        className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 transition-colors flex items-center gap-2"
-                                                    >
-                                                        <Globe size={14} className="text-gray-500" />
-                                                        <span className="text-gray-500">{urlInputValue.split('.')[0]}</span>
-                                                        <span className="text-primary-400">.{domain}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </>
-                                ) : (
-                                    <div className="flex items-center">
-                                        <input
-                                            type="url"
-                                            {...autoCompleteProps}
-                                            readOnly
-                                            className={`${inputBaseClass} text-primary-400`}
-                                            value={formData.data?.url || ''}
-                                        />
-                                        {formData.data?.url && (
-                                            <a href={formData.data.url.startsWith('http') ? formData.data.url : `https://${formData.data.url}`} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-white transition-opacity">
-                                                <ExternalLink size={18} />
-                                            </a>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                            {isEditing && urlError && (
-                                <div className="flex items-center gap-1 text-red-500 text-xs mt-1">
-                                    <AlertCircle size={12} />
-                                    <span>{urlError}</span>
-                                </div>
-                            )}
-                        </div>}
+                        {hasValue(formData.data?.url) && (
+                            <WebsiteField
+                                label="Website"
+                                value={formData.data?.url}
+                                onChange={(value) => updateDataField('url', value)}
+                                isEditing={isEditing}
+                                labelClass={labelClass}
+                                inputProps={autoCompleteProps}
+                            />
+                        )}
                     </>
                 );
             case ItemType.ID_CARD:
@@ -1132,24 +1041,16 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                 placeholder={!isEditing ? "—" : "e.g. Chase Bank"}
                             />
                         </div>}
-                        {hasValue(formData.data?.website) && <div className="space-y-1">
-                            <label className={labelClass}>Bank Website (for logo)</label>
-                            <div className="relative flex items-center">
-                                <input
-                                    {...autoCompleteProps}
-                                    readOnly={!isEditing}
-                                    className={inputBaseClass}
-                                    value={formData.data?.website || ''}
-                                    onChange={(e) => updateDataField('website', e.target.value)}
-                                    placeholder={!isEditing ? "—" : "e.g. chase.com"}
-                                />
-                                {!isEditing && formData.data?.website && (
-                                    <a href={formData.data.website.startsWith('http') ? formData.data.website : `https://${formData.data.website}`} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-white">
-                                        <ExternalLink size={18} />
-                                    </a>
-                                )}
-                            </div>
-                        </div>}
+                        {hasValue(formData.data?.website) && (
+                            <WebsiteField
+                                label="Bank website"
+                                value={formData.data?.website}
+                                onChange={(value) => updateDataField('website', value)}
+                                isEditing={isEditing}
+                                labelClass={labelClass}
+                                inputProps={autoCompleteProps}
+                            />
+                        )}
                         {(hasValue(formData.data?.branch) || hasValue(formData.data?.accountType)) && <div className="grid grid-cols-2 gap-4">
                             {hasValue(formData.data?.branch) && <div className="space-y-1">
                                 <label className={labelClass}>Branch</label>

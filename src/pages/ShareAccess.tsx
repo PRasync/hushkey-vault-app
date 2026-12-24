@@ -3,6 +3,7 @@ import { Lock, Eye, EyeOff, AlertCircle, Copy, Check, Shield, Clock, User, Credi
 import { useShareStore, WrongSharePasswordError } from '../stores/shareStore'
 import type { ShareInfo } from '../stores/shareStore'
 import { parseShareLink } from '../utils/shareLink'
+import { websiteUrl } from '../utils/website'
 
 const getDetailedError = (error: string): { title: string; message: string } => {
   const lowerError = error.toLowerCase()
@@ -313,7 +314,7 @@ const ShareAccess: React.FC = () => {
     <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
       <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">{label}</label>
       <div className="flex items-center justify-between mt-2 gap-2">
-        <a href={value} target="_blank" rel="noopener noreferrer" className="text-primary-400 hover:text-primary-300 hover:underline text-sm sm:text-lg truncate flex-1">
+        <a href={websiteUrl(value)?.href} target="_blank" rel="noopener noreferrer" className="text-primary-400 hover:text-primary-300 hover:underline text-sm sm:text-lg truncate flex-1">
           {value}
         </a>
         <button

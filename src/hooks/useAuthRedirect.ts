@@ -1,32 +1,26 @@
 /**
- * useAuthRedirect - Reads auth + onboarding stores and returns the current routing state.
- * Used by App.tsx to decide which top-level view to render.
+ * useAuthRedirect - Reads the auth store and says which top-level view to show.
+ * It depends only on the state of the account and this device, so an
+ * interrupted setup continues at the right step.
  */
 
 import { useAuthStore } from "../stores/auth";
-import { useOnboardingStore } from "../stores/onboarding";
 
-export type AppView = "loading" | "login" | "onboarding" | "app";
+export type AppView = "loading" | "login" | "setup" | "protect" | "device" | "app";
 
-export function useAuthRedirect(): AppView {
-  const { isLoading, user, isUnlocked, hasPinSet } = useAuthStore();
-  const { isActive: onboardingActive } = useOnboardingStore();
+type State = ReturnType<typeof useAuthStore.getState>;
 
-  if (isLoading) return "loading";
-
-  // Not authenticated at all
-  if (!user) return "login";
-
-  // Authenticated but onboarding in progress (new user after signup)
-  if (onboardingActive) return "onboarding";
-
-  // Authenticated but PIN not yet set — only route to onboarding if the flow
-  // is actively in progress (onboardingActive).
-  if (!hasPinSet) return "login";
-
-  // Authenticated + PIN set but vault locked
-  if (!isUnlocked) return "login";
-
-  // Fully authenticated and unlocked
+export function viewOf(state: State): AppView {
+  if (state.isLoading) return "loading";
+  if (!state.user) return "login";
+  if (!state.isUnlocked) {
+    return state.account === "new" && !state.hasPin ? "setup" : "login";
+  }
+  // After recovery the old passphrase is lost, so a new one comes first
+  if (state.protect === "recovered") return "protect";
+  if (!state.hasPin || state.deviceSetup) return "device";
+  if (state.protect === "upgrade") return "protect";
   return "app";
 }
+
+export const useAuthRedirect = (): AppView => useAuthStore(viewOf);

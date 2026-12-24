@@ -229,7 +229,7 @@ const ImportData: React.FC = () => {
                 <p className="text-gray-400 mt-2">
                   {file?.name.endsWith(".zip")
                     ? "Enter the password for this encrypted ZIP."
-                    : "Enter the PIN used to create this backup."}
+                    : "Enter the password (or PIN) of this backup."}
                 </p>
               </div>
 
@@ -241,10 +241,8 @@ const ImportData: React.FC = () => {
                     ? setPassword(e.target.value)
                     : setPin(e.target.value)
                 }
-                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-center text-2xl tracking-widest text-white focus:border-primary-500 focus:outline-none"
-                placeholder={
-                  file?.name.endsWith(".zip") ? "Enter password..." : "••••"
-                }
+                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-center text-lg text-white focus:border-primary-500 focus:outline-none"
+                placeholder="Enter password..."
                 autoFocus
               />
 

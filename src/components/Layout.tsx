@@ -18,6 +18,7 @@ import {
 import { useAuth, useData } from "../../App";
 import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
+import { signOutWithWarning } from "../utils/signOut";
 import { useAutoLock } from "../hooks/useAutoLock";
 import { NotificationType } from "../../types";
 import SyncStatus from "./SyncStatus";
@@ -110,7 +111,7 @@ const Sidebar = memo(
     collapsed: boolean;
     setCollapsed: (val: boolean) => void;
   }) => {
-    const { lock, signOut } = useAuthStore();
+    const { lock } = useAuthStore();
     const navigate = useNavigate();
 
     return (
@@ -207,8 +208,7 @@ const Sidebar = memo(
           </button>
           <button
             onClick={async () => {
-              await signOut();
-              navigate("/", { replace: true });
+              if (await signOutWithWarning()) navigate("/", { replace: true });
             }}
             className={`flex items-center gap-3 px-3 py-2.5 w-full text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors ${
               collapsed ? "justify-center" : ""
@@ -392,7 +392,7 @@ const Header = memo(
 );
 
 const AppLayout: React.FC = () => {
-  const { lock, signOut } = useAuthStore();
+  const { lock } = useAuthStore();
   const navigate = useNavigate();
   const {
     items: dataItems,

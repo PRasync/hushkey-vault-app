@@ -162,7 +162,7 @@ class HushKeyBackupService {
     }
     const pinKey = await EncryptionService.deriveMasterKey(pin, hkb.salt);
     if ((await this.hashKey(pinKey)) !== hkb.pinHash) {
-      throw new Error("Invalid PIN");
+      throw new Error("Wrong password or PIN");
     }
     return new Uint8Array(
       JSON.parse(await EncryptionService.decrypt(hkb.wrappedKey, pinKey))

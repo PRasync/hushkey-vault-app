@@ -6,6 +6,8 @@ export const server = {
   sessionUserId: null as string | null,
   /** Return an error to reject a write */
   onWrite: null as null | ((table: string, op: string, values: Row) => Row | null),
+  /** Return an error to reject a read */
+  onRead: null as null | ((table: string) => Row | null),
   /** Runs before every request is answered */
   beforeReply: null as null | (() => void | Promise<void>),
   writes: [] as string[],
@@ -18,6 +20,7 @@ export const server = {
     this.tables = {};
     this.sessionUserId = null;
     this.onWrite = null;
+    this.onRead = null;
     this.beforeReply = null;
     this.writes = [];
   },
@@ -71,14 +74,19 @@ class Query implements PromiseLike<any> {
   private async run() {
     await server.beforeReply?.();
     const rows = server.rows(this.table);
-    if (this.op !== "select") {
+    if (this.op === "select") {
+      const error = server.onRead?.(this.table);
+      if (error) return { data: null, error };
+    } else {
       const error = server.onWrite?.(this.table, this.op, this.values);
       if (error) return { data: null, error };
       server.writes.push(`${this.op} ${this.table}`);
     }
     if (this.op === "insert") {
       const row = { id: crypto.randomUUID(), ...this.values };
-      if (rows.some((existing) => existing.id === row.id)) {
+      // One profile for each user
+      const key = this.table === "user_profiles" ? "user_id" : "id";
+      if (rows.some((existing) => existing[key] === row[key])) {
         const message = `duplicate key value violates unique constraint "${this.table}_pkey"`;
         return { data: null, error: { code: "23505", message } };
       }
@@ -128,12 +136,25 @@ export const supabase = {
     }),
   },
   auth: {
+    signUp: async ({ email }: Row) => {
+      const id = crypto.randomUUID();
+      server.sessionUserId = id;
+      const user = { id, email, identities: [{}] };
+      return { data: { user, session: {} }, error: null };
+    },
+    signInWithPassword: async ({ email }: Row) => ({
+      data: { user: { id: server.sessionUserId, email }, session: {} },
+      error: null,
+    }),
+    signOut: async () => ({ error: null }),
     getUser: async () => ({
       data: { user: server.sessionUserId ? { id: server.sessionUserId } : null },
     }),
     getSession: async () => ({
       data: {
-        session: server.sessionUserId ? { user: { id: server.sessionUserId } } : null,
+        session: server.sessionUserId
+          ? { user: { id: server.sessionUserId, email: "a@example.com" } }
+          : null,
       },
     }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),

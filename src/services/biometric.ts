@@ -1,133 +1,121 @@
-import { supabase } from "../supabaseClient";
+/**
+ * Biometric unlock with a passkey of this device.
+ *
+ * The passkey returns a secret (WebAuthn PRF extension) only after a
+ * successful fingerprint or face check. That secret opens the vault key, so
+ * the check cannot be skipped. Each device has its own passkey.
+ */
+
+import DeviceKeys from "./deviceKeys";
+
+export class BiometricCancelledError extends Error {
+  constructor() {
+    super("Biometric check was cancelled");
+    this.name = "BiometricCancelledError";
+  }
+}
+
+const UNSUPPORTED =
+  "This device or browser cannot protect the vault with biometrics. Please use your PIN.";
+
+const toUserError = (error: any): Error => {
+  if (error?.name === "NotAllowedError" || error?.name === "AbortError") {
+    return new BiometricCancelledError();
+  }
+  return error?.name === "NotSupportedError" ? new Error(UNSUPPORTED) : error;
+};
 
 export class BiometricService {
-  private static readonly RP_NAME = "Hushkey Vault";
-  private static readonly RP_ID =
-    window.location.hostname === "localhost"
-      ? "localhost"
-      : window.location.hostname;
-
+  /** False only when it surely cannot work. enable() makes the final check. */
   static async isAvailable(): Promise<boolean> {
     try {
-      if (!window.PublicKeyCredential || !navigator.credentials) {
-        return false;
-      }
-      // Check if platform authenticator is available
-      const available =
-        await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-      return available;
-    } catch (error) {
-      console.error("Error checking biometric availability:", error);
+      const api = window.PublicKeyCredential as any;
+      if (!api || !navigator.credentials) return false;
+      if (!(await api.isUserVerifyingPlatformAuthenticatorAvailable())) return false;
+      const capabilities = await api.getClientCapabilities?.();
+      return capabilities?.["extension:prf"] !== false;
+    } catch {
       return false;
     }
   }
 
-  static async register(userId: string): Promise<void> {
-    try {
-      const challenge = crypto.getRandomValues(new Uint8Array(32));
+  static async isEnabled(userId: string): Promise<boolean> {
+    return !!(await DeviceKeys.getBiometric(userId));
+  }
 
+  static async enable(user: { id: string; email: string }, vaultKey: Uint8Array): Promise<void> {
+    const prfSalt = crypto.getRandomValues(new Uint8Array(32));
+    try {
       const credential = (await navigator.credentials.create({
         publicKey: {
-          challenge,
-          rp: { name: this.RP_NAME, id: this.RP_ID },
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rp: { name: "HushKey Vault", id: window.location.hostname },
           user: {
-            id: new TextEncoder().encode(userId),
-            name: userId,
-            displayName: userId,
+            id: new TextEncoder().encode(user.id),
+            name: user.email,
+            displayName: user.email,
           },
           pubKeyCredParams: [
-            { alg: -7, type: "public-key" }, // ES256
-            { alg: -257, type: "public-key" }, // RS256
+            { alg: -7, type: "public-key" },
+            { alg: -257, type: "public-key" },
           ],
           authenticatorSelection: {
             authenticatorAttachment: "platform",
             userVerification: "required",
-            requireResidentKey: false,
           },
           timeout: 60000,
-          attestation: "none",
+          extensions: { prf: { eval: { first: prfSalt } } } as any,
         },
       })) as PublicKeyCredential;
 
-      if (!credential)
-        throw new Error("Biometric registration was cancelled or failed");
+      const { prf } = credential.getClientExtensionResults() as any;
+      if (!prf?.enabled && !prf?.results) throw new Error(UNSUPPORTED);
 
-      const { error } = await supabase.from("biometric_credentials").upsert({
-        user_id: userId,
-        credential_id: btoa(
-          String.fromCharCode(...new Uint8Array(credential.rawId))
-        ),
-        public_key: btoa(
-          String.fromCharCode(
-            ...new Uint8Array((credential.response as any).getPublicKey())
-          )
-        ),
-      });
-
-      if (error)
-        throw new Error(
-          "Failed to save biometric credential: " + error.message
-        );
-    } catch (error: any) {
-      console.error("Biometric registration error:", error);
-      if (error.name === "NotAllowedError") {
-        throw new Error(
-          "Biometric authentication was cancelled or permission denied"
-        );
-      } else if (error.name === "NotSupportedError") {
-        throw new Error(
-          "Biometric authentication is not supported on this device"
-        );
-      } else if (error.name === "InvalidStateError") {
-        throw new Error(
-          "Biometric credential already exists. Please remove it first."
-        );
-      } else {
-        throw new Error(
-          error.message || "Failed to setup biometric authentication"
-        );
-      }
+      const credentialId = new Uint8Array(credential.rawId);
+      // Some devices give the secret only at the next check
+      const secret = prf.results?.first
+        ? new Uint8Array(prf.results.first)
+        : await this.askSecret(credentialId, prfSalt);
+      await DeviceKeys.saveBiometric(user.id, credentialId, prfSalt, secret, vaultKey);
+    } catch (error) {
+      throw toUserError(error);
     }
   }
 
-  static async authenticate(userId: string): Promise<boolean> {
+  static disable(userId: string): Promise<void> {
+    return DeviceKeys.removeBiometric(userId);
+  }
+
+  /** Ask for the fingerprint or face, and return the vault key */
+  static async unlock(userId: string): Promise<Uint8Array> {
+    const record = await DeviceKeys.getBiometric(userId);
+    if (!record) throw new Error("Biometric unlock is not set up on this device");
     try {
-      const { data, error } = await supabase
-        .from("biometric_credentials")
-        .select("credential_id")
-        .eq("user_id", userId)
-        .single();
-
-      if (error || !data)
-        throw new Error(
-          "No biometric credential found. Please setup biometric authentication first."
-        );
-
-      const challenge = crypto.getRandomValues(new Uint8Array(32));
-      const credentialId = Uint8Array.from(atob(data.credential_id), (c) =>
-        c.charCodeAt(0)
-      );
-
-      const assertion = await navigator.credentials.get({
-        publicKey: {
-          challenge,
-          rpId: this.RP_ID,
-          allowCredentials: [{ id: credentialId, type: "public-key" }],
-          userVerification: "required",
-          timeout: 60000,
-        },
-      });
-
-      return !!assertion;
-    } catch (error: any) {
-      console.error("Biometric authentication error:", error);
-      if (error.name === "NotAllowedError") {
-        throw new Error("Biometric authentication was cancelled");
-      } else if (error.name === "NotSupportedError") {
-        throw new Error("Biometric authentication is not supported");
-      } else {
-        throw new Error(error.message || "Biometric authentication failed");
-      }
+      const secret = await this.askSecret(record.credentialId, record.prfSalt);
+      return await DeviceKeys.openWithBiometric(record, secret);
+    } catch (error) {
+      throw toUserError(error);
     }
+  }
+
+  private static async askSecret(
+    credentialId: Uint8Array,
+    prfSalt: Uint8Array
+  ): Promise<Uint8Array> {
+    const assertion = (await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rpId: window.location.hostname,
+        allowCredentials: [
+          { id: credentialId, type: "public-key", transports: ["internal"] },
+        ],
+        userVerification: "required",
+        timeout: 60000,
+        extensions: { prf: { eval: { first: prfSalt } } } as any,
+      },
+    })) as PublicKeyCredential;
+    const first = (assertion.getClientExtensionResults() as any).prf?.results?.first;
+    if (!first) throw new Error(UNSUPPORTED);
+    return new Uint8Array(first);
   }
 }

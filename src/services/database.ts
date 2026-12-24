@@ -5,12 +5,22 @@
 
 import { supabase } from "../supabaseClient";
 import EncryptionService from "./encryption";
+import type { RandomLock, SecretLock } from "./vaultKey";
 import type { Vault, Item, Category, AppNotification } from "../../types";
 
-interface UserProfile {
+/** The locked copies of the vault key on the server */
+export interface VaultKeyFields {
+  passphrase_key: SecretLock;
+  recovery_key: RandomLock;
+}
+
+export interface UserProfile {
   user_id: string;
-  salt: string;
-  pin_verification?: string;
+  /** Older accounts only, together with pin_verification */
+  salt?: string | null;
+  pin_verification?: string | null;
+  passphrase_key?: SecretLock | null;
+  recovery_key?: RandomLock | null;
   name_encrypted?: string;
   public_key?: string;
   private_key_encrypted?: string;
@@ -39,42 +49,6 @@ export async function readAllPages<T>(
 
 class DatabaseService {
   /**
-   * Save user profile (salt for key derivation)
-   */
-  async saveUserProfile(userId: string, salt: string): Promise<void> {
-    const { error } = await supabase.from("user_profiles").upsert(
-      {
-        user_id: userId,
-        salt: salt,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        onConflict: "user_id",
-      }
-    );
-
-    if (error) throw error;
-  }
-
-  /**
-   * Update PIN verification hash
-   */
-  async updatePinVerification(
-    userId: string,
-    pinVerification: string
-  ): Promise<void> {
-    const { error } = await supabase
-      .from("user_profiles")
-      .update({
-        pin_verification: pinVerification,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("user_id", userId);
-
-    if (error) throw error;
-  }
-
-  /**
    * Update user profile name (encrypted)
    */
   async updateUserProfileName(
@@ -95,36 +69,59 @@ class DatabaseService {
   }
 
   /**
-   * Create initial user profile (for signup only)
+   * Save the vault key of a new account. Returns false when the account
+   * already has one: it is never replaced here.
    */
-  async createUserProfile(userId: string, salt: string): Promise<void> {
-    // Verify we have an active session
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    if (!session) {
-      throw new Error(
-        "No active session - user must be authenticated to create profile"
-      );
-    }
+  async createUserProfile(
+    userId: string,
+    fields: VaultKeyFields & { name_encrypted: string }
+  ): Promise<boolean> {
+    const now = new Date().toISOString();
+    const { error } = await supabase
+      .from("user_profiles")
+      .insert({ user_id: userId, ...fields, created_at: now, updated_at: now });
+    if (!error) return true;
+    if (error.code !== "23505") throw error;
+
+    // The row exists. Older versions could leave one behind without a PIN,
+    // when setup stopped halfway. Only such a row can be completed.
+    const { data, error: updateError } = await supabase
+      .from("user_profiles")
+      .update({ ...fields, salt: null, updated_at: now })
+      .eq("user_id", userId)
+      .is("pin_verification", null)
+      .is("passphrase_key", null)
+      .select("user_id");
+    if (updateError) throw updateError;
+    return data.length === 1;
+  }
+
+  /** Replace locked copies of the vault key of an account */
+  async updateVaultKeys(
+    userId: string,
+    fields: Partial<VaultKeyFields> & { name_encrypted?: string }
+  ): Promise<void> {
     const { data, error } = await supabase
       .from("user_profiles")
-      .insert({
-        user_id: userId,
-        salt: salt,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .select();
+      .update({ ...fields, updated_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .select("user_id");
+    if (error) throw error;
+    // Without a session the server changes nothing and reports no error
+    if (data.length !== 1) throw new Error("The key was not saved. Sign in again.");
+  }
 
-    if (error) {
-      console.error("Profile creation error:", error);
-      throw error;
-    }
+  /** Remove the PIN data of older versions. A PIN can be guessed from it. */
+  async removeServerPin(userId: string): Promise<void> {
+    const { error } = await supabase
+      .from("user_profiles")
+      .update({ salt: null, pin_verification: null })
+      .eq("user_id", userId);
+    if (error) throw error;
   }
 
   /**
-   * Get user profile (to retrieve salt)
+   * Get user profile
    */
   async getUserProfile(userId: string): Promise<UserProfile | null> {
     const { data, error } = await supabase

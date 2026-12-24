@@ -112,6 +112,8 @@ HushKey Vault is a static web application and can be easily hosted on any static
 2. **Deploy**
    Upload the contents of the `dist` folder to your preferred hosting provider (e.g., Vercel, Netlify, GitHub Pages, or an S3 bucket).
 
+   The security headers are in `vercel.json`. Other hosts do not read it: set the same headers there.
+
 ## 🔮 Roadmap
 
 - [ ] Browser Extension for auto-fill.

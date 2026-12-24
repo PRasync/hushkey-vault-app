@@ -9,6 +9,7 @@ import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
 import SyncService from "../services/syncService";
+import { readItemCache, readVaultCache, saveItemCache } from "../services/itemCache";
 import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import { SoundService } from "../services/soundService";
@@ -67,9 +68,9 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
 
     set({ isLoading: true, error: null });
 
-    try {
-      if (navigator.onLine) {
-        // Online: Fetch from server and rebuild IndexedDB
+    if (navigator.onLine) {
+      try {
+        // Read pending changes first, so nothing slips between
         const pending = await SyncService.getPending("item");
         const serverItems = vaultId
           ? await DatabaseService.getItems(vaultId, masterKey)
@@ -81,48 +82,19 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
           itemFromChange
         ).filter((i) => !i.deletedAt && (!vaultId || i.vaultId === vaultId));
 
-        // Rebuild IndexedDB cache with encrypted data
-        const itemRecords = await processInBatches(items, async (i) => ({
-            id: i.id,
-            vaultId: i.vaultId,
-            categoryId: i.categoryId,
-            type: i.type,
-            dataEncrypted: await EncryptionService.encryptObject(i, masterKey),
-            isFavorite: i.isFavorite,
-            folder: i.folder,
-            createdAt: i.lastUpdated,
-            updatedAt: i.lastUpdated,
-            deletedAt: i.deletedAt,
-          }));
-
-        await IndexedDBService.bulkSaveItems(itemRecords);
         set({ items, isLoading: false });
-      } else {
-        // Offline: Load from IndexedDB
-        const cachedItems = vaultId
-          ? await IndexedDBService.getVaultItems(vaultId)
-          : [];
-
-        const items = await processInBatches(
-          cachedItems.filter((i) => i.dataEncrypted),
-          async (i) => {
-              const decryptedData = await EncryptionService.decryptObject<
-                Partial<Item>
-              >(i.dataEncrypted, masterKey);
-              return {
-                id: i.id,
-                vaultId: i.vaultId,
-                categoryId: i.categoryId,
-                type: i.type,
-                isFavorite: i.isFavorite,
-                folder: i.folder,
-                lastUpdated: i.updatedAt,
-                deletedAt: i.deletedAt,
-                ...(decryptedData || {}),
-              } as Item;
-          });
-        set({ items: items.filter((i) => !i.deletedAt), isLoading: false });
+        saveItemCache(items, masterKey, vaultId).catch((error) =>
+          console.error("Failed to save the offline copy:", error)
+        );
+        return;
+      } catch (error) {
+        console.error("Failed to load items, using the offline copy:", error);
       }
+    }
+
+    try {
+      const items = await readItemCache(user.id, masterKey, vaultId);
+      set({ items, isLoading: false });
     } catch (error) {
       console.error("Failed to load items:", error);
       set({ isLoading: false, error: "Failed to load items" });
@@ -133,47 +105,46 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
     const { user, masterKey } = useAuthStore.getState();
     if (!user || !masterKey) return null;
 
-    try {
-      // Check local state first
-      const localItem = get().items.find((i) => i.id === itemId);
-      if (localItem) {
-        await DatabaseService.updateLastAccessed(itemId);
-        return localItem;
-      }
+    const markOpened = () =>
+      DatabaseService.updateLastAccessed(itemId).catch(() => {}); // not needed offline
 
-      // Fetch from server
-      const { data, error } = await supabase
-        .from("items")
-        .select("*")
-        .eq("id", itemId)
-        .single();
-
-      if (error) throw error;
-
-      const EncryptionService = (await import("../services/encryption"))
-        .default;
-      const decryptedData = await EncryptionService.decryptObject<
-        Partial<Item>
-      >(data.data_encrypted, masterKey);
-
-      const item: Item = {
-        id: data.id,
-        vaultId: data.vault_id,
-        categoryId: data.category_id,
-        type: data.type,
-        isFavorite: data.is_favorite,
-        folder: data.folder,
-        lastUpdated: data.updated_at,
-        deletedAt: data.deleted_at,
-        ...(decryptedData || {}),
-      } as Item;
-
-      await DatabaseService.updateLastAccessed(itemId);
-      return item;
-    } catch (error) {
-      console.error("Failed to get item:", error);
-      return null;
+    const localItem = get().items.find((i) => i.id === itemId);
+    if (localItem) {
+      if (navigator.onLine) void markOpened();
+      return localItem;
     }
+
+    if (navigator.onLine) {
+      try {
+        const { data, error } = await supabase
+          .from("items")
+          .select("*")
+          .eq("id", itemId)
+          .single();
+        if (error) throw error;
+
+        const decryptedData = await EncryptionService.decryptObject<
+          Partial<Item>
+        >(data.data_encrypted, masterKey);
+        void markOpened();
+        return {
+          id: data.id,
+          vaultId: data.vault_id,
+          categoryId: data.category_id,
+          type: data.type,
+          isFavorite: data.is_favorite,
+          folder: data.folder,
+          lastUpdated: data.updated_at,
+          deletedAt: data.deleted_at,
+          ...(decryptedData || {}),
+        } as Item;
+      } catch (error) {
+        console.error("Failed to get item, using the offline copy:", error);
+      }
+    }
+
+    const cached = await readItemCache(user.id, masterKey).catch(() => []);
+    return cached.find((i) => i.id === itemId) ?? null;
   },
 
   async createItem(vaultId: string, itemData: Partial<Item>) {
@@ -321,34 +292,14 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
           ),
           isLoading: false,
         });
-      } else {
-        // Offline: Load from IndexedDB
-        const cachedVaults = await IndexedDBService.getVaults(user.id);
-        const vaults = await processInBatches(
-          cachedVaults.filter((v) => v.nameEncrypted && !v.deletedAt),
-          async (v) => ({
-              id: v.id,
-              name: await EncryptionService.decrypt(v.nameEncrypted, masterKey),
-              description: v.descriptionEncrypted
-                ? await EncryptionService.decrypt(
-                    v.descriptionEncrypted,
-                    masterKey
-                  )
-                : undefined,
-              icon: v.icon,
-              createdAt: v.createdAt,
-              itemCount: 0,
-              isShared: v.isShared,
-              sharedWith: v.sharedWith,
-              notes: v.notesEncrypted
-                ? await EncryptionService.decrypt(v.notesEncrypted, masterKey)
-                : undefined,
-          }));
-        set({
-          vaults: SyncService.applyPending<Vault>(vaults, pending, vaultFromChange),
-          isLoading: false,
-        });
+        return;
       }
+    } catch (error) {
+      console.error("Failed to load vaults, using the offline copy:", error);
+    }
+
+    try {
+      set({ vaults: await readVaultCache(user.id, masterKey), isLoading: false });
     } catch (error) {
       console.error("Failed to load vaults:", error);
       set({ isLoading: false });
@@ -375,6 +326,15 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
           masterKey
         );
         set({ categories });
+        await IndexedDBService.bulkSaveCategories(
+          await processInBatches(categories, async (c) => ({
+            id: c.id,
+            userId: user.id,
+            nameEncrypted: await EncryptionService.encrypt(c.name, masterKey),
+            color: c.color,
+            createdAt: new Date().toISOString(),
+          }))
+        );
       } else {
         // Offline: Load from IndexedDB
         const cachedCategories = await IndexedDBService.getCategories(user.id);

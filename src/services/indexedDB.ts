@@ -196,6 +196,32 @@ class IndexedDBService {
   }
 
   /**
+   * Replace all items, or the items of one vault. Items that were deleted on
+   * another device must not stay behind.
+   */
+  async replaceItems(items: ItemRecord[], vaultId?: string): Promise<void> {
+    await db.transaction('rw', db.items, async () => {
+      if (vaultId) await db.items.where('vaultId').equals(vaultId).delete();
+      else await db.items.clear();
+      await db.items.bulkPut(items);
+    });
+  }
+
+  async getAllItems(): Promise<ItemRecord[]> {
+    return await db.items.toArray();
+  }
+
+  /**
+   * Replace all vaults of a user
+   */
+  async replaceVaults(userId: string, vaults: VaultRecord[]): Promise<void> {
+    await db.transaction('rw', db.vaults, async () => {
+      await db.vaults.where('userId').equals(userId).delete();
+      await db.vaults.bulkPut(vaults);
+    });
+  }
+
+  /**
    * Get all items for a vault
    */
   async getVaultItems(vaultId: string): Promise<ItemRecord[]> {

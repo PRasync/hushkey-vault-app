@@ -73,13 +73,14 @@ export async function runSecurityScan(
 ): Promise<ScanResult> {
   const startTime = Date.now();
 
-  // Mark all previous unresolved findings as obsolete
+  // The old results of this kind of scan are replaced. Breaches stay.
   await supabase
     .from("guardian_findings")
     .update({ obsolete: true })
     .eq("user_id", userId)
     .eq("resolved", false)
-    .eq("obsolete", false);
+    .eq("obsolete", false)
+    .in("finding_type", ["weak", "reused"]);
 
   // Filter items with passwords and valid UUIDs
   const uuidRegex =
@@ -105,7 +106,7 @@ export async function runSecurityScan(
     loginItems.length > 0 ? Math.round(totalScore / loginItems.length) : 100;
 
   // Detect reused passwords
-  const reuseGroups = await detectReusedPasswords(loginItems);
+  const reuseGroups = detectReusedPasswords(loginItems);
   const reusedItems = loginItems.filter((item) =>
     reuseGroups.some((g) => g.itemIds.includes(item.id))
   );
@@ -170,7 +171,7 @@ export async function runSecurityScan(
         item_id: itemId,
         finding_type: "reused",
         severity: group.severity,
-        details: { reused_count: group.count, group_hash: group.hash },
+        details: { reused_count: group.count },
       });
     }
   }
@@ -201,80 +202,81 @@ export async function runSecurityScan(
   };
 }
 
+/**
+ * Look up all passwords in known breaches. Older results stay in place for
+ * passwords that could not be checked. Throws when none could be checked.
+ */
 export async function runBreachCheck(
   userId: string,
   items: Item[],
   onProgress?: (current: number, total: number) => void
-): Promise<{ compromisedItems: any[]; scanId: string }> {
+): Promise<{ total: number; unchecked: number }> {
   const startTime = Date.now();
-
-  // Mark all previous unresolved findings as obsolete
-  await supabase
-    .from("guardian_findings")
-    .update({ obsolete: true })
-    .eq("user_id", userId)
-    .eq("resolved", false)
-    .eq("obsolete", false);
-
   const uuidRegex =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const loginItems = items.filter(
     (i) => i.data?.password && uuidRegex.test(i.id)
   );
-  const passwords = loginItems.map((i) => i.data.password!);
 
-  const breachResults = await checkMultiplePasswords(passwords, onProgress);
-
-  const compromisedItems: any[] = [];
-  const findings: any[] = [];
-
-  for (const item of loginItems) {
-    const result = breachResults.get(item.data.password!);
-    if (result?.compromised) {
-      compromisedItems.push({ ...item, breachCount: result.breachCount });
-    }
+  const counts = await checkMultiplePasswords(
+    loginItems.map((i) => i.data.password!),
+    onProgress
+  );
+  const checked = loginItems.filter((i) => counts.get(i.data.password!) !== undefined);
+  const compromised = checked.filter((i) => counts.get(i.data.password!)! > 0);
+  const unchecked = loginItems.length - checked.length;
+  if (loginItems.length > 0 && checked.length === 0) {
+    throw new Error("The breach service cannot be reached. No password was checked.");
   }
 
-  const duration = Date.now() - startTime;
-
-  // Create new scan record for breach check
   const { data: scan, error: scanError } = await supabase
     .from("guardian_scans")
     .insert({
       user_id: userId,
-      scan_type: "breach_check",
-      total_items_scanned: loginItems.length,
+      scan_type: unchecked > 0 ? "breach_check_partial" : "breach_check",
+      total_items_scanned: checked.length,
       weak_passwords_count: 0,
       reused_passwords_count: 0,
-      compromised_passwords_count: compromisedItems.length,
-      scan_duration_ms: duration,
+      compromised_passwords_count: compromised.length,
+      scan_duration_ms: Date.now() - startTime,
     })
     .select("*")
     .single();
+  if (scanError || !scan) throw new Error("Failed to create breach scan record");
 
-  if (scanError || !scan) {
-    throw new Error("Failed to create breach scan record");
+  const replaceOld = async (itemIds?: string[]) => {
+    const query = supabase
+      .from("guardian_findings")
+      .update({ obsolete: true })
+      .eq("user_id", userId)
+      .eq("resolved", false)
+      .eq("obsolete", false)
+      .eq("finding_type", "compromised");
+    const { error } = await (itemIds ? query.in("item_id", itemIds) : query);
+    if (error) throw error;
+  };
+  if (unchecked === 0) await replaceOld();
+  else {
+    // The ids go into the address of the request, which has a size limit
+    const ids = checked.map((i) => i.id);
+    for (let i = 0; i < ids.length; i += 100) await replaceOld(ids.slice(i, i + 100));
   }
 
-  // Store compromised findings
-  for (const item of compromisedItems) {
-    findings.push({
-      scan_id: scan.id,
-      user_id: userId,
-      item_id: item.id,
-      finding_type: "compromised",
-      severity: "critical",
-      details: { breach_count: item.breachCount },
-    });
+  if (compromised.length > 0) {
+    const { error } = await supabase.from("guardian_findings").insert(
+      compromised.map((item) => ({
+        scan_id: scan.id,
+        user_id: userId,
+        item_id: item.id,
+        finding_type: "compromised",
+        severity: "critical",
+        details: { breach_count: counts.get(item.data.password!) },
+      }))
+    );
+    if (error) throw error;
   }
-
-  if (findings.length > 0) {
-    await supabase.from("guardian_findings").insert(findings);
-  }
-
-  return { compromisedItems, scanId: scan.id };
+  return { total: loginItems.length, unchecked };
 }
-// ... (existing code)
 
 export async function fetchSessionStats(userId: string) {
   const { data: devices, error } = await supabase

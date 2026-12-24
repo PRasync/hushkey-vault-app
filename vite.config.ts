@@ -4,7 +4,27 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { readFileSync } from "fs";
 
-const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8"));
+const readJson = (path: string) =>
+  JSON.parse(readFileSync(new URL(path, import.meta.url), "utf-8"));
+const pkg = readJson("./package.json");
+
+// vercel.json is the only place for the security headers. Builds also get the
+// CSP as a tag in the page, for hosts that do not read vercel.json.
+const headers: Record<string, string> = Object.fromEntries(
+  readJson("./vercel.json").headers[0].headers.map(
+    ({ key, value }: { key: string; value: string }) => [key, value]
+  )
+);
+
+/** Limit the page to the one server it uses. frame-ancestors works only as a header. */
+const pageCsp = (serverUrl?: string) => {
+  const csp = headers["Content-Security-Policy"].replace(/; frame-ancestors [^;]+/, "");
+  if (!serverUrl) return csp;
+  const { origin, host } = new URL(serverUrl);
+  return csp
+    .replace("https://*.supabase.co", origin)
+    .replace("wss://*.supabase.co", `wss://${host}`);
+};
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ".", "");
@@ -15,16 +35,6 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: "0.0.0.0",
-      headers: {
-        "Content-Security-Policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.pwnedpasswords.com https://www.google.com https://lookup.binlist.net; frame-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-        "X-Frame-Options": "DENY",
-        "X-Content-Type-Options": "nosniff",
-        "X-XSS-Protection": "1; mode=block",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
-        "Permissions-Policy":
-          "geolocation=(), microphone=(), camera=(), clipboard-read=*, clipboard-write=*",
-      },
       proxy: {
         // Proxy /api/binlist/* -> https://lookup.binlist.net/*
         "/api/binlist": {
@@ -34,7 +44,22 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    preview: { headers },
     plugins: [
+      {
+        name: "csp-tag",
+        apply: "build",
+        transformIndexHtml: () => [
+          {
+            tag: "meta",
+            injectTo: "head-prepend",
+            attrs: {
+              "http-equiv": "Content-Security-Policy",
+              content: pageCsp(env.VITE_SUPABASE_URL),
+            },
+          },
+        ],
+      },
       react(),
       VitePWA({
         registerType: "autoUpdate",

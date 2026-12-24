@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
+import { useItemStore } from "../stores/itemStore";
 import DatabaseService from "../services/database";
+import { withNames } from "../utils/logNames";
 import { 
   ChevronLeft, 
   Activity, 
@@ -45,8 +47,9 @@ const AuditLogsSettings: React.FC = () => {
       if (!authUser) return;
       setIsLoading(true);
       try {
+        await useItemStore.getState().loadItems(); // for the names
         const data = await DatabaseService.getActivityLogs(authUser.id, 1000);
-        setLogs(data);
+        setLogs(withNames(data));
       } catch (err) {
         console.error("Error loading logs:", err);
       } finally {

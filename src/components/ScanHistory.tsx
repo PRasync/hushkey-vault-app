@@ -115,7 +115,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                       <div>
                         <div className="font-bold text-white">{new Date(scan.scan_date).toLocaleString()}</div>
                         <div className="text-xs text-gray-500 flex items-center gap-2">
-                          <span className="capitalize">{scan.scan_type.replace('_', ' ')}</span>
+                          <span className="capitalize">{scan.scan_type.replaceAll('_', ' ')}</span>
                           <span>•</span>
                           <span>{scan.scan_duration_ms}ms</span>
                           <span>•</span>

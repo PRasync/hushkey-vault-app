@@ -154,7 +154,7 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
         await DatabaseService.logActivity(
           user.id, 
           'RESTORE', 
-          `Restored vault ${vault.name}${restoreItems ? ` with ${itemCount} items` : ''}`
+          `Restored vault: ${vaultId}${restoreItems ? ` with ${itemCount} items` : ''}`
         );
       }
     } catch (error) {

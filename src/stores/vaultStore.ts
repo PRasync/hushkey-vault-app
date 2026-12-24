@@ -9,6 +9,7 @@ import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
 import SyncService from "../services/syncService";
+import { readItemCache, readVaultCache } from "../services/itemCache";
 import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import type { Vault, Item, Category } from "../../types";
@@ -103,40 +104,19 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
             deletedAt: v.deletedAt,
           }));
 
-        await IndexedDBService.bulkSaveVaults(vaultRecords);
+        await IndexedDBService.replaceVaults(user.id, vaultRecords);
         set({
           vaults: vaultsWithCounts.filter((v) => !v.deletedAt),
           isLoading: false,
         });
-      } else {
-        // Offline: Load from IndexedDB
-        const cachedVaults = await IndexedDBService.getVaults(user.id);
-        const vaults = await processInBatches(
-          cachedVaults.filter((v) => v.nameEncrypted && !v.deletedAt),
-          async (v) => ({
-              id: v.id,
-              name: await EncryptionService.decrypt(v.nameEncrypted, masterKey),
-              description: v.descriptionEncrypted
-                ? await EncryptionService.decrypt(
-                    v.descriptionEncrypted,
-                    masterKey
-                  )
-                : undefined,
-              icon: v.icon,
-              createdAt: v.createdAt,
-              itemCount: 0,
-              isShared: v.isShared,
-              sharedWith: v.sharedWith,
-              notes: v.notesEncrypted
-                ? await EncryptionService.decrypt(v.notesEncrypted, masterKey)
-                : undefined,
-              deletedAt: v.deletedAt,
-          }));
-        set({
-          vaults: SyncService.applyPending<Vault>(vaults, pending, vaultFromChange),
-          isLoading: false,
-        });
+        return;
       }
+    } catch (error) {
+      console.error("Failed to load vaults, using the offline copy:", error);
+    }
+
+    try {
+      set({ vaults: await readVaultCache(user.id, masterKey), isLoading: false });
     } catch (error) {
       console.error("Failed to load vaults:", error);
       set({ isLoading: false });
@@ -202,8 +182,8 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
   },
 
   async updateVault(vaultId: string, updates: Partial<Vault>) {
-    const { masterKey } = useAuthStore.getState();
-    if (!masterKey) throw new Error("Not authenticated");
+    const { user, masterKey } = useAuthStore.getState();
+    if (!user || !masterKey) throw new Error("Not authenticated");
 
     // 1. Update local state immediately
     const vaults = get().vaults.map((v) =>
@@ -226,7 +206,7 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
 
       await IndexedDBService.saveVault({
         id: vaultId,
-        userId: vault.isShared ? "" : vaultId,
+        userId: user.id,
         nameEncrypted,
         descriptionEncrypted,
         icon: vault.icon,
@@ -446,11 +426,11 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
     if (!user || !masterKey) return;
 
     try {
-      const favoriteItems = await DatabaseService.getFavoriteItems(
-        user.id,
-        masterKey,
-        10
-      );
+      const favoriteItems = navigator.onLine
+        ? await DatabaseService.getFavoriteItems(user.id, masterKey, 10)
+        : (await readItemCache(user.id, masterKey))
+            .filter((item) => item.isFavorite)
+            .slice(0, 10);
       set({ favoriteItems });
     } catch (error) {
       console.error("Failed to load favorite items:", error);

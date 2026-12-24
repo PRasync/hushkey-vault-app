@@ -197,11 +197,11 @@ class SyncService {
     switch (action) {
       case "CREATE":
         await DatabaseService.createItem(data.vaultId, data, key, entityId);
-        this.log(userId, "CREATE", `Created ${data.type} item: ${data.name}`);
+        this.log(userId, "CREATE", `Created ${data.type} item: ${entityId}`);
         break;
       case "UPDATE":
         await DatabaseService.updateItem(entityId, data, key);
-        this.log(userId, "UPDATE", `Updated item: ${data.name || entityId}`);
+        this.log(userId, "UPDATE", `Updated item: ${entityId}`);
         break;
       case "DELETE":
         await DatabaseService.deleteItem(entityId);
@@ -232,6 +232,7 @@ class SyncService {
     }
   }
 
+  /** The log is readable on the server: only ids here, never names */
   private log(userId: string, action: string, details: string): void {
     DatabaseService.logActivity(userId, action, details).catch((error) =>
       console.error("Failed to log activity:", error)

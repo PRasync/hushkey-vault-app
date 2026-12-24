@@ -6,6 +6,7 @@ import { useCategoryStore } from "../stores/categoryStore";
 import { useVaultStore } from "../stores/vaultStore";
 import { useItemStore } from "../stores/itemStore";
 import DatabaseService from "../services/database";
+import { withNames } from "../utils/logNames";
 import EncryptionService from "../services/encryption";
 import { supabase } from "../supabaseClient";
 import { LogEntry, AppSettings, Category, AccentColor } from "../../types";
@@ -1097,7 +1098,7 @@ const LogsModal = ({ onClose }: { onClose: () => void }) => {
       setIsLoading(true);
       try {
         const data = await DatabaseService.getActivityLogs(authUser.id, 1000);
-        setLogs(data);
+        setLogs(withNames(data));
       } catch (err) {
         console.error("Error loading logs:", err);
       } finally {

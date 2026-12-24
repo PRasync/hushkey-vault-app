@@ -82,6 +82,11 @@ class Query implements PromiseLike<any> {
       if (error) return { data: null, error };
       server.writes.push(`${this.op} ${this.table}`);
     }
+    if (this.op === "insert" && Array.isArray(this.values)) {
+      const added = this.values.map((values) => ({ id: crypto.randomUUID(), ...values }));
+      rows.push(...added);
+      return { data: added, error: null };
+    }
     if (this.op === "insert") {
       const row = { id: crypto.randomUUID(), ...this.values };
       // One profile for each user

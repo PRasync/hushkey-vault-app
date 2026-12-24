@@ -27,6 +27,8 @@ interface GuardianState {
   lastScan: (ScanResult & { scanDate?: string }) | null;
   findings: GuardianFinding[];
   compromisedCount: number;
+  /** The last breach check: never done, or how many it could not check */
+  breachCheck: null | { unchecked: number };
   error: string | null;
 }
 
@@ -44,6 +46,7 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
   lastScan: null,
   findings: [],
   compromisedCount: 0,
+  breachCheck: null,
   error: null,
 
   async startScan(userId: string, items: Item[]) {
@@ -89,11 +92,14 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
         set({ scanProgress: Math.round((current / total) * 100) });
       });
       
-      set({ isScanning: false, scanProgress: 100 });
-      
       // Fetch updated findings and scan
       await get().fetchFindings(userId);
       await get().fetchLatestScan(userId);
+      set({
+        isScanning: false,
+        scanProgress: 100,
+        breachCheck: { unchecked: result.unchecked },
+      });
       
       setTimeout(() => set({ scanProgress: 0 }), 1000);
     } catch (error) {
@@ -101,7 +107,7 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
       set({ 
         isScanning: false, 
         scanProgress: 0, 
-        error: 'Failed to complete breach check' 
+        error: error instanceof Error ? error.message : 'Failed to complete breach check'
       });
     }
   },
@@ -142,6 +148,19 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
 
   async fetchFindings(userId: string) {
     try {
+      const { data: breachScans } = await supabase
+        .from('guardian_scans')
+        .select('scan_type')
+        .eq('user_id', userId)
+        .in('scan_type', ['breach_check', 'breach_check_partial'])
+        .order('scan_date', { ascending: false })
+        .limit(1);
+      const last = breachScans?.[0];
+      if (last && !get().breachCheck) {
+        // The number is not stored, only that some are missing
+        set({ breachCheck: { unchecked: last.scan_type === 'breach_check' ? 0 : 1 } });
+      }
+
       const { data, error } = await supabase
         .from('guardian_findings')
         .select('*')

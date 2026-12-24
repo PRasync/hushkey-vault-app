@@ -590,7 +590,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
       if (userId) {
         await DatabaseService.deleteUserAccount(userId);
         await useAuthStore.getState().signOut();
-        window.location.href = "/login";
+        window.location.href = "/";
       }
     } catch (err: any) {
       alert("Error deleting account: " + err.message);
@@ -649,7 +649,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
       await supabase.auth.signOut();
       localStorage.clear();
 
-      window.location.href = "/login";
+      window.location.href = "/";
     } catch (err: any) {
       alert("Error clearing data: " + err.message);
     } finally {

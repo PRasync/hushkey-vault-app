@@ -529,7 +529,7 @@ const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBa
                              <div className="text-2xl font-bold text-white">{data.totalBackups}</div>
                          </div>
                          <button 
-                             onClick={() => window.location.href = '/settings/backup'}
+                             onClick={() => navigate('/settings/backup')}
                              className="w-full bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-lg font-semibold transition-colors"
                          >
                              Manage Backups

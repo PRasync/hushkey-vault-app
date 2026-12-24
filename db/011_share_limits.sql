@@ -1,7 +1,7 @@
 -- HushKey Vault - Share limits on the server
 -- Run this BEFORE the app version that uses it is deployed. It only adds
 -- things, so the older app version keeps working.
--- After the new version is live, run 012_share_limits_cleanup.sql.
+-- After the new version is live, run 013_share_limits_cleanup.sql.
 
 BEGIN;
 

@@ -30,7 +30,8 @@ import {
 } from "../services/vaultKey";
 import { BiometricService } from "../services/biometric";
 import { SoundService } from "../services/soundService";
-import { NotificationType } from "../../types";
+import { sendSecurityAlert } from "../services/securityAlerts";
+import { describeDevice } from "../utils/device";
 
 interface User {
   id: string;
@@ -123,7 +124,7 @@ export function accountOf(profile: UserProfile | null): Account {
   return profile?.passphrase_key ? "ready" : "new";
 }
 
-const deviceName = () => navigator.userAgent.substring(0, 50);
+const deviceName = () => describeDevice();
 
 /** A slow network must not hold up an unlock that works on the device */
 const atMost = <T>(ms: number, work: Promise<T>): Promise<T> =>
@@ -152,21 +153,12 @@ async function log(userId: string, action: string, details: string): Promise<voi
   }
 }
 
-async function warnFailedAttempt(userId: string, method: string, count: number) {
-  await log(userId, "FAILED_LOGIN", `Failed ${method} attempt #${count} from ${deviceName()}`);
-  if (!navigator.onLine) return;
-  try {
-    const settings = await DatabaseService.getUserSettings(userId);
-    if (!settings) return;
-    const { default: notificationService } = await import("../services/notificationService");
-    notificationService.sendNotification(
-      userId,
-      NotificationType.SECURITY,
-      "Failed Login Attempt",
-      `A failed ${method} attempt was detected from ${deviceName()}.`,
-      settings.notifications
-    );
-  } catch { /* offline */ }
+/** Single typing mistakes are normal. Tell the user from the third one on. */
+async function warnFailedAttempt(userId: string, method: string, triesLeft: number) {
+  await log(userId, "FAILED_LOGIN", `Failed ${method} attempt from ${deviceName()}`);
+  if (navigator.onLine && (triesLeft === 2 || triesLeft === 0)) {
+    await sendSecurityAlert(userId, "failed_unlock");
+  }
 }
 
 /** Read the saved locks back and open them, before anything depends on them */
@@ -229,8 +221,8 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           RateLimiterService.recordFailedAttempt(user.id);
           const failedAttempts = get().failedAttempts + 1;
           set({ failedAttempts });
-          void warnFailedAttempt(user.id, method, failedAttempts);
           const left = RateLimiterService.getRemainingAttempts(user.id);
+          void warnFailedAttempt(user.id, method, left);
           throw new WrongSecretError(`Wrong ${method}. ${left} attempts remaining.`);
         }
       };
@@ -350,6 +342,8 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           const user = { id: data.user.id, email: data.user.email! };
           void log(user.id, "LOGIN", `User signed in from ${deviceName()}`);
           set(await readState(user, "unknown"));
+          // Also when the vault stays locked: someone knows the password
+          get().checkNewDevice().catch(console.error);
         },
 
         async signOut() {
@@ -498,6 +492,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             protect: "recovered",
             deviceSetup: { isNewAccount: false },
           });
+          void sendSecurityAlert(currentUser().id, "recovery_used");
         },
 
         // --- Change the ways to unlock. The vault key and the data stay. ---
@@ -511,6 +506,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           const user = currentUser();
           // The vault can lock meanwhile, which wipes the shared key
           const vaultKey = currentKey().slice();
+          const recovered = get().protect === "recovered";
           try {
             if (get().protect === "upgrade") {
               const account = accountOf(await fetchProfile(user.id));
@@ -531,6 +527,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
             await DatabaseService.removeServerPin(user.id);
             set({ account: "ready", protect: null, lastActivity: Date.now() });
             await log(user.id, "UPDATE", "Passphrase and recovery code set");
+            if (recovered) void sendSecurityAlert(user.id, "passphrase_changed");
           } finally {
             vaultKey.fill(0);
           }
@@ -554,6 +551,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           });
           await verifyKeys(id, vaultKey, { passphrase });
           await log(id, "UPDATE", "Passphrase changed");
+          void sendSecurityAlert(id, "passphrase_changed");
         },
 
         async changeRecoveryCode(pin, recoveryCode) {
@@ -564,60 +562,33 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           });
           await verifyKeys(id, vaultKey, { recoveryCode });
           await log(id, "UPDATE", "Recovery code changed");
+          void sendSecurityAlert(id, "passphrase_changed");
         },
 
         // --- Devices ---
 
+        /** Register this browser, and warn when the account did not know it */
         async checkNewDevice() {
           const { user } = get();
-          if (!user) return false;
+          if (!user || !navigator.onLine) return false;
 
-          let storedDeviceId = localStorage.getItem("hushkey_device_id");
-          const screenRes = `${window.screen.width}x${window.screen.height}`;
-          const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          const fingerprintBase = `${screenRes}-${timezone}-${navigator.language}-${navigator.platform}-${navigator.hardwareConcurrency || 1}`;
-          let hash = 0;
-          for (let i = 0; i < fingerprintBase.length; i++) {
-            const char = fingerprintBase.charCodeAt(i);
-            hash = (hash << 5) - hash + char;
-            hash = hash & hash;
-          }
-          const fingerprint = Math.abs(hash).toString(16);
-          const deviceName = navigator.userAgent.substring(0, 50);
-          const metadata = { fingerprint, userAgent: navigator.userAgent };
+          const devices = await DatabaseService.getDevices(user.id);
+          const place = `hushkey_device_id_${user.id}`;
+          // Up to 1.1.13 there was one id for all accounts in this browser
+          const stored = localStorage.getItem(place) ?? localStorage.getItem("hushkey_device_id");
+          const known = devices.some((device) => device.device_id === stored);
+          const deviceId = known ? stored! : EncryptionService.generateRandomString();
+          localStorage.setItem(place, deviceId);
+          set({ deviceId });
+          await DatabaseService.saveDevice(user.id, deviceId, deviceName(), {
+            userAgent: navigator.userAgent,
+          });
 
-          if (!storedDeviceId) {
-            let knownFingerprint = false;
-            try {
-              if (navigator.onLine) knownFingerprint = await DatabaseService.isFingerprintKnown(user.id, fingerprint);
-            } catch { /* ignore */ }
-
-            storedDeviceId = EncryptionService.generateRandomString();
-            localStorage.setItem("hushkey_device_id", storedDeviceId);
-            set({ deviceId: storedDeviceId });
-            await DatabaseService.saveDevice(user.id, storedDeviceId, deviceName, metadata);
-            await IndexedDBService.saveDevice(user.id, storedDeviceId, deviceName);
-
-            if (!knownFingerprint) {
-              await DatabaseService.logActivity(user.id, "SECURITY", "New device login detected (Fingerprint: " + fingerprint + ")");
-              await IndexedDBService.logActivity(user.id, "SECURITY", "New device login detected");
-              try {
-                const settings = await DatabaseService.getUserSettings(user.id);
-                if (settings) {
-                  const { default: notificationService } = await import("../services/notificationService");
-                  notificationService.sendNotification(user.id, NotificationType.SECURITY, "New Device Detected", `Your account was accessed from a new device: ${deviceName}.`, settings.notifications);
-                }
-              } catch { /* ignore */ }
-              return true;
-            }
-            return false;
-          } else {
-            set({ deviceId: storedDeviceId });
-            if (navigator.onLine) {
-              DatabaseService.saveDevice(user.id, storedDeviceId, deviceName, metadata).catch(console.error);
-            }
-          }
-          return false;
+          // The first device belongs to the sign-up
+          if (known || devices.length === 0) return false;
+          await log(user.id, "SECURITY", `New device: ${deviceName()}`);
+          await sendSecurityAlert(user.id, "new_device");
+          return true;
         },
 
         async hydrate() {

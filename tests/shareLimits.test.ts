@@ -137,10 +137,10 @@ it("keeps password links of version 1.1.13 working, and stops very old ones", as
   const link = { token: "new", key: ShareEncryptionService.shareKeyToString(key) };
   await expect(visit(link, "nope")).rejects.toBeInstanceOf(WrongSharePasswordError);
   expect(await visit(link, "open sesame")).toEqual(secret);
-  // Until 012 runs, the older app can still open shares
+  // Until 013 runs, the older app can still open shares
   expect(await sql.as(null, "SELECT * FROM get_share_by_token('new')")).toHaveLength(1);
 
-  await sql.run("012_share_limits_cleanup.sql");
+  await sql.run("013_share_limits_cleanup.sql");
   expect(await visit(link, "open sesame")).toEqual(secret);
   await expect(visit({ ...link, token: "ancient" }, "x")).rejects.toThrow(GONE);
   await expect(sql.as(null, "SELECT * FROM get_share_by_token('new')")).rejects.toThrow("does not exist");
@@ -160,7 +160,7 @@ it("shows visitors and other users nothing directly", async () => {
 
 it("can run all scripts twice", async () => {
   for (const name of ["005_db_schema_sharing.sql", "008_security_hardening.sql", "009_vault_key.sql",
-    "010_private_logs.sql", "011_share_limits.sql", "012_share_limits_cleanup.sql"]) await sql.run(name);
+    "010_private_logs.sql", "011_share_limits.sql", "013_share_limits_cleanup.sql"]) await sql.run(name);
   const policies = await sql.rows("SELECT policyname FROM pg_policies WHERE tablename = 'shares'");
   expect(policies.map((p) => p.policyname).join()).not.toContain("public");
 });

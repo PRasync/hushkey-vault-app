@@ -793,39 +793,6 @@ class DatabaseService {
   }
 
   /**
-   * Check if a fingerprint is trusted/known for this user
-   */
-  async isFingerprintKnown(
-    userId: string,
-    fingerprint: string
-  ): Promise<boolean> {
-    const { count, error } = await supabase
-      .from("devices")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("fingerprint", fingerprint);
-
-    if (error) {
-      console.warn("Failed to check fingerprint:", error);
-      return false;
-    }
-    return (count || 0) > 0;
-  }
-
-  /**
-   * Get device count for user
-   */
-  async getDeviceCount(userId: string): Promise<number> {
-    const { count, error } = await supabase
-      .from("devices")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId);
-
-    if (error) throw error;
-    return count || 0;
-  }
-
-  /**
    * Log activity
    */
   async logActivity(

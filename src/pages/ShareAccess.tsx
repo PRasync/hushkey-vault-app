@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Lock, Eye, EyeOff, AlertCircle, Copy, Check, Shield, Clock, User, CreditCard, Wifi, Globe, StickyNote, Landmark, Database, Server, Terminal, IdCard, FileText } from 'lucide-react'
-import { useShareStore } from '../stores/shareStore'
+import { useShareStore, WrongSharePasswordError } from '../stores/shareStore'
+import type { ShareInfo } from '../stores/shareStore'
 import { parseShareLink } from '../utils/shareLink'
 
 const getDetailedError = (error: string): { title: string; message: string } => {
@@ -8,8 +9,15 @@ const getDetailedError = (error: string): { title: string; message: string } => 
   
   if (lowerError.includes('not found')) {
     return {
-      title: 'Share Not Found',
-      message: 'This share link is invalid or no longer exists. Please verify the link you\'re using and try again, or contact the person who shared this with you.'
+      title: 'Share Not Available',
+      message: 'This link was already used, has expired, or was stopped. Please ask the person who shared it with you for a new link.'
+    }
+  }
+
+  if (lowerError.includes('corrupted')) {
+    return {
+      title: 'Incomplete Link',
+      message: 'Part of this link is missing or changed. Please copy the whole link again, including everything after the # symbol.'
     }
   }
   
@@ -86,7 +94,7 @@ const formatExpiryTime = (dateString: string): { text: string; isUrgent: boolean
 const ShareAccess: React.FC = () => {
   // The router decodes the path, so read the original link
   const { token, key } = parseShareLink(window.location.href)
-  const { fetchShareMetadata, verifyPasswordAndDecrypt, recordShareAccess } = useShareStore()
+  const { fetchShareInfo, openShare } = useShareStore()
 
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -94,82 +102,51 @@ const ShareAccess: React.FC = () => {
   const [data, setData] = useState<any>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [requiresPassword, setRequiresPassword] = useState(false)
   const [passwordError, setPasswordError] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
-  const [shareMetadata, setShareMetadata] = useState<any>(null)
-  const [encryptionKey, setEncryptionKey] = useState<string | null>(null)
+  const [shareMetadata, setShareMetadata] = useState<ShareInfo | null>(null)
 
   useEffect(() => {
-    loadShareMetadata()
+    loadShare()
   }, [token])
 
-  const loadShareMetadata = async () => {
-    if (!token) {
-      setError('Invalid share link - missing token')
+  /** Opening uses up the last view, so ask first */
+  const isLastView = (info: ShareInfo) =>
+    info.one_time_access || (info.max_views !== null && info.max_views - info.view_count <= 1)
+
+  const loadShare = async () => {
+    if (!token || !key) {
+      setError(`Invalid share link - missing ${token ? 'encryption key' : 'token'}`)
       setLoading(false)
       return
     }
-
-    if (!key) {
-      setError('Invalid share link - missing encryption key')
-      setLoading(false)
-      return
-    }
-
-    setEncryptionKey(key)
-
     try {
-      const share = await fetchShareMetadata(token)
-      setShareMetadata(share)
-      
-      if (share.password_protected) {
-        setRequiresPassword(true)
-        setLoading(false)
-      } else {
-        // No password required, decrypt immediately
-        await decryptAndDisplayShare(share, key)
-      }
+      const info = await fetchShareInfo(token, key)
+      setShareMetadata(info)
+      if (!info.password_protected && !isLastView(info)) await open(info)
     } catch (err: any) {
-      if (err.message.includes('encryption key')) {
-        setError('Invalid or corrupted share link')
+      setError(err.message || 'Failed to access share')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const open = async (info: ShareInfo) => {
+    setLoading(true)
+    setPasswordError('')
+    try {
+      setData(await openShare(token!, key!, info, password))
+      setShareMetadata({ ...info, view_count: info.view_count + 1 })
+    } catch (err: any) {
+      if (err instanceof WrongSharePasswordError && err.attemptsLeft > 0) {
+        setPasswordError(`Incorrect password. ${err.attemptsLeft} ${err.attemptsLeft === 1 ? 'try' : 'tries'} left.`)
+      } else if (err instanceof WrongSharePasswordError) {
+        setError('Too many wrong passwords. This link no longer works.')
       } else {
         setError(err.message || 'Failed to access share')
       }
+    } finally {
       setLoading(false)
-    }
-  }
-
-  const decryptAndDisplayShare = async (share: any, key: string, pwd?: string) => {
-    try {
-      const decryptedData = await verifyPasswordAndDecrypt(share, key, pwd)
-      setData(decryptedData)
-      setLoading(false)
-      
-      // Record the access after successful decryption
-      await recordShareAccess(share.share_token)
-    } catch (err: any) {
-      if (err.message.toLowerCase().includes('incorrect password')) {
-        setPasswordError('Incorrect password')
-        setLoading(false)
-      } else if (err.message.includes('encryption key')) {
-        setError('Invalid or corrupted share link')
-        setLoading(false)
-      } else {
-        setError(err.message || 'Failed to decrypt share')
-        setLoading(false)
-      }
-    }
-  }
-
-  const handlePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setLoading(true)
-    setError('')
-    setPasswordError('')
-    
-    if (shareMetadata && encryptionKey) {
-      await decryptAndDisplayShare(shareMetadata, encryptionKey, password)
     }
   }
 
@@ -221,7 +198,8 @@ const ShareAccess: React.FC = () => {
     )
   }
 
-  if (requiresPassword && !data) {
+  if (shareMetadata && !data) {
+    const needsPassword = shareMetadata.password_protected
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 flex flex-col">
         <header className="p-3 sm:p-6 border-b border-gray-800">
@@ -236,11 +214,19 @@ const ShareAccess: React.FC = () => {
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-8 max-w-md w-full">
             <Lock size={36} className="text-primary-500 mx-auto mb-3 sm:mb-4 sm:w-12 sm:h-12" />
-            <h2 className="text-lg sm:text-xl font-bold text-white mb-2 text-center">Password Required</h2>
-            <p className="text-sm sm:text-base text-gray-400 text-center mb-4 sm:mb-6">This share is password protected</p>
+            <h2 className="text-lg sm:text-xl font-bold text-white mb-2 text-center">
+              {needsPassword ? 'Password Required' : 'Ready to open'}
+            </h2>
+            <p className="text-sm sm:text-base text-gray-400 text-center mb-4 sm:mb-6">
+              {needsPassword && 'This share is password protected. '}
+              {isLastView(shareMetadata) && 'You can open it only once. After that this link stops working, also when you reload the page.'}
+            </p>
             
-            <form onSubmit={handlePasswordSubmit} className="space-y-3 sm:space-y-4">
-              <div className="relative">
+            <form
+              onSubmit={(e) => { e.preventDefault(); open(shareMetadata) }}
+              className="space-y-3 sm:space-y-4"
+            >
+              {needsPassword && <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
@@ -256,14 +242,15 @@ const ShareAccess: React.FC = () => {
                 >
                   {showPassword ? <EyeOff size={16} className="sm:w-5 sm:h-5" /> : <Eye size={16} className="sm:w-5 sm:h-5" />}
                 </button>
-              </div>
+              </div>}
               {passwordError && (
                 <p className="text-red-500 text-xs sm:text-sm">{passwordError}</p>
               )}
               
               <button
                 type="submit"
-                className="w-full py-2 sm:py-3 bg-primary-600 hover:bg-primary-500 text-sm sm:text-base text-white rounded-lg font-medium transition-colors"
+                disabled={needsPassword && !password}
+                className="disabled:opacity-50 w-full py-2 sm:py-3 bg-primary-600 hover:bg-primary-500 text-sm sm:text-base text-white rounded-lg font-medium transition-colors"
               >
                 Access Share
               </button>

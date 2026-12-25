@@ -86,7 +86,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       setError(null);
 
       if (!AttachmentsService.isFileTypeAllowed(file.type)) {
-        setError("File type not allowed");
+        setError("This type of file cannot be added");
         return;
       }
 
@@ -181,18 +181,19 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="block text-xs font-bold text-gray-400 mb-2">
-          ATTACHMENTS
-        </h3>
-        <button aria-label="Add files"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-          className={`tap p-1.5 hover:bg-gray-800 rounded text-primary-400 disabled:opacity-50  ${isEditing ? "" : "hidden"
-            }`}
-          title="Add files"
-        >
-          <Plus className={`w-4 h-4`} />
-        </button>
+        <h2 className="font-bold text-white">Attachments</h2>
+        {isEditing && (
+          <button
+            type="button"
+            aria-label="Add files"
+            title="Add files"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="tap p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 disabled:opacity-50"
+          >
+            <Plus size={20} />
+          </button>
+        )}
       </div>
       <input
         ref={fileInputRef}
@@ -218,7 +219,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
           </div>
           <div className="w-full bg-gray-700 rounded-full h-2">
             <div
-              className="bg-violet-600 h-2 rounded-full transition"
+              className="bg-primary-500 h-2 rounded-full"
               style={{ width: `${uploadProgress.percentage}%` }}
             />
           </div>
@@ -245,7 +246,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 (file.mimeType.startsWith("image/") ||
                   file.mimeType === "application/pdf" ||
                   file.mimeType === "text/plain") && (
-                  <button aria-label="View"
+                  <button type="button" aria-label={`View ${file.name}`}
                     onClick={() => handleView(file.id, file.mimeType)}
                     className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                     title="View"
@@ -254,7 +255,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                   </button>
                 )}
               {!isEditing && (
-                <button aria-label="Download"
+                <button type="button" aria-label={`Download ${file.name}`}
                   onClick={() => handleDownload(file.id, file.name)}
                   className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                   title="Download"
@@ -263,7 +264,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 </button>
               )}
               {isEditing && (
-                <button aria-label="Delete"
+                <button type="button" aria-label={`Delete ${file.name}`}
                   onClick={() => stageDelete(file.id)}
                   className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                   title="Delete"
@@ -288,7 +289,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 <p className="text-xs text-red-400/60">Will be deleted on save</p>
               </div>
             </div>
-            <button aria-label="Undo delete"
+            <button type="button" aria-label={`Keep ${file.name}`}
               onClick={() => unstageDelete(file.id)}
               className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
               title="Undo delete"
@@ -300,7 +301,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
 
         {attachments.length === 0 && !isEditing && (
           <div className="text-center py-2 text-gray-400 text-sm">
-            No attachments
+            No files
           </div>
         )}
       </div>
@@ -309,7 +310,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
         <Dialog label="File Preview" onClose={closePreview} className="max-w-4xl">
           <div className="flex items-center justify-between p-4 border-b border-gray-800">
             <h3 className="text-lg font-medium text-white">File Preview</h3>
-            <button aria-label="Close"
+            <button type="button" aria-label="Close"
               onClick={closePreview}
               className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
             >

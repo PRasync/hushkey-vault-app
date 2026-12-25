@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import jsQR from "jsqr";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 interface TotpSetupModalProps {
   isOpen: boolean;
@@ -289,20 +290,19 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
   };
 
   return (
-    <Dialog label="Setup 2FA (TOTP)" onClose={onClose} closeOnBackdrop={false} className="max-w-md">
+    <Dialog label="Two-factor key" onClose={handleClose} closeOnBackdrop={false} className="max-w-md">
       <div className="p-5 border-b border-gray-800 flex justify-between items-center">
         <h3 className="text-lg font-bold text-white flex items-center gap-2">
-          <Key size={20} className="text-primary-400" /> Setup 2FA (TOTP)
+          <Key size={20} className="text-primary-400" /> Two-factor key
         </h3>
-        <button aria-label="Close" onClick={handleClose}>
-          <X size={20} className="text-gray-400 hover:text-white" />
-        </button>
+        <IconButton label="Close" onClick={handleClose}><X size={20} /></IconButton>
       </div>
 
       <div className="p-5 space-y-4">
         {/* Mode Selector */}
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => {
               setMode("manual");
               stopCamera();
@@ -317,6 +317,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
           </button>
           {hasCamera ? (
             <button
+            type="button"
               onClick={handleStartCamera}
               className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition ${
                 mode === "camera"
@@ -328,6 +329,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
             </button>
           ) : null}
           <button
+            type="button"
             onClick={() => {
               setMode("upload");
               stopCamera();
@@ -347,7 +349,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
         {mode === "manual" && (
           <div className="space-y-2">
             <label htmlFor="totp-secret-key" className="text-xs text-gray-400 font-medium">
-              TOTP Secret Key
+              Secret key
             </label>
             <div className="relative">
               <input id="totp-secret-key"
@@ -369,7 +371,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
               </button>
             </div>
             <p className="text-xs text-gray-400">
-              Enter the secret key from your authenticator app
+              The website shows this key when you turn on two-factor sign-in
             </p>
           </div>
         )}
@@ -383,6 +385,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
                   <CameraOff size={32} className="text-red-400 mb-2" />
                   <p className="text-sm text-red-400">{cameraError}</p>
                   <button
+            type="button"
                     onClick={() => setMode("upload")}
                     className="mt-3 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-lg transition-colors"
                   >
@@ -433,7 +436,8 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
         {/* File Upload Mode */}
         {mode === "upload" && (
           <div className="space-y-3">
-            <div
+            <button
+            type="button"
               onClick={() => fileInputRef.current?.click()}
               className="w-full h-56 border-2 border-dashed border-gray-700 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-primary-500 hover:bg-gray-900/50 transition bg-gray-950 group"
             >
@@ -446,7 +450,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
               <p className="text-xs text-gray-400 mt-1">
                 Select an image from your device
               </p>
-            </div>
+            </button>
             <input
               ref={fileInputRef}
               type="file"
@@ -468,16 +472,18 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
 
       <div className="p-5 border-t border-gray-800 flex gap-3">
         <button
+            type="button"
           onClick={handleClose}
           className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors"
         >
           Cancel
         </button>
         <button
+            type="button"
           onClick={handleSave}
           className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors"
         >
-          Save TOTP
+          Save
         </button>
       </div>
     </Dialog>

@@ -46,6 +46,12 @@ html {
   background-color: #030712;
 }
 
+@layer base {
+  body {
+    @apply text-base;
+  }
+}
+
 /* One focus ring for everything that has none of its own */
 :where(a, button, summary, [tabindex="0"], [role="switch"]):focus-visible {
   outline: 2px solid rgb(var(--color-primary-400));
@@ -73,11 +79,38 @@ html {
   }
 }
 
+/* Grey shapes in the place of what is still loading */
+@layer components {
+  .skeleton {
+    @apply block rounded bg-gray-800 animate-pulse;
+  }
+}
+
+/* The soft light behind the sign-in pages, in the accent colour */
+.glow {
+  position: absolute;
+  /* A gradient, not a blur: that is lighter work for a phone */
+  background: radial-gradient(closest-side, rgb(var(--color-primary-600) / var(--strength, 0.5)), transparent);
+  pointer-events: none;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    transform: translate(-8%, -6%) scale(1);
+  }
+  to {
+    transform: translate(10%, 8%) scale(1.15);
+  }
+}
+
 /* Phones can ask apps to move less. Colours and spinners stay: they tell something. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-fade,
   .animate-pulse,
+  .skeleton,
+  .glow,
   .animate-bounce,
   .animate-shake {
     animation: none !important;

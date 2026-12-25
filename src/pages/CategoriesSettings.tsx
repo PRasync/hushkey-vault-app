@@ -5,6 +5,7 @@ import { ask, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
 import type { Category } from "../../types";
 import { IconButton } from "../components/ui/IconButton";
+import { ListSkeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
 
 // The class is what is saved with the category
@@ -15,15 +16,16 @@ const COLORS = [
 ];
 
 const CategoriesSettings: React.FC = () => {
-  const { categories, loadCategories, addCategory, deleteCategory, isLoading } = useCategoryStore();
+  const { categories, loadCategories, addCategory, deleteCategory } = useCategoryStore();
   const items = useItemStore((state) => state.items);
+  const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLORS[0][0]);
   const [error, setError] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
   useEffect(() => {
-    void loadCategories();
+    void loadCategories().finally(() => setReady(true));
     void useItemStore.getState().loadItems();
   }, [loadCategories]);
 
@@ -95,20 +97,20 @@ const CategoriesSettings: React.FC = () => {
                 aria-label={label}
                 aria-pressed={color === className}
                 onClick={() => setColor(className)}
-                className={`tap w-10 h-10 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
+                className={`tap w-8 h-8 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
               >
                 {color === className && <Check size={18} className="text-gray-950" />}
               </button>
             ))}
           </div>
         </fieldset>
-        <button type="submit" disabled={isAdding} className="h-11 px-6 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center gap-2 disabled:opacity-70 transition-colors">
+        <button type="submit" disabled={isAdding} className="tap h-9 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center gap-2 disabled:opacity-70 transition-colors">
           {isAdding && <Loader2 size={18} className="animate-spin" />} Add
         </button>
       </form>
 
-      {isLoading && categories.length === 0 ? (
-        <div className="h-20 bg-gray-900 rounded-2xl animate-pulse" aria-label="Loading" />
+      {!ready && categories.length === 0 ? (
+        <ListSkeleton rows={3} />
       ) : categories.length === 0 ? (
         <p className="px-1 text-gray-400">You have no categories yet.</p>
       ) : (

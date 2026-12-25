@@ -49,7 +49,7 @@ export const ScanDialog: React.FC<{
         <button
           onClick={() => onScan(chosen)}
           disabled={chosen.length === 0}
-          className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-medium rounded-xl transition-colors"
+          className="w-full py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
         >
           Start scan
         </button>

@@ -38,7 +38,7 @@ const ModalLayout: React.FC<{
 );
 
 const fieldClass =
-  "w-full bg-gray-950 border border-gray-700 rounded-xl p-3 text-white placeholder-gray-400 focus:border-primary-500 outline-none";
+  "w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:border-primary-500 outline-none";
 const labelClass = "block mb-1.5 text-sm font-medium text-gray-200";
 
 const ProfileModal = ({ onClose }: { onClose: () => void }) => {
@@ -375,7 +375,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
             <div className="space-y-3">
               <button
                 onClick={() => setShowClearDataModal(true)}
-                className="w-full py-3 bg-red-900/10 hover:bg-red-900/20 border border-red-900/30 text-red-400 rounded-xl text-sm font-bold transition-colors"
+                className="w-full py-2 bg-red-900/10 hover:bg-red-900/20 border border-red-900/30 text-red-400 rounded-lg text-sm font-bold transition-colors"
               >
                 Delete all data
               </button>
@@ -384,7 +384,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
               </p>
               <button
                 onClick={() => setShowDeleteAccountModal(true)}
-                className="w-full py-3 bg-red-600 hover:bg-red-700 border border-red-500 text-white rounded-xl text-sm font-bold transition-colors"
+                className="w-full py-2 bg-red-600 hover:bg-red-700 border border-red-500 text-white rounded-lg text-sm font-bold transition-colors"
               >
                 Delete account
               </button>
@@ -416,13 +416,13 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 <div className="flex gap-3 pt-2">
                   <button
                     onClick={closeDeleteAccountModal}
-                    className="flex-1 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-semibold transition active:scale-95"
+                    className="flex-1 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-semibold transition active:scale-95"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={() => setDeleteAccountStep(2)}
-                    className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-bold transition active:scale-95 shadow-lg"
+                    className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-bold transition active:scale-95 shadow-lg"
                   >
                     Go on
                   </button>
@@ -448,14 +448,14 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 <div className="flex gap-3 pt-2">
                   <button
                     onClick={closeDeleteAccountModal}
-                    className="flex-1 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-semibold transition active:scale-95"
+                    className="flex-1 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-semibold transition active:scale-95"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleDeleteAccount}
                     disabled={deleteConfirmText !== "DELETE MY ACCOUNT" || isDeleting}
-                    className="flex-1 py-3 bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition active:scale-95 shadow-lg flex items-center justify-center gap-2"
+                    className="flex-1 py-2 bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-bold transition active:scale-95 shadow-lg flex items-center justify-center gap-2"
                   >
                     {isDeleting ? (
                       <><Loader2 size={16} className="animate-spin" /> Deleting…</>
@@ -473,7 +473,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
           <button
             onClick={handleSave}
             disabled={isLoading || saveSuccess}
-            className={`w-full py-3 rounded-xl font-medium shadow-lg transition active:scale-95 disabled:opacity-50 ${
+            className={`w-full py-2 rounded-lg font-medium transition active:scale-95 disabled:opacity-50 ${
               saveSuccess
                 ? "bg-green-600 text-white"
                 : "bg-primary-600 hover:bg-primary-700 text-white"
@@ -509,7 +509,7 @@ const Dropdown: React.FC<{
     aria-label={label}
     value={value}
     onChange={(event) => onChange(Number(event.target.value))}
-    className="h-11 max-w-[9.5rem] px-3 rounded-xl bg-gray-800 border border-gray-700 text-white text-sm font-medium"
+    className="h-9 max-w-[9.5rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white text-sm font-medium"
   >
     {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
   </select>
@@ -612,7 +612,7 @@ const Settings: React.FC = () => {
         onClick={() => setModal("profile")}
         className="w-full p-5 flex items-center gap-4 text-left bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
       >
-        <span className="w-14 h-14 rounded-full bg-primary-600 flex items-center justify-center text-xl font-bold text-white shrink-0" aria-hidden="true">
+        <span className="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-xl font-bold text-white shrink-0" aria-hidden="true">
           {(name || "?").charAt(0).toUpperCase()}
         </span>
         <span className="flex-1 min-w-0">
@@ -700,7 +700,7 @@ const Settings: React.FC = () => {
           <button
             onClick={sync}
             disabled={isSyncing}
-            className="h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 transition-colors"
+            className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 transition-colors"
           >
             {isSyncing && <Loader2 size={16} className="animate-spin" />} {isSyncing ? "Syncing" : "Sync now"}
           </button>
@@ -713,7 +713,7 @@ const Settings: React.FC = () => {
             void lock();
             navigate("/", { replace: true });
           }}
-          className="h-12 flex items-center justify-center gap-2 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors"
+          className="tap h-9 flex items-center justify-center gap-2 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors"
         >
           <Lock size={18} /> Lock
         </button>
@@ -721,7 +721,7 @@ const Settings: React.FC = () => {
           onClick={async () => {
             if (await signOutWithWarning()) navigate("/", { replace: true });
           }}
-          className="h-12 flex items-center justify-center gap-2 rounded-xl border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors"
+          className="tap h-9 flex items-center justify-center gap-2 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors"
         >
           <LogOut size={18} /> Sign out
         </button>

@@ -9,6 +9,7 @@ import { useVaultStore } from "../stores/vaultStore";
 import { formatDate } from "../utils/dateUtils";
 import { shareStatus, ShareStatus } from "../utils/shareStatus";
 import type { Share } from "../../types";
+import { CardsSkeleton } from "../components/ui/Skeleton";
 
 const STATUS: Record<ShareStatus, { text: string; className: string }> = {
   active: { text: "Open", className: "bg-green-900/40 text-green-300" },
@@ -18,7 +19,7 @@ const STATUS: Record<ShareStatus, { text: string; className: string }> = {
 };
 
 const buttonClass =
-  "min-h-[44px] flex-1 px-3 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2";
+  "tap min-h-[36px] flex-1 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2";
 
 const Shares: React.FC = () => {
   const { shares, fetchShares, revokeShare, getShareUrl, isLoading } = useShareStore();
@@ -71,11 +72,11 @@ const Shares: React.FC = () => {
 
   const shown = onlyOpen ? shares.filter((share) => shareStatus(share) === "active") : shares;
   const tab = (chosen: boolean) =>
-    `min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
+    `tap min-h-[36px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
 
   return (
     <div>
-      <Link to="/vaults" className="min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
+      <Link to="/vaults" className="tap min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
         <ArrowLeft size={18} /> Vaults
       </Link>
       <div className="mt-1 mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -89,11 +90,7 @@ const Shares: React.FC = () => {
       </div>
 
       {isLoading && shares.length === 0 ? (
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Loading">
-          {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="h-40 bg-gray-900 border border-gray-800 rounded-2xl animate-pulse" />
-          ))}
-        </div>
+        <CardsSkeleton className="grid md:grid-cols-2 xl:grid-cols-3 gap-4" height="h-40" />
       ) : shown.length === 0 ? (
         <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
           <Link2 size={24} className="mb-3 text-primary-300" />

@@ -217,7 +217,7 @@ const ImportData: React.FC = () => {
               <button
                 onClick={handleDecrypt}
                 disabled={(!pin && !password) || isProcessing}
-                className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isProcessing ? (
                   <Loader2 className="animate-spin mx-auto" />
@@ -292,14 +292,14 @@ const ImportData: React.FC = () => {
               <div className="mt-6 flex gap-4">
                 <button
                   onClick={() => setStep("upload")}
-                  className="px-6 py-3 bg-gray-800 text-gray-300 font-bold rounded-xl hover:bg-gray-700"
+                  className="px-4 py-2 bg-gray-800 text-gray-300 font-bold rounded-lg hover:bg-gray-700"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={processImport}
                   disabled={previewItems.filter((i) => i.selected).length === 0}
-                  className="flex-1 py-3 bg-primary-600 text-white font-bold rounded-xl hover:bg-primary-700 disabled:opacity-50"
+                  className="flex-1 py-2 bg-primary-600 text-white font-bold rounded-lg hover:bg-primary-700 disabled:opacity-50"
                 >
                   Add to my vault
                 </button>
@@ -371,7 +371,7 @@ const ImportData: React.FC = () => {
 
               <button
                 onClick={() => navigate("/")}
-                className="px-8 py-3 bg-white text-gray-900 font-bold rounded-xl hover:bg-gray-100"
+                className="px-4 py-2 bg-primary-600 text-white font-bold rounded-lg hover:bg-primary-700"
               >
                 Go to my vaults
               </button>

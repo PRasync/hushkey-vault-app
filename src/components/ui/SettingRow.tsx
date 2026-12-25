@@ -21,7 +21,7 @@ export const SettingRow: React.FC<{
 }> = ({ icon: Icon, title, text, to, onOpen, children }) => {
   const content = (
     <>
-      {Icon && <Icon size={20} className="shrink-0 text-gray-300" />}
+      {Icon && <Icon size={18} className="shrink-0 text-gray-300" />}
       <span className="flex-1 min-w-0">
         <span className="block font-medium text-white">{title}</span>
         {text && <span className="block text-sm text-gray-400">{text}</span>}
@@ -29,7 +29,7 @@ export const SettingRow: React.FC<{
       {to || onOpen ? <ChevronRight size={18} className="shrink-0 text-gray-400" /> : children}
     </>
   );
-  const className = "w-full min-h-[64px] px-4 py-3 flex items-center gap-4 text-left";
+  const className = "w-full min-h-[56px] px-4 py-2.5 flex items-center gap-4 text-left";
   const linkClass = `${className} hover:bg-gray-850 transition-colors focus-visible:-outline-offset-2`;
   if (to) return <Link to={to} className={linkClass}>{content}</Link>;
   if (onOpen) return <button onClick={onOpen} className={linkClass}>{content}</button>;

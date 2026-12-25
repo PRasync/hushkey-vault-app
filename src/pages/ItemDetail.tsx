@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Clock, Edit2, Files, FolderInput, Loader2, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Clock, Edit2, Files, FolderInput, Loader2, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
 import AttachmentsService from "../services/attachmentsService";
 import SyncService from "../services/syncService";
 import { useAttachments } from "../hooks/useAttachments";
@@ -8,6 +8,7 @@ import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useAuthStore } from "../stores/auth";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
+import { moveToArchive, putBack } from "../utils/archive";
 import { formatDate } from "../utils/dateUtils";
 import { Item, ItemType } from "../../types";
 import { FileAttachments } from "../components/FileAttachments";
@@ -20,6 +21,7 @@ import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
+import { ItemSkeleton } from "../components/ui/Skeleton";
 
 const DAY = 24 * 60 * 60 * 1000;
 const panelClass = "bg-gray-900 border border-gray-800 rounded-2xl p-5 md:p-6";
@@ -160,7 +162,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     setItem(add(item));
   }, [isNew, item, firstVault]);
 
-  if (!item) return null;
+  if (!item) return <ItemSkeleton />;
 
   const change = (next: Partial<Item>, key: string) => {
     setItem((before) => ({ ...before, ...next }));
@@ -270,7 +272,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
   const duplicate = () =>
     navigate(`/items/new?type=${item.type}`, {
       state: {
-        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined },
+        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined, archivedAt: undefined },
       },
     });
 
@@ -300,25 +302,25 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
 
   if (isEditing) {
     return (
-      <form onSubmit={save} noValidate autoComplete="off" className="max-w-2xl mx-auto">
+      <form onSubmit={save} noValidate autoComplete="off" className="max-w-5xl mx-auto">
         {/* Stays in view, so that Save is always one tap away */}
-        <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 -mx-4 px-4 md:-mx-1 md:px-1 -mt-4 py-3 mb-3 flex items-center gap-2 bg-gray-950">
+        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-4 px-4 md:-mx-1 md:px-1 -mt-4 md:-mt-6 py-3 mb-2 flex items-center gap-2 bg-gray-950">
           <h1 className="mr-auto text-lg font-bold text-white truncate">
             {isNew ? `New ${typeInText(item.type)}` : "Edit"}
           </h1>
-          <button type="button" onClick={cancel} disabled={isSaving} className="h-11 px-4 rounded-xl font-medium text-gray-300 hover:text-white">
+          <button type="button" onClick={cancel} disabled={isSaving} className="tap h-9 px-4 rounded-lg font-medium text-gray-300 hover:text-white">
             Cancel
           </button>
-          <button type="submit" disabled={isSaving} className="h-11 px-6 rounded-xl font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-70 text-white transition-colors inline-flex items-center gap-2">
+          <button type="submit" disabled={isSaving} className="tap h-9 px-4 rounded-lg font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-70 text-white transition-colors inline-flex items-center gap-2">
             {isSaving && <Loader2 size={18} className="animate-spin" />} Save
           </button>
         </div>
 
-        <div className="space-y-4">
-          <p role="alert" className="sr-only">
-            {Object.keys(errors).length > 0 && `Not saved. ${Object.values(errors).join(". ")}`}
-          </p>
-          <div className={`space-y-5 ${panelClass}`}>
+        <p role="alert" className="sr-only">
+          {Object.keys(errors).length > 0 && `Not saved. ${Object.values(errors).join(". ")}`}
+        </p>
+        <div className="grid lg:grid-cols-3 gap-4 items-start">
+          <div className={`lg:col-span-2 space-y-5 ${panelClass}`}>
             <div>
               <label htmlFor={fieldId("name")} className={`mb-1.5 ${labelClass}`}>Name</label>
               <div className="flex items-center gap-3">
@@ -336,9 +338,6 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
               <FieldError id={fieldId("name")} text={errors.name} />
             </div>
             <ItemForm item={item} errors={errors} onChange={changeData} />
-          </div>
-
-          <div className={`space-y-5 ${panelClass}`}>
             {item.type !== ItemType.NOTE && (
               <div>
                 <label htmlFor={fieldId("notes")} className={`mb-1.5 ${labelClass}`}>Notes</label>
@@ -351,7 +350,10 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
                 />
               </div>
             )}
-            <div className="grid sm:grid-cols-2 gap-4">
+          </div>
+          <div className="space-y-4">
+          <div className={panelClass}>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
               <div>
                 <label htmlFor={fieldId("vaultId")} className={`mb-1.5 ${labelClass}`}>Vault</label>
                 <select
@@ -383,8 +385,8 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
               )}
             </div>
           </div>
-
           <div className={panelClass}>{files || <NewFiles files={newFiles} onChange={setNewFiles} />}</div>
+          </div>
         </div>
       </form>
     );
@@ -393,18 +395,29 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
   // --- View ---
 
   const reminder = passwordReminder(item);
+  const facts: [string, React.ReactNode][] = [
+    ["Vault", vault && <Link to={`/items?vault=${vault.id}`} className="tap text-primary-300 hover:text-primary-200">{vault.name}</Link>],
+    ["Category", category && (
+      <span className="inline-flex items-center gap-2">
+        <span className={`w-2 h-2 rounded-full ${category.color}`} aria-hidden="true" /> {category.name}
+      </span>
+    )],
+    ["Changed", formatDate(item.lastUpdated)],
+    ["Password set", item.data?.passwordLastModified && formatDate(item.data.passwordLastModified)],
+  ];
+
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-5xl mx-auto">
       <ShareModal isOpen={isSharing} onClose={() => setIsSharing(false)} item={item as Item} type="item" />
       <MoveToVaultModal isOpen={isMoving} onClose={() => setIsMoving(false)} onMove={move} currentVaultId={item.vaultId || ""} vaults={openVaults} />
 
       <div className="flex items-center gap-2 mb-3">
-        <button onClick={goBack} className="mr-auto min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
+        <button onClick={goBack} className="tap mr-auto min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
           <ArrowLeft size={18} /> Back
         </button>
         <button
           onClick={() => setIsEditing(true)}
-          className="h-11 px-5 rounded-xl inline-flex items-center gap-2 font-medium bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white transition-colors"
+          className="tap h-9 px-4 rounded-lg inline-flex items-center gap-2 font-medium bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white transition-colors"
         >
           <Edit2 size={16} /> Edit
         </button>
@@ -414,25 +427,31 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
             { label: "Share", icon: Share2, onSelect: () => setIsSharing(true) },
             { label: "Duplicate", icon: Files, onSelect: duplicate },
             openVaults.length > 1 && { label: "Move to another vault", icon: FolderInput, onSelect: () => setIsMoving(true) },
+            item.archivedAt
+              ? { label: "Put back", icon: ArchiveRestore, onSelect: () => void putBack(item as Item) }
+              : { label: "Archive", icon: Archive, onSelect: () => void moveToArchive(item as Item) },
             { label: "Delete", icon: Trash2, danger: true, onSelect: () => void remove() },
           ]}
         />
       </div>
 
-      <div className="space-y-4">
-        <div className={panelClass}>
-          <div className="flex items-start gap-4 mb-6">
+      {item.archivedAt && (
+        <div className="mb-4 pl-4 pr-3 py-2.5 flex items-center gap-3 rounded-xl bg-gray-900 border border-gray-700 text-gray-200">
+          <Archive size={18} className="shrink-0 text-gray-300" />
+          <span className="flex-1">In the archive since {formatDate(item.archivedAt)}</span>
+          <button onClick={() => void putBack(item as Item)} className="tap h-9 px-3 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium whitespace-nowrap">
+            Put back
+          </button>
+        </div>
+      )}
+
+      <div className="grid lg:grid-cols-3 gap-4 items-start">
+        <div className={`lg:col-span-2 ${panelClass}`}>
+          <div className="flex items-center gap-4 mb-6">
             {icon}
             <div className="min-w-0">
               <h1 className="text-xl md:text-2xl font-bold text-white break-words">{item.name}</h1>
-              <p className="text-sm text-gray-400">
-                {[typeLabel(item.type), vault && `in ${vault.name}`].filter(Boolean).join(" ")}
-                {category && (
-                  <span className="ml-3 inline-flex items-center gap-1.5">
-                    <span className={`w-2 h-2 rounded-full ${category.color}`} aria-hidden="true" /> {category.name}
-                  </span>
-                )}
-              </p>
+              <p className="text-sm text-gray-400">{typeLabel(item.type)}</p>
             </div>
           </div>
           {reminder && (
@@ -443,12 +462,17 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <ItemView item={item as Item} />
         </div>
 
-        {(attachments.length > 0 || item.type === ItemType.FILE) && <div className={panelClass}>{files}</div>}
-
-        <p className="px-1 text-sm text-gray-400">
-          Changed {formatDate(item.lastUpdated)}
-          {item.data?.passwordLastModified && `, password set ${formatDate(item.data.passwordLastModified)}`}
-        </p>
+        <div className="space-y-4">
+          <dl className={`space-y-3 ${panelClass}`}>
+            {facts.map(([name, value]) => value && (
+              <div key={name} className="flex items-baseline justify-between gap-4">
+                <dt className="text-sm text-gray-400">{name}</dt>
+                <dd className="text-right text-white break-words min-w-0">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {(attachments.length > 0 || item.type === ItemType.FILE) && <div className={panelClass}>{files}</div>}
+        </div>
       </div>
     </div>
   );

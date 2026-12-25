@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Bell, Check, Key, LayoutGrid, Lock, LogOut, PanelLeft, Search, Settings, Shield, Trash, Trash2,
+  Archive, Bell, Check, Key, LayoutGrid, Lock, LogOut, PanelLeft, Search, Settings, Shield, Trash, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import { useAuthStore } from "../stores/auth";
@@ -12,6 +12,7 @@ import { useAutoLock } from "../hooks/useAutoLock";
 import { NotificationType } from "../../types";
 import SyncStatus from "./SyncStatus";
 import SearchOverlay from "./SearchOverlay";
+import { PageSkeleton } from "./ui/Skeleton";
 import { IconButton } from "./ui/IconButton";
 
 const PAGES = [
@@ -22,11 +23,14 @@ const PAGES = [
   { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
+/** Only in the wide menu. On phones, the page Items leads to it. */
+const ARCHIVE = { to: "/archive", icon: Archive, label: "Archive" };
+
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
 
 const Logo = () => (
-  <span className="w-9 h-9 bg-primary-600 rounded-xl flex items-center justify-center shrink-0">
-    <img src="/hushkey-icon.png" alt="" width={24} height={24} />
+  <span className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center shrink-0">
+    <img src="/hushkey-icon.png" alt="" width={22} height={22} />
   </span>
 );
 
@@ -43,7 +47,7 @@ function useLock() {
 const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ collapsed, onToggle }) => {
   const navigate = useNavigate();
   const lock = useLock();
-  const rowClass = `flex items-center gap-3 px-3 min-h-[48px] w-full rounded-xl font-medium transition-colors ${
+  const rowClass = `tap flex items-center gap-3 px-3 min-h-[40px] w-full rounded-lg font-medium transition-colors ${
     collapsed ? "justify-center" : ""
   }`;
   const text = (label: string) => (collapsed ? <span className="sr-only">{label}</span> : label);
@@ -54,7 +58,7 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
         collapsed ? "w-20" : "w-64"
       }`}
     >
-      <div className={`p-5 flex items-center gap-3 ${collapsed ? "flex-col" : ""}`}>
+      <div className={`px-5 py-4 flex items-center gap-3 ${collapsed ? "flex-col" : ""}`}>
         <Logo />
         {!collapsed && <span className="flex-1 text-xl font-bold text-white">HushKey</span>}
         <IconButton label={collapsed ? "Wide menu" : "Narrow menu"} onClick={onToggle}>
@@ -63,7 +67,7 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
       </div>
 
       <nav aria-label="Main" className="flex-1 px-3 py-2 space-y-1 overflow-y-auto custom-scrollbar">
-        {PAGES.map(({ to, icon: Icon, label }) => (
+        {[...PAGES.slice(0, 3), ARCHIVE, ...PAGES.slice(3)].map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
@@ -72,14 +76,14 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
               `${rowClass} ${isActive ? "bg-primary-600 text-white" : "text-gray-300 hover:bg-gray-850 hover:text-white"}`
             }
           >
-            <Icon size={20} className="shrink-0" /> {text(label)}
+            <Icon size={18} className="shrink-0" /> {text(label)}
           </NavLink>
         ))}
       </nav>
 
       <div className="px-3 py-4 border-t border-gray-850 space-y-1">
         <button onClick={lock} title={collapsed ? "Lock" : undefined} className={`${rowClass} text-gray-300 hover:bg-gray-850 hover:text-white`}>
-          <Lock size={20} className="shrink-0" /> {text("Lock")}
+          <Lock size={18} className="shrink-0" /> {text("Lock")}
         </button>
         <button
           onClick={async () => {
@@ -88,7 +92,7 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
           title={collapsed ? "Sign out" : undefined}
           className={`${rowClass} text-gray-300 hover:bg-gray-850 hover:text-white`}
         >
-          <LogOut size={20} className="shrink-0" /> {text("Sign out")}
+          <LogOut size={18} className="shrink-0" /> {text("Sign out")}
         </button>
       </div>
     </aside>
@@ -130,7 +134,7 @@ const Notifications: React.FC = () => {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Bell size={22} />
+        <Bell size={20} />
         {unreadNotificationCount > 0 && (
           <span className="absolute top-1 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-gray-950" />
         )}
@@ -173,7 +177,7 @@ const Header: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
   const lock = useLock();
   return (
     <header className="sticky top-0 z-30 bg-gray-950 border-b border-gray-850 pt-[env(safe-area-inset-top)]">
-      <div className="relative flex items-center gap-1 h-16 px-4 md:px-8">
+      <div className="relative flex items-center gap-1 h-14 px-4 md:px-8">
         <span className="md:hidden flex items-center gap-2 mr-auto">
           <Logo />
           <span className="font-bold text-lg text-white">HushKey</span>
@@ -181,16 +185,16 @@ const Header: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
 
         <button
           onClick={onSearch}
-          className="hidden md:flex items-center gap-3 w-full max-w-xl h-11 px-4 mr-auto rounded-xl bg-gray-900 border border-gray-800 hover:border-gray-600 text-sm text-gray-400 transition-colors"
+          className="tap hidden md:flex items-center gap-3 w-full max-w-xl h-9 px-4 mr-auto rounded-lg bg-gray-900 border border-gray-800 hover:border-gray-600 text-sm text-gray-400 transition-colors"
         >
           <Search size={18} /> Search your vault
           <kbd className="ml-auto">{SHORTCUT}</kbd>
         </button>
 
         <span className="mr-1 md:mr-2"><SyncStatus /></span>
-        <IconButton label="Search" className="md:hidden" onClick={onSearch}><Search size={22} /></IconButton>
+        <IconButton label="Search" className="md:hidden" onClick={onSearch}><Search size={20} /></IconButton>
         <Notifications />
-        <IconButton label="Lock" className="md:hidden" onClick={lock}><Lock size={22} /></IconButton>
+        <IconButton label="Lock" className="md:hidden" onClick={lock}><Lock size={20} /></IconButton>
       </div>
     </header>
   );
@@ -227,7 +231,10 @@ const AppLayout: React.FC = () => {
       <div className={`min-h-screen flex flex-col transition-[margin] duration-300 ${collapsed ? "md:ml-20" : "md:ml-64"}`}>
         <Header onSearch={() => setSearchOpen(true)} />
         <main className="flex-1 min-w-0 p-4 md:p-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
-          <Outlet />
+          {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one is there. */}
+          <React.Suspense key={pathname} fallback={<PageSkeleton />}>
+            <Outlet />
+          </React.Suspense>
         </main>
       </div>
 
@@ -243,12 +250,12 @@ const AppLayout: React.FC = () => {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex-1 flex flex-col items-center gap-1 py-2.5 text-xs font-medium transition-colors ${
+              `flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${
                 isActive ? "text-primary-400" : "text-gray-400"
               }`
             }
           >
-            <Icon size={24} /> {label}
+            <Icon size={22} /> {label}
           </NavLink>
         ))}
       </nav>

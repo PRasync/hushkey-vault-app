@@ -11,6 +11,17 @@ const primary = Object.fromEntries(
 export default {
   content: ["./index.html", "./*.tsx", "./src/**/*.{ts,tsx}"],
   theme: {
+    // One step smaller than Tailwind. Nothing for reading is below 12px.
+    fontSize: {
+      xs: ["12px", "16px"],
+      sm: ["13px", "18px"],
+      base: ["14px", "20px"],
+      lg: ["16px", "22px"],
+      xl: ["18px", "24px"],
+      "2xl": ["20px", "26px"],
+      "3xl": ["24px", "30px"],
+      "4xl": ["30px", "36px"],
+    },
     extend: {
       fontFamily: {
         sans: ["Encode Sans", "sans-serif"],

@@ -34,6 +34,7 @@ import {
 import { readNotificationSettings } from "./src/utils/notificationSettings";
 import { useAuthRedirect } from "./src/hooks/useAuthRedirect";
 import AppLayout from "./src/components/Layout";
+import { AuthBackground } from "./src/components/auth/AuthCard";
 import PWAUpdater from "./src/components/PWAUpdater";
 import ScreenshotProtection from "./src/components/ScreenshotProtection";
 
@@ -50,6 +51,7 @@ const CategoriesSettings = React.lazy(() => import("./src/pages/CategoriesSettin
 const AuditLogsSettings = React.lazy(() => import("./src/pages/AuditLogsSettings"));
 const BackupSettings = React.lazy(() => import("./src/pages/BackupSettings"));
 const ItemDetail = React.lazy(() => import("./src/pages/ItemDetail"));
+const Archive = React.lazy(() => import("./src/pages/Archive"));
 const Trash = React.lazy(() => import("./src/pages/Trash"));
 const ShareAccess = React.lazy(() => import("./src/pages/ShareAccess"));
 const Shares = React.lazy(() => import("./src/pages/Shares"));
@@ -552,10 +554,10 @@ export const AppRoutes = () => {
     );
   }
 
-  if (appView === "login") return <React.Suspense fallback={null}><LoginV2 /></React.Suspense>;
-  if (appView === "setup") return <React.Suspense fallback={null}><OnboardingFlow /></React.Suspense>;
-  if (appView === "device") return <React.Suspense fallback={null}><DeviceSetup /></React.Suspense>;
-  if (appView === "protect") return <React.Suspense fallback={null}><ProtectVault /></React.Suspense>;
+  if (appView === "login") return <React.Suspense fallback={<AuthBackground />}><LoginV2 /></React.Suspense>;
+  if (appView === "setup") return <React.Suspense fallback={<AuthBackground />}><OnboardingFlow /></React.Suspense>;
+  if (appView === "device") return <React.Suspense fallback={<AuthBackground />}><DeviceSetup /></React.Suspense>;
+  if (appView === "protect") return <React.Suspense fallback={<AuthBackground />}><ProtectVault /></React.Suspense>;
   if (appView !== "app") return null;
 
   return (
@@ -574,6 +576,7 @@ export const AppRoutes = () => {
           <Route path="settings/audit-logs" element={<AuditLogsSettings />} />
           <Route path="settings/backup" element={<BackupSettings />} />
           <Route path="import" element={<ImportData />} />
+          <Route path="archive" element={<Archive />} />
           <Route path="trash" element={<Trash />} />
           <Route path="shares" element={<Shares />} />
         </Route>

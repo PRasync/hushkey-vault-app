@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Folder, RotateCcw, Trash2 } from "lucide-react";
 import DatabaseService from "../services/database";
 import { useAuthStore } from "../stores/auth";
@@ -7,12 +8,12 @@ import { useTrashStore } from "../stores/trashStore";
 import type { Vault } from "../../types";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { ItemTypeIcon, typeLabel } from "../components/itemTypes";
-import { Link } from "react-router-dom";
+import { ListSkeleton } from "../components/ui/Skeleton";
 
 const DAY = 24 * 60 * 60 * 1000;
 const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
 
-const actionClass = "min-h-[44px] flex-1 sm:flex-none px-4 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors";
+const actionClass = "tap min-h-[36px] flex-1 sm:flex-none px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors";
 
 const Row: React.FC<{
   icon: React.ReactNode;
@@ -42,14 +43,15 @@ const Row: React.FC<{
 
 const Trash: React.FC = () => {
   const {
-    deletedItems, deletedVaults, loadTrash, restoreItem, restoreVault, permanentDeleteItem, permanentDeleteVault, emptyTrash, isLoading,
+    deletedItems, deletedVaults, loadTrash, restoreItem, restoreVault, permanentDeleteItem, permanentDeleteVault, emptyTrash,
   } = useTrashStore();
   const userId = useAuthStore((state) => state.user?.id);
+  const [ready, setReady] = useState(false);
   const [days, setDays] = useState<number | null>(null);
   const [restoring, setRestoring] = useState<Vault | null>(null);
 
   useEffect(() => {
-    void loadTrash();
+    void loadTrash().finally(() => setReady(true));
     if (userId) DatabaseService.getAutoDeleteDays(userId).then(setDays, () => {});
   }, [loadTrash, userId]);
 
@@ -112,7 +114,7 @@ const Trash: React.FC = () => {
             setRestoring(null);
             void run(() => restoreVault(vault.id, false), "Restored without its items");
           }}
-          className="w-full mt-3 h-12 rounded-xl text-gray-300 hover:text-white font-medium"
+          className="tap w-full mt-3 h-9 rounded-lg text-gray-300 hover:text-white font-medium"
         >
           Only the empty vault
         </button>
@@ -129,16 +131,14 @@ const Trash: React.FC = () => {
           </p>
         </div>
         {!isEmpty && (
-          <button onClick={empty} className="h-11 px-5 rounded-xl border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors">
+          <button onClick={empty} className="tap h-9 px-4 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors">
             Empty trash
           </button>
         )}
       </div>
 
-      {isLoading && isEmpty ? (
-        <div className="space-y-3" aria-label="Loading">
-          {Array.from({ length: 3 }, (_, i) => <div key={i} className="h-20 bg-gray-900 rounded-2xl animate-pulse" />)}
-        </div>
+      {!ready && isEmpty ? (
+        <ListSkeleton rows={3} />
       ) : isEmpty ? (
         <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
           <Trash2 size={24} className="mb-3 text-primary-300" />

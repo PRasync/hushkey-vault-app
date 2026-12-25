@@ -7,7 +7,7 @@ import { IconButton } from "../ui/IconButton";
 const OPTIONS = { uppercase: "Capital letters", numbers: "Numbers", symbols: "Symbols" };
 
 const choiceClass = (chosen: boolean) =>
-  `min-h-[44px] px-4 rounded-xl border font-medium transition-colors ${
+  `tap min-h-[36px] px-4 rounded-lg border font-medium transition-colors ${
     chosen
       ? "bg-primary-900/40 border-primary-500 text-white"
       : "bg-gray-800 border-gray-700 text-gray-300 hover:text-white"

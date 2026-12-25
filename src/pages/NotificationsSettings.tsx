@@ -88,7 +88,7 @@ const NotificationsSettings: React.FC = () => {
       <button
         onClick={sendTest}
         disabled={isTesting}
-        className="h-11 px-5 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors disabled:opacity-50"
+        className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors disabled:opacity-50"
       >
         {isTesting ? "Sending…" : "Send a test"}
       </button>

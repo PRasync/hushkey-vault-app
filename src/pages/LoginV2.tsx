@@ -57,12 +57,12 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
   return (
     <div className="flex flex-col gap-4">
       {/* Tab switcher */}
-      <div className="flex gap-1 rounded-xl bg-gray-950 p-1">
+      <div className="flex gap-1 rounded-lg bg-gray-950/70 p-1">
         <button
           type="button"
           aria-pressed={mode === "signin"}
           onClick={() => switchMode("signin")}
-          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signin"
+          className={`tap flex-1 min-h-[36px] rounded-lg text-sm font-medium transition-colors ${mode === "signin"
               ? "bg-primary-600 text-white"
               : "text-gray-300 hover:text-white"
             }`}
@@ -73,7 +73,7 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
           type="button"
           aria-pressed={mode === "signup"}
           onClick={() => switchMode("signup")}
-          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signup"
+          className={`tap flex-1 min-h-[36px] rounded-lg text-sm font-medium transition-colors ${mode === "signup"
               ? "bg-primary-600 text-white"
               : "text-gray-300 hover:text-white"
             }`}

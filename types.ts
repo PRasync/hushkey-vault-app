@@ -43,6 +43,8 @@ export interface ItemBase {
   lastUpdated: string;
   folder?: string;
   deletedAt?: string;
+  /** Set for an item in the archive */
+  archivedAt?: string | null;
   faviconData?: string;
 }
 

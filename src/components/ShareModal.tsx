@@ -183,7 +183,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
               )}
             </div>
 
-            <button onClick={generateLink} disabled={isGenerating} className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg font-medium shadow-lg transition active:scale-95">
+            <button onClick={generateLink} disabled={isGenerating} className="w-full py-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg font-medium shadow-lg transition active:scale-95">
               {isGenerating ? 'Making the link…' : 'Make link'}
             </button>
           </>

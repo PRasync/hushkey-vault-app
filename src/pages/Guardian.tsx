@@ -21,6 +21,7 @@ import { ScanDialog, ScanProgress, ScanType } from "../components/guardian/ScanD
 import { Topic, TOPICS } from "../components/guardian/topics";
 import { Dialog } from "../components/ui/Dialog";
 import { IconButton } from "../components/ui/IconButton";
+import { CardsSkeleton } from "../components/ui/Skeleton";
 import type { Item } from "../../types";
 
 // Holds the chart library, which nothing else needs
@@ -31,7 +32,7 @@ const ScanHistory = React.lazy(() =>
 const DAY = 24 * 60 * 60 * 1000;
 const panelClass = "bg-gray-900 border border-gray-800 rounded-2xl";
 const buttonClass =
-  "min-h-[44px] px-4 rounded-xl font-medium transition-colors bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white";
+  "tap min-h-[36px] px-4 rounded-lg font-medium transition-colors bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white";
 
 const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
@@ -159,7 +160,8 @@ const Guardian: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const masterKey = useAuthStore((state) => state.masterKey);
   const deviceId = useAuthStore((state) => state.deviceId);
-  const { items: allItems, loadItems, isLoading } = useItemStore();
+  const { items: allItems, loadItems } = useItemStore();
+  const [ready, setReady] = useState(false);
   const {
     isScanning, scanProgress, lastScan, findings, breachCheck, error: scanError,
     startScan, startBreachCheck, fetchLatestScan, fetchFindings,
@@ -191,7 +193,7 @@ const Guardian: React.FC = () => {
 
   useEffect(() => {
     if (!user || !masterKey) return;
-    void loadItems();
+    void loadItems().finally(() => setReady(true));
     void fetchLatestScan(user.id);
     void fetchFindings(user.id);
     void loadBackupHealth();
@@ -409,7 +411,7 @@ const Guardian: React.FC = () => {
     return (
       <div className="max-w-3xl mx-auto pb-4">
         {dialogs}
-        <button onClick={() => navigate(-1)} className="min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
+        <button onClick={() => navigate(-1)} className="tap min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
           <ArrowLeft size={18} /> Guardian
         </button>
         <h1 className="mt-2 text-2xl md:text-3xl font-bold text-white">{TOPICS[view].title}</h1>
@@ -423,7 +425,7 @@ const Guardian: React.FC = () => {
 
   const card = (topic: Topic) => ({ topic, onOpen: () => open(topic), onInfo: () => setInfo(topic) });
   const tab = (chosen: boolean) =>
-    `min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
+    `tap min-h-[36px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-4">
@@ -438,7 +440,7 @@ const Guardian: React.FC = () => {
         </div>
         <button
           onClick={() => setDialog("scan")}
-          className="min-h-[44px] px-5 rounded-xl font-medium inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white transition-colors"
+          className="tap min-h-[36px] px-4 rounded-lg font-medium inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white transition-colors"
         >
           <Scan size={18} /> Scan
         </button>
@@ -468,10 +470,8 @@ const Guardian: React.FC = () => {
 
       {view === "generator" ? (
         <PasswordGenerator />
-      ) : isLoading && items.length === 0 ? (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4" aria-label="Loading">
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-40 animate-pulse ${panelClass}`} />)}
-        </div>
+      ) : !ready && items.length === 0 ? (
+        <CardsSkeleton cards={6} className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4" height="h-36" />
       ) : (
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
           <Card {...card("score")} icon={ShieldCheck} note={scoreText}

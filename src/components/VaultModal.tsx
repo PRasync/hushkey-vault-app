@@ -111,10 +111,10 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
         </div>
 
         <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="h-11 px-5 rounded-xl font-medium text-gray-300 hover:text-white">
+          <button type="button" onClick={onClose} className="tap h-9 px-4 rounded-lg font-medium text-gray-300 hover:text-white">
             Cancel
           </button>
-          <button type="submit" className="h-11 px-6 rounded-xl font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+          <button type="submit" className="tap h-9 px-4 rounded-lg font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
             Save
           </button>
         </div>

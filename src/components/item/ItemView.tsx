@@ -48,8 +48,8 @@ const Value: React.FC<{
           {note && <span className="ml-3 text-sm font-sans whitespace-nowrap">{note}</span>}
         </span>
         {hidden !== undefined && (
-          <IconButton label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`} className="w-9 h-9" onClick={() => setShow(!show)}>
-            {show ? <EyeOff size={18} /> : <Eye size={18} />}
+          <IconButton label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`} className="w-8 h-8" onClick={() => setShow(!show)}>
+            {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </IconButton>
         )}
         <CopyButton id={id} name={label.toLowerCase()} value={value} />
@@ -147,7 +147,8 @@ export const ItemView: React.FC<{
   };
 
   const show = (field: Field) => {
-    const { key, label, kind, options, half, mono } = field;
+    const { key, label, kind, options, mono } = field;
+    const half = field.half || field.pair;
     const raw = data[key];
     if (!raw) return null;
     const value = String(raw);
@@ -156,7 +157,7 @@ export const ItemView: React.FC<{
     switch (kind) {
       case "website":
         return (
-          <WebsiteField key={key} label={label} value={value} onChange={() => {}} isEditing={false} labelClass={labelClass} />
+          <WebsiteField key={key} half={half} label={label} value={value} onChange={() => {}} isEditing={false} labelClass={labelClass} />
         );
       case "password": {
         const { icon: Icon, text, className } = STRENGTH[analyzePassword(value).strength];
@@ -236,7 +237,7 @@ export const ItemView: React.FC<{
             <p className="mt-3 text-sm font-medium text-gray-900">Scan to connect</p>
           </div>
         ) : (
-          <button onClick={() => setShowQr(true)} className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+          <button onClick={() => setShowQr(true)} className="tap inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
             <QrCode size={18} /> Show QR code to connect
           </button>
         )
@@ -245,12 +246,12 @@ export const ItemView: React.FC<{
       {item.type === ItemType.CARD && (
         <div className="flex flex-wrap gap-3 empty:hidden">
           {data.number && (
-            <button onClick={savePicture} className="h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+            <button onClick={savePicture} className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
               Save as picture
             </button>
           )}
           {data.cardImage && (
-            <button onClick={() => setShowPhoto(!showPhoto)} className="h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+            <button onClick={() => setShowPhoto(!showPhoto)} className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
               {showPhoto ? "Hide photo" : "Show photo"}
             </button>
           )}

@@ -133,7 +133,7 @@ const ShareAccess: React.FC = () => {
                   autoFocus
                   aria-invalid={!!passwordError}
                   aria-describedby={passwordError ? `${id}-error` : undefined}
-                  className="w-full h-12 bg-gray-950 border border-gray-700 aria-[invalid=true]:border-red-500 rounded-xl pl-3 pr-12 text-white focus:border-primary-500 outline-none"
+                  className="w-full h-10 bg-gray-950 border border-gray-700 aria-[invalid=true]:border-red-500 rounded-lg pl-3 pr-12 text-white focus:border-primary-500 outline-none"
                 />
                 <IconButton
                   label={showPassword ? "Hide password" : "Show password"}
@@ -149,7 +149,7 @@ const ShareAccess: React.FC = () => {
           <button
             type="submit"
             disabled={loading || (needsPassword && !password)}
-            className="w-full h-12 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+            className="tap w-full h-9 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
           >
             {loading && <Loader2 size={18} className="animate-spin" />} Open
           </button>

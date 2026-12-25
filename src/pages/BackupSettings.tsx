@@ -16,6 +16,7 @@ import {
 import { checkPassphrase } from "../services/vaultKey";
 import BackupOptionCard from "../components/BackupOptionCard";
 import { Dialog } from "../components/ui/Dialog";
+import { CardsSkeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
 
 const BackupSettings: React.FC = () => {
@@ -40,6 +41,7 @@ const BackupSettings: React.FC = () => {
     message: string;
   } | null>(null);
   const [health, setHealth] = useState<BackupHealth | null>(null);
+  const [healthFailed, setHealthFailed] = useState(false);
   const [lastBackup, setLastBackup] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -54,6 +56,7 @@ const BackupSettings: React.FC = () => {
       setLastBackup(last);
     } catch (e) {
       console.error("Failed to load backup health", e);
+      setHealthFailed(true);
     }
   };
 
@@ -193,7 +196,7 @@ const BackupSettings: React.FC = () => {
         <button
           aria-pressed={activeTab === "backup"}
           onClick={() => setActiveTab("backup")}
-          className={`min-h-[44px] px-5 font-medium text-sm transition-colors relative ${
+          className={`tap min-h-[36px] px-4 font-medium text-sm transition-colors relative ${
             activeTab === "backup"
               ? "text-primary-300"
               : "text-gray-400 hover:text-white"
@@ -207,7 +210,7 @@ const BackupSettings: React.FC = () => {
         <button
           aria-pressed={activeTab === "import"}
           onClick={() => setActiveTab("import")}
-          className={`min-h-[44px] px-5 font-medium text-sm transition-colors relative ${
+          className={`tap min-h-[36px] px-4 font-medium text-sm transition-colors relative ${
             activeTab === "import"
               ? "text-primary-300"
               : "text-gray-400 hover:text-white"
@@ -223,6 +226,7 @@ const BackupSettings: React.FC = () => {
       {activeTab === "backup" ? (
         <div className="space-y-6 animate-fade-in">
           {/* Health Card */}
+          {!health && !healthFailed && <CardsSkeleton cards={1} className="grid" height="h-28" />}
           {health && (
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
               <div className="flex items-start justify-between">
@@ -347,7 +351,7 @@ const BackupSettings: React.FC = () => {
                     (selectedFormat === "zip" && !zipPassword) ||
                     (selectedFormat === "hkb" && !hkbPin)
                   }
-                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
+                  className={`w-full py-2 rounded-lg font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
                       : "bg-primary-600 hover:bg-primary-700"
@@ -383,7 +387,7 @@ const BackupSettings: React.FC = () => {
               <button
                 // Navigate to import page primarily now, as we unified flow
                 onClick={() => navigate("/import")}
-                className="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white font-bold rounded-xl transition border border-gray-700 flex items-center justify-center gap-2"
+                className="w-full py-2 bg-gray-800 hover:bg-gray-700 text-white font-bold rounded-lg transition border border-gray-700 flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
                 Choose a backup file
@@ -406,7 +410,7 @@ const BackupSettings: React.FC = () => {
 
               <button
                 onClick={() => navigate("/import")}
-                className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
                 Choose a file
@@ -444,7 +448,7 @@ const BackupSettings: React.FC = () => {
                 <button
                   onClick={() => handleBackup(true)}
                   disabled={isBackingUp}
-                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
+                  className={`w-full py-2 rounded-lg font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
                       : "bg-gray-800 hover:bg-gray-750 border border-gray-700"
@@ -486,13 +490,13 @@ const BackupSettings: React.FC = () => {
             <div className="flex gap-3 w-full mt-4">
               <button
                 onClick={cancelSecurityWarning}
-                className="flex-1 py-3 bg-gray-800 text-white font-bold rounded-xl hover:bg-gray-700 transition-colors"
+                className="flex-1 py-2 bg-gray-800 text-white font-bold rounded-lg hover:bg-gray-700 transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmSecurityWarning}
-                className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500 transition-colors"
+                className="flex-1 py-2 bg-red-600 text-white font-bold rounded-lg hover:bg-red-500 transition-colors"
               >
                 Continue
               </button>

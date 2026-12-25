@@ -35,7 +35,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
 
   return (
     <Dialog label={title} onClose={onClose} className="max-w-sm p-6 text-center overflow-y-auto">
-      <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${STYLES[type].icon}`}>
+      <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 ${STYLES[type].icon}`}>
         <AlertTriangle size={28} />
       </div>
       <h3 className="text-xl font-bold text-white mb-2">{title}</h3>
@@ -43,7 +43,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
       <div className="flex gap-3">
         <button
           onClick={onClose}
-          className="flex-1 py-3 bg-gray-800 hover:bg-gray-750 border border-gray-700 text-gray-200 rounded-xl font-medium transition-colors"
+          className="flex-1 py-2 bg-gray-800 hover:bg-gray-750 border border-gray-700 text-gray-200 rounded-lg font-medium transition-colors"
         >
           {cancelText}
         </button>
@@ -52,7 +52,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             onConfirm();
             onClose();
           }}
-          className={`flex-1 py-3 rounded-xl font-bold text-white transition-colors ${STYLES[type].button}`}
+          className={`flex-1 py-2 rounded-lg font-bold text-white transition-colors ${STYLES[type].button}`}
         >
           {confirmText}
         </button>

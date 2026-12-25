@@ -34,6 +34,7 @@ WHERE details ->> 'group_hash' IS NOT NULL;
 -- Never used by the app
 DROP VIEW IF EXISTS active_vaults, active_items, user_activity_summary;
 DROP FUNCTION IF EXISTS cleanup_expired_sessions();
+DROP FUNCTION IF EXISTS leftover_files();
 DROP FUNCTION IF EXISTS get_vault_item_count(UUID);
 
 -- The primary key or a unique rule has the same index already

@@ -6,7 +6,7 @@ Seven files, one for each topic. Run them in order. The same files set up a new 
 | --- | --- |
 | `1_accounts.sql` | Profiles with the locked vault keys, PIN limits, settings, devices |
 | `2_vaults.sql` | Vaults, categories, items, attachments |
-| `3_files.sql` | Storage for encrypted files, search for leftover files |
+| `3_files.sql` | Storage for encrypted files |
 | `4_sharing.sql` | Share links and the functions that open them |
 | `5_activity.sql` | Activity log, notifications, backup history, security scans |
 | `6_emails.sql` | Limits for security emails |

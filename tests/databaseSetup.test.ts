@@ -61,6 +61,19 @@ it.each([["a new Supabase project", false], ["an older one", true]])(
     await expect(sql.as(ANN, `UPDATE user_profiles SET user_id = '${BOB}'`)).rejects.toThrow("row-level security");
   });
 
+it("gives each user one folder for files", async () => {
+  const sql = await openDatabase();
+  const add = (user: string | null, path: string) =>
+    sql.as(user, "INSERT INTO storage.objects (bucket_id, name) VALUES ('hushkey-vault', $1)", [path]);
+  await add(ANN, `${ANN}/item/file`);
+  for (const user of [BOB, null]) {
+    await expect(add(user, `${ANN}/item/other`)).rejects.toThrow("row-level security");
+    expect(await sql.as(user, "SELECT name FROM storage.objects")).toEqual([]);
+    expect(await sql.as(user, "DELETE FROM storage.objects RETURNING id")).toEqual([]);
+  }
+  expect(await sql.as(ANN, "DELETE FROM storage.objects RETURNING id")).toHaveLength(1);
+});
+
 it("can run again on a database with data, and changes nothing", async () => {
   const sql = await openDatabase({ oldProject: true });
   await sql.db.exec(`INSERT INTO auth.users VALUES ('${ANN}')`);

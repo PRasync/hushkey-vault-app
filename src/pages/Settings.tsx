@@ -6,7 +6,6 @@ import { useCategoryStore } from "../stores/categoryStore";
 import { useVaultStore } from "../stores/vaultStore";
 import { useItemStore } from "../stores/itemStore";
 import DatabaseService from "../services/database";
-import AttachmentsService from "../services/attachmentsService";
 import { withNames } from "../utils/logNames";
 import EncryptionService from "../services/encryption";
 import { supabase } from "../supabaseClient";
@@ -646,7 +645,6 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
       if (!authUser) throw new Error("User not authenticated");
 
       await DatabaseService.clearAllUserData(authUser.id);
-      await AttachmentsService.removeLeftoverFiles();
       storageService.clearDataOnly();
       await storageService.clearIndexedDB();
       await supabase.auth.signOut();

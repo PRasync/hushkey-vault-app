@@ -34,8 +34,6 @@ export interface StorageProvider {
   upload(file: Blob, path: string, contentType?: string): Promise<UploadResult>;
   download(path: string): Promise<Blob>;
   delete(path: string): Promise<void>;
-  /** Returns how many files were removed */
-  deleteMany(paths: string[]): Promise<number>;
   getPublicUrl(path: string): string;
   getSignedUrl(path: string, expiresIn: number): Promise<string>;
   listFiles(prefix: string): Promise<FileMetadata[]>;

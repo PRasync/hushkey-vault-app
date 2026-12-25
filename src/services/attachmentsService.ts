@@ -250,22 +250,6 @@ class AttachmentsService {
     if (error) throw error;
   }
 
-  /**
-   * Remove stored files that no attachment points to any more. The server
-   * decides which ones these are, see leftover_files() in the database.
-   */
-  async removeLeftoverFiles(): Promise<void> {
-    for (;;) {
-      const { data: paths, error } = await supabase.rpc('leftover_files');
-      if (error) throw error;
-      if (!paths?.length) return;
-      // Stop when nothing goes away, instead of asking forever
-      if ((await this.storageProvider.deleteMany(paths)) === 0) {
-        throw new Error('The storage did not remove the files');
-      }
-    }
-  }
-
   isFileTypeAllowed(mimeType: string): boolean {
     return ALLOWED_TYPES.includes(mimeType);
   }

@@ -1,6 +1,5 @@
--- HushKey Vault - Security alert emails
--- Run this BEFORE you deploy the send-email function that uses it.
--- It keeps count of the emails, so that nobody gets flooded.
+-- HushKey Vault database, 6: count of the security emails, so that nobody gets
+-- flooded. Used by the send-email function.
 
 BEGIN;
 

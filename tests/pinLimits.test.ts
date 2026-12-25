@@ -137,7 +137,7 @@ it("does not let a user change the count, or delete the profile", async () => {
   await sql.as(user, "UPDATE user_profiles SET failed_pin_attempts = 0, avatar = 'A'");
   expect((await count()).n).toBe(2);
   expect((await sql.rows("SELECT avatar FROM user_profiles"))[0].avatar).toBe("A"); // the rest still works
-  await sql.as(user, "DELETE FROM user_profiles");
+  await expect(sql.as(user, "DELETE FROM user_profiles")).rejects.toThrow("permission denied");
   expect((await count()).n).toBe(2);
 
   // Nobody else can lock this account

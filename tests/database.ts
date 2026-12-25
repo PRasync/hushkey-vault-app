@@ -1,7 +1,6 @@
-/** A real Postgres in memory, with the scripts of the db folder applied */
+/** A real Postgres in memory, with the files of the db folder applied */
 import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 
 /** What Supabase brings along */
 const SUPABASE = `
@@ -10,27 +9,35 @@ const SUPABASE = `
   CREATE TABLE auth.users (id UUID PRIMARY KEY, email TEXT);
   CREATE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS
     $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', TRUE), '')::uuid $$;
-  GRANT USAGE ON SCHEMA public, auth TO anon, authenticated, service_role;
+  CREATE SCHEMA storage;
+  CREATE TABLE storage.buckets (id TEXT PRIMARY KEY, name TEXT, public BOOLEAN);
+  CREATE TABLE storage.objects (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id TEXT, name TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+  ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+  CREATE FUNCTION storage.foldername(name TEXT) RETURNS TEXT[] LANGUAGE sql IMMUTABLE AS
+    $$ SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role;
+  GRANT ALL ON storage.objects TO anon, authenticated, service_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+`;
+
+/** Projects from before 2026 give everybody all rights on new tables. Only the access rules protect them. */
+const OLD_PROJECT = `
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 `;
 
-const script = (path: string) =>
-  readFileSync(path, "utf8").replace(/^NOTIFY .*$/gm, "");
+const FILES = readdirSync("db").filter((name) => name.endsWith(".sql")).sort();
 
-export async function openDatabase({ upTo = "999" } = {}) {
-  const db = new PGlite({ extensions: { uuid_ossp } });
-  await db.exec(SUPABASE);
-  const scripts = readdirSync("db").filter((name) => /^\d{3}_/.test(name)).sort();
-  const run = async (name: string) => {
-    await db.exec(script(`db/${name}`));
-    // The tables of the older migrations folder come after 004
-    if (name.startsWith("004")) {
-      for (const file of readdirSync("migrations").sort()) {
-        await db.exec(script(`migrations/${file}`));
-      }
+export async function openDatabase({ oldProject = false } = {}) {
+  const db = new PGlite();
+  await db.exec(SUPABASE + (oldProject ? OLD_PROJECT : ""));
+  /** Run one file, or all of them in order */
+  const run = async (...names: string[]) => {
+    for (const name of names.length ? names : FILES) {
+      await db.exec(readFileSync(`db/${name}`, "utf8"));
     }
   };
-  for (const name of scripts) if (name.slice(0, 3) <= upTo) await run(name);
+  await run();
 
   return {
     db,

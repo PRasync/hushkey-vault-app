@@ -90,13 +90,18 @@ Follow these instructions to run the project locally.
    npm install
    ```
 
-3. **Start the development server**
+3. **Set up the backend**
+
+   Create a project on [Supabase](https://supabase.com), and run the files of the [`db` folder](db/README.md) in order.
+   Copy `.env.example` to `.env`, and fill in the address and the anon key of your project.
+
+4. **Start the development server**
 
    ```bash
    npm run dev
    ```
 
-4. **Open in your browser**
+5. **Open in your browser**
    Navigate to `http://localhost:5173` to see the app running.
 
 ## 🔍 What the server can see

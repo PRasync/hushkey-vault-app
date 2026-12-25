@@ -75,6 +75,6 @@ a new random key: back up, create a new account, import.
 
 ## For developers
 
-- Run `db/009_vault_key.sql` before deploying the app version that uses it.
+- The database part is in `db/1_accounts.sql`.
 - Argon2 runs as WebAssembly in a worker. Keep `'wasm-unsafe-eval'` in the
   `script-src` of `vercel.json`, the only place for the security headers.

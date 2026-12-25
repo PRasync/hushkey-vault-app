@@ -22,7 +22,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({ subtitle, children, showSign
     <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-900/20 rounded-full blur-[128px] pointer-events-none" />
     <div className="relative z-10 w-full max-w-sm">
       <div className="flex flex-col items-center mb-8">
-        <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-700 rounded-2xl flex items-center justify-center shadow-2xl shadow-primary-900/50 mb-4">
+        <div className="w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-700 rounded-2xl flex items-center justify-center shadow-2xl mb-4">
           <img src="/hushkey-icon.png" alt="HushKey" width={48} height={48} />
         </div>
         <h1 className="text-3xl font-bold text-white">HushKey Vault</h1>
@@ -32,7 +32,7 @@ export const AuthCard: React.FC<AuthCardProps> = ({ subtitle, children, showSign
       {showSignOut && (
         <button
           onClick={() => signOutWithWarning()}
-          className="mt-6 mx-auto flex items-center gap-2 text-sm text-gray-500 hover:text-white transition-colors"
+          className="mt-6 mx-auto flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors"
         >
           <LogOut size={14} /> Switch Accounts
         </button>

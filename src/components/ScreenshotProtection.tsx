@@ -210,7 +210,7 @@ const ScreenshotProtection: React.FC = () => {
             </svg>
           </div>
           <p className="text-gray-400 text-sm font-medium">Content Protected</p>
-          <p className="text-gray-600 text-xs mt-1">Return to view your vault</p>
+          <p className="text-gray-400 text-xs mt-1">Return to view your vault</p>
         </div>
       </div>
     );

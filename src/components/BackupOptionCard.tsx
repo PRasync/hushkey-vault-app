@@ -24,10 +24,10 @@ const BackupOptionCard: React.FC<BackupOptionProps> = ({
   return (
     <div
       onClick={() => onSelect(id)}
-      className={`relative p-6 rounded-xl border-2 cursor-pointer transition-all duration-300 group
+      className={`relative p-6 rounded-xl border-2 cursor-pointer transition duration-300 group
         ${
           selected
-            ? "bg-primary-500/10 border-primary-500 shadow-lg shadow-primary-500/10"
+            ? "bg-primary-500/10 border-primary-500 shadow-lg"
             : "bg-gray-800 border-gray-700 hover:border-gray-600 hover:bg-gray-800/80"
         }
       `}
@@ -67,7 +67,7 @@ const BackupOptionCard: React.FC<BackupOptionProps> = ({
       </div>
 
       <div
-        className={`absolute top-6 right-6 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all
+        className={`absolute top-6 right-6 w-5 h-5 rounded-full border-2 flex items-center justify-center transition
         ${selected ? "border-primary-500 bg-primary-500" : "border-gray-600"}
       `}
       >

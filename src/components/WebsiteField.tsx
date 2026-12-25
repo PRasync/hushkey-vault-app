@@ -31,7 +31,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
       <div className="space-y-1">
         <span className={labelClass}>{label}</span>
         <div className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-lg p-3">
-          <span className="w-5 h-5 shrink-0 text-gray-500">
+          <span className="w-5 h-5 shrink-0 text-gray-400">
             <SiteIcon url={value} fallback={<Globe size={20} />} />
           </span>
           {link ? (
@@ -70,7 +70,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
     <div className="space-y-1">
       <label htmlFor={id} className={labelClass}>{label}</label>
       <div className={`flex items-center bg-gray-950 border rounded-lg focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-800"}`}>
-        <span className="w-5 h-5 ml-3 shrink-0 text-gray-500">
+        <span className="w-5 h-5 ml-3 shrink-0 text-gray-400">
           <SiteIcon url={value} fallback={<Globe size={20} />} />
         </span>
         <button
@@ -81,7 +81,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
             onChange(toUrl({ scheme: next, rest: site.rest }));
           }}
           title={scheme === "https" ? "Change to http://, for devices at home" : "Change to https://"}
-          className={`pl-2 pr-1 py-3 shrink-0 select-none hover:text-white ${scheme === "http" ? "text-amber-400" : "text-gray-500"}`}
+          className={`pl-2 pr-1 py-3 shrink-0 select-none hover:text-white ${scheme === "http" ? "text-amber-400" : "text-gray-400"}`}
         >
           {scheme}://
         </button>
@@ -112,14 +112,14 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
           onBlur={() => setIsFocused(false)}
           placeholder="example.com"
           aria-invalid={!!error}
-          className="flex-1 min-w-0 bg-transparent border-none outline-none py-3 pr-2 text-white placeholder-gray-600"
+          className="flex-1 min-w-0 bg-transparent border-none outline-none py-3 pr-2 text-white placeholder-gray-400"
         />
         {site.rest && (
           <button
             type="button"
             onClick={() => onChange("")}
             aria-label="Clear website"
-            className="p-3 shrink-0 text-gray-500 hover:text-white"
+            className="p-3 shrink-0 text-gray-400 hover:text-white"
           >
             <X size={16} />
           </button>

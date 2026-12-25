@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/auth';
 import DatabaseService from '../services/database';
 import ConfirmationModal from '../components/ConfirmationModal';
 import TrashSkeleton from '../components/TrashSkeleton';
+import { toastError } from "../stores/feedback";
 
 const Trash: React.FC = () => {
   const { deletedItems, deletedVaults, loadTrash, restoreItem, restoreVault, permanentDeleteItem, permanentDeleteVault, emptyTrash, isLoading } = useTrashStore();
@@ -53,7 +54,7 @@ const Trash: React.FC = () => {
       setDeleteTarget(null);
     } catch (error) {
       console.error('Failed to delete:', error);
-      alert('Could not delete this. Please try again.');
+      toastError('Could not delete this. Please try again.');
     }
   };
 
@@ -74,7 +75,7 @@ const Trash: React.FC = () => {
       setEmptyTrashConfirm(false);
     } catch (error) {
       console.error('Failed to empty trash:', error);
-      alert('Could not delete everything. Please try again.');
+      toastError('Could not delete everything. Please try again.');
     }
   };
 
@@ -158,7 +159,7 @@ const Trash: React.FC = () => {
           <TrashSkeleton />
         ) : activeTab === 'items' ? (
           deletedItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
               <Trash2 size={48} className="mb-4 opacity-50" />
               <p>Trash is empty</p>
             </div>
@@ -172,7 +173,7 @@ const Trash: React.FC = () => {
                     </div>
                     <div>
                       <h4 className="text-white font-medium">{item.name}</h4>
-                      <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                      <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
                         <span>Type: {item.type}</span>
                         <span>•</span>
                         <span className="text-red-400">{getDaysRemaining(item.deletedAt)} days remaining</span>
@@ -199,7 +200,7 @@ const Trash: React.FC = () => {
           )
         ) : (
           deletedVaults.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-gray-500">
+            <div className="flex flex-col items-center justify-center py-20 text-gray-400">
               <Folder size={48} className="mb-4 opacity-50" />
               <p>No deleted vaults</p>
             </div>
@@ -213,7 +214,7 @@ const Trash: React.FC = () => {
                     </div>
                     <div>
                       <h4 className="text-white font-medium">{vault.name}</h4>
-                      <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                      <div className="flex items-center gap-2 text-xs text-gray-400 mt-0.5">
                         <span>{vault.itemCount} items inside</span>
                         <span>•</span>
                         <span className="text-red-400">{getDaysRemaining(vault.deletedAt)} days remaining</span>

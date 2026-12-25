@@ -166,7 +166,7 @@ const PinUnlockScreen: React.FC<{ onForgot?: () => void }> = ({ onForgot }) => {
               onClick={() => unlock(unlockWithBiometrics)}
               disabled={busy}
               aria-label="Unlock with biometrics"
-              className="w-16 h-16 rounded-full bg-primary-600/20 hover:bg-primary-600/30 border border-primary-500/30 text-primary-400 transition-all active:scale-95 mx-auto disabled:opacity-50"
+              className="w-16 h-16 rounded-full bg-primary-600/20 hover:bg-primary-600/30 border border-primary-500/30 text-primary-400 transition active:scale-95 mx-auto disabled:opacity-50"
             >
               <ScanFace size={22} className="mx-auto" />
             </button>

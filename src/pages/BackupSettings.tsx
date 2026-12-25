@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { checkPassphrase } from "../services/vaultKey";
 import BackupOptionCard from "../components/BackupOptionCard";
+import { Dialog } from "../components/ui/Dialog";
 
 const BackupSettings: React.FC = () => {
   const navigate = useNavigate();
@@ -166,9 +167,9 @@ const BackupSettings: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
       <div className="flex items-center gap-4 mb-6">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate("/settings")}
-          className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+          className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
         >
           <ChevronLeft size={24} className="text-gray-400" />
         </button>
@@ -202,7 +203,7 @@ const BackupSettings: React.FC = () => {
           onClick={() => setActiveTab("backup")}
           className={`pb-4 px-6 font-medium text-sm transition-colors relative ${
             activeTab === "backup"
-              ? "text-primary-500"
+              ? "text-primary-400"
               : "text-gray-400 hover:text-white"
           }`}
         >
@@ -215,7 +216,7 @@ const BackupSettings: React.FC = () => {
           onClick={() => setActiveTab("import")}
           className={`pb-4 px-6 font-medium text-sm transition-colors relative ${
             activeTab === "import"
-              ? "text-primary-500"
+              ? "text-primary-400"
               : "text-gray-400 hover:text-white"
           }`}
         >
@@ -227,7 +228,7 @@ const BackupSettings: React.FC = () => {
       </div>
 
       {activeTab === "backup" ? (
-        <div className="space-y-6 animate-in fade-in slide-in-from-left-4 duration-300">
+        <div className="space-y-6 animate-fade-in duration-300">
           {/* Health Card */}
           {health && (
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
@@ -252,7 +253,7 @@ const BackupSettings: React.FC = () => {
                   <p className="text-gray-400 text-sm">
                     {health.recommendation}
                   </p>
-                  <div className="flex gap-4 text-xs text-gray-500 mt-2">
+                  <div className="flex gap-4 text-xs text-gray-400 mt-2">
                     <span>
                       Last Backup:{" "}
                       {lastBackup ? lastBackup.toLocaleString() : "Never"}
@@ -316,11 +317,11 @@ const BackupSettings: React.FC = () => {
                 </div>
 
                 {selectedFormat === "zip" && (
-                  <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                    <label className="text-sm font-medium text-gray-400">
+                  <div className="space-y-2 animate-fade-in">
+                    <label htmlFor="archive-password" className="text-sm font-medium text-gray-400">
                       Archive Password
                     </label>
-                    <input
+                    <input id="archive-password"
                       type="password"
                       value={zipPassword}
                       onChange={(e) => setZipPassword(e.target.value)}
@@ -331,18 +332,18 @@ const BackupSettings: React.FC = () => {
                 )}
 
                 {selectedFormat === "hkb" && (
-                  <div className="space-y-2 animate-in fade-in slide-in-from-top-2">
-                    <label className="text-sm font-medium text-gray-400">
+                  <div className="space-y-2 animate-fade-in">
+                    <label htmlFor="set-backup-password" className="text-sm font-medium text-gray-400">
                       Set Backup Password
                     </label>
-                    <input
+                    <input id="set-backup-password"
                       type="password"
                       value={hkbPin}
                       onChange={(e) => setHkbPin(e.target.value)}
                       placeholder="At least 12 characters"
                       className="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-white focus:border-primary-500 focus:outline-none"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-400">
                       You need this password to restore the backup. You can use
                       your passphrase.
                     </p>
@@ -356,10 +357,10 @@ const BackupSettings: React.FC = () => {
                     (selectedFormat === "zip" && !zipPassword) ||
                     (selectedFormat === "hkb" && !hkbPin)
                   }
-                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all ${
+                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
-                      : "bg-primary-600 hover:bg-primary-500 shadow-lg shadow-primary-900/20"
+                      : "bg-primary-600 hover:bg-primary-700 shadow-lg"
                   }`}
                 >
                   {isBackingUp ? (
@@ -400,7 +401,7 @@ const BackupSettings: React.FC = () => {
               <button
                 // Navigate to import page primarily now, as we unified flow
                 onClick={() => navigate("/import")}
-                className="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white font-bold rounded-xl transition-all border border-gray-700 flex items-center justify-center gap-2"
+                className="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white font-bold rounded-xl transition border border-gray-700 flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
                 Select Backup File
@@ -409,7 +410,7 @@ const BackupSettings: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+        <div className="space-y-6 animate-fade-in duration-300">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Import Section */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
@@ -431,7 +432,7 @@ const BackupSettings: React.FC = () => {
 
               <button
                 onClick={() => navigate("/import")}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-indigo-900/20 flex items-center justify-center gap-2"
+                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition shadow-lg flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
                 Start Import Wizard
@@ -472,7 +473,7 @@ const BackupSettings: React.FC = () => {
                 <button
                   onClick={() => handleBackup(true)}
                   disabled={isBackingUp}
-                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition-all ${
+                  className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
                       : "bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-900/20"
@@ -500,39 +501,37 @@ const BackupSettings: React.FC = () => {
 
       {/* Security Warning Modal */}
       {showSecurityWarning && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-gray-900 border border-red-900/50 rounded-2xl w-full max-w-md p-6 shadow-2xl scale-100 animate-in zoom-in-95 duration-200">
-            <div className="flex flex-col items-center text-center space-y-4">
-              <div className="w-16 h-16 bg-red-900/20 text-red-500 rounded-full flex items-center justify-center">
-                <AlertTriangle size={32} />
-              </div>
-              <h3 className="text-xl font-bold text-white">
-                Unencrypted Export
-              </h3>
-              <p className="text-gray-300">
-                WARNING: This export format is NOT encrypted! Your passwords
-                will be in plain text.
-                <br />
-                <br />
-                Are you sure you want to continue?
-              </p>
-              <div className="flex gap-3 w-full mt-4">
-                <button
-                  onClick={cancelSecurityWarning}
-                  className="flex-1 py-3 bg-gray-800 text-white font-bold rounded-xl hover:bg-gray-700 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={confirmSecurityWarning}
-                  className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500 transition-colors"
-                >
-                  Continue
-                </button>
-              </div>
+        <Dialog label="Unencrypted Export" onClose={cancelSecurityWarning} className="border-red-900/50 max-w-md p-6">
+          <div className="flex flex-col items-center text-center space-y-4">
+            <div className="w-16 h-16 bg-red-900/20 text-red-500 rounded-full flex items-center justify-center">
+              <AlertTriangle size={32} />
+            </div>
+            <h3 className="text-xl font-bold text-white">
+              Unencrypted Export
+            </h3>
+            <p className="text-gray-300">
+              WARNING: This export format is NOT encrypted! Your passwords
+              will be in plain text.
+              <br />
+              <br />
+              Are you sure you want to continue?
+            </p>
+            <div className="flex gap-3 w-full mt-4">
+              <button
+                onClick={cancelSecurityWarning}
+                className="flex-1 py-3 bg-gray-800 text-white font-bold rounded-xl hover:bg-gray-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmSecurityWarning}
+                className="flex-1 py-3 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500 transition-colors"
+              >
+                Continue
+              </button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

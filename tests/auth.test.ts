@@ -6,6 +6,7 @@ import DatabaseService from "../src/services/database";
 import DeviceKeys from "../src/services/deviceKeys";
 import EncryptionService from "../src/services/encryption";
 import { newRecoveryCode, newVaultKey } from "../src/services/vaultKey";
+import { useFeedback } from "../src/stores/feedback";
 import { useAuthStore } from "../src/stores/auth";
 import { viewOf } from "../src/hooks/useAuthRedirect";
 
@@ -252,12 +253,11 @@ describe("an account from version 1.1.10", () => {
   it("keeps the passphrase that another device set first", async () => {
     await oldUser();
     await auth().unlockWithPin(PIN);
-    const alert = vi.spyOn(window, "alert").mockImplementation(() => {});
     await auth().protectVault(PASS, newRecoveryCode());
     useAuthStore.setState({ account: "legacy", protect: "upgrade" });
     const before = structuredClone(profile());
     await auth().protectVault("another good passphrase", newRecoveryCode());
-    expect(alert).toHaveBeenCalledOnce();
+    expect(useFeedback.getState().toasts.at(-1)?.text).toMatch("already set a passphrase");
     expect(profile()).toEqual(before);
     expect(view()).toBe("app");
   });
@@ -279,7 +279,7 @@ describe("an account from version 1.1.10", () => {
     }));
     await useAuthStore.persist.rehydrate();
     expect(auth().user!.id).toBe("user-1");
-    auth().updateActivity();
+    useAuthStore.setState({ lastActivity: 1 }); // any change is saved
     expect(localStorage.getItem("hushkey-auth")).not.toContain("old-copy");
   });
 });

@@ -4,6 +4,7 @@ import { Link2, Eye, Clock, Trash2, Copy, Check, AlertCircle, Lock, Calendar, Ex
 import { formatDate } from '../utils/dateUtils'
 import { useShareStore } from '../stores/shareStore'
 import { useAuthStore } from '../stores/auth'
+import { toastError } from "../stores/feedback";
 
 const Shares: React.FC = () => {
   const navigate = useNavigate()
@@ -29,7 +30,7 @@ const Shares: React.FC = () => {
       setTimeout(() => setCopied(null), 2000)
     } catch (error) {
       console.error('Failed to copy share URL:', error)
-      alert('Failed to copy share URL')
+      toastError('Failed to copy share URL')
     }
   }
 
@@ -58,7 +59,7 @@ const Shares: React.FC = () => {
     <div className="h-full flex flex-col">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/vaults')} className="p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white">
+          <button aria-label="Back" onClick={() => navigate('/vaults')} className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white">
             <ArrowLeft size={20} />
           </button>
           <div>
@@ -90,7 +91,7 @@ const Shares: React.FC = () => {
           ))}
         </div>
       ) : filteredShares.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-gray-500 p-8">
+        <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-8">
           <Link2 size={48} className="mb-4 opacity-20" />
           <p className="text-lg font-medium text-gray-300">No shares found</p>
           <p className="text-sm">Create shares from items or vaults</p>
@@ -107,7 +108,7 @@ const Shares: React.FC = () => {
                       <h3 className="text-white font-medium">Share #{share.shareToken.substring(0, 12)}</h3>
                       <span className={`px-2 py-0.5 text-xs rounded-full ${status.class}`}>{status.text}</span>
                     </div>
-                    <p className="text-xs text-gray-500">Created {formatDate(share.createdAt)}</p>
+                    <p className="text-xs text-gray-400">Created {formatDate(share.createdAt)}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs mb-3">
@@ -123,15 +124,15 @@ const Shares: React.FC = () => {
                 <div className="flex gap-2 mt-auto pt-3 border-t border-gray-800">
                   <button
                     onClick={() => copyShareUrl(share.id)}
-                    className="flex-1 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
+                    className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
                   >
                     {copied === share.id ? <Check size={14} /> : <Copy size={14} />}
                     Copy
                   </button>
                   {!share.revoked && (
-                    <button
+                    <button aria-label="Delete"
                       onClick={() => handleRevoke(share.id)}
-                      className="px-3 py-2 border border-red-500/20 text-red-400 hover:bg-red-500/10 rounded-lg text-sm font-medium transition-colors"
+                      className="tap px-3 py-2 border border-red-500/20 text-red-400 hover:bg-red-500/10 rounded-lg text-sm font-medium transition-colors"
                     >
                       <Trash2 size={14} />
                     </button>

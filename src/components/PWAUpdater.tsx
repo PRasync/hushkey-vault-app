@@ -34,7 +34,7 @@ const PWAUpdater = () => {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 animate-fade-in-up">
+    <div className="fixed bottom-4 right-4 z-50 animate-fade-in">
       <div className="bg-gray-800 border border-gray-700 rounded-lg shadow-xl p-4 flex items-center gap-4 max-w-sm">
         <div className="flex-1">
           <h3 className="text-sm font-medium text-white">App Updated</h3>

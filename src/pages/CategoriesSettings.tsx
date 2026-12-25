@@ -5,6 +5,8 @@ import { useCategoryStore } from "../stores/categoryStore";
 import { useItemStore } from "../stores/itemStore";
 import { ChevronLeft, Layers, Plus, Trash2, AlertTriangle, Loader2, Sparkles } from "lucide-react";
 import { Category } from "../../types";
+import { Dialog } from "../components/ui/Dialog";
+import { toastError } from "../stores/feedback";
 
 const CategoriesSettings: React.FC = () => {
   const navigate = useNavigate();
@@ -40,7 +42,7 @@ const CategoriesSettings: React.FC = () => {
       setNewCatName("");
       setNewCatColor("bg-purple-500");
     } catch (err: any) {
-      alert("Error creating category: " + err.message);
+      toastError("Error creating category: " + err.message);
     } finally {
       setIsAdding(false);
     }
@@ -57,16 +59,16 @@ const CategoriesSettings: React.FC = () => {
       await deleteCategory(deleteConfirm.category.id);
       setDeleteConfirm(null);
     } catch (err: any) {
-      alert("Error deleting category: " + err.message);
+      toastError("Error deleting category: " + err.message);
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
       <div className="flex items-center gap-4 mb-6">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate("/settings")}
-          className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+          className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
         >
           <ChevronLeft size={24} className="text-gray-400" />
         </button>
@@ -84,19 +86,19 @@ const CategoriesSettings: React.FC = () => {
             </div>
             <div>
               <h2 className="text-sm font-bold text-white">Create New Category</h2>
-              <p className="text-xs text-gray-500">Organize your items with custom categories</p>
+              <p className="text-xs text-gray-400">Organize your items with custom categories</p>
             </div>
           </div>
           <div className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-gray-400 mb-1.5 block">Category Name</label>
-              <input
+              <label htmlFor="category-name" className="text-xs font-semibold text-gray-400 mb-1.5 block">Category Name</label>
+              <input id="category-name"
                 type="text"
                 placeholder="e.g., Work, Personal, Finance..."
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleAdd()}
-                className="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none transition-all placeholder-gray-600"
+                className="w-full bg-gray-900/50 border border-gray-700 rounded-xl px-4 py-2.5 text-white text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20 outline-none transition placeholder-gray-400"
               />
             </div>
             <div>
@@ -107,7 +109,7 @@ const CategoriesSettings: React.FC = () => {
                     key={color.class}
                     onClick={() => setNewCatColor(color.class)}
                     title={color.name}
-                    className={`w-9 h-9 rounded-lg ${color.class} transition-all ${
+                    className={`w-9 h-9 rounded-lg ${color.class} transition ${
                       newCatColor === color.class
                         ? "scale-110 ring-2 ring-white shadow-lg"
                         : "opacity-70 hover:opacity-100 hover:scale-105"
@@ -119,7 +121,7 @@ const CategoriesSettings: React.FC = () => {
             <button
               onClick={handleAdd}
               disabled={!newCatName.trim() || isAdding}
-              className="w-full bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 rounded-xl text-sm font-semibold transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-primary-900/30"
+              className="w-full bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 rounded-xl text-sm font-semibold transition active:scale-95 flex items-center justify-center gap-2 shadow-lg"
             >
               {isAdding ? (
                 <><Loader2 size={16} className="animate-spin" /> Creating...</>
@@ -134,7 +136,7 @@ const CategoriesSettings: React.FC = () => {
       {/* Categories List */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+          <label className="text-xs font-bold text-gray-400">
             Your Categories
           </label>
           <span className="text-xs font-bold text-primary-400 bg-primary-500/10 px-2.5 py-1 rounded-lg">
@@ -144,14 +146,14 @@ const CategoriesSettings: React.FC = () => {
         <div className="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-1">
           {isLoading ? (
             <div className="text-center py-12">
-              <Loader2 className="animate-spin mx-auto text-primary-500" size={24} />
-              <p className="text-gray-500 text-sm mt-2">Loading categories...</p>
+              <Loader2 className="animate-spin mx-auto text-primary-400" size={24} />
+              <p className="text-gray-400 text-sm mt-2">Loading categories...</p>
             </div>
           ) : categories.length === 0 ? (
             <div className="text-center py-12 bg-gray-900/50 rounded-xl border border-dashed border-gray-800">
-              <Layers size={32} className="mx-auto text-gray-700 mb-3" />
-              <p className="text-gray-500 text-sm">No categories yet</p>
-              <p className="text-gray-600 text-xs mt-1">Create your first category above</p>
+              <Layers size={32} className="mx-auto text-gray-400 mb-3" />
+              <p className="text-gray-400 text-sm">No categories yet</p>
+              <p className="text-gray-400 text-xs mt-1">Create your first category above</p>
             </div>
           ) : (
             categories.map((cat, idx) => {
@@ -159,7 +161,7 @@ const CategoriesSettings: React.FC = () => {
               return (
                 <div 
                   key={cat.id} 
-                  className="flex items-center justify-between p-4 bg-gray-900/80 border border-gray-800 rounded-xl group hover:border-gray-700 hover:bg-gray-900 transition-all animate-fade-in"
+                  className="flex items-center justify-between p-4 bg-gray-900/80 border border-gray-800 rounded-xl group hover:border-gray-700 hover:bg-gray-900 transition animate-fade-in"
                   style={{ animationDelay: `${idx * 50}ms` }}
                 >
                   <div className="flex items-center gap-4">
@@ -169,15 +171,15 @@ const CategoriesSettings: React.FC = () => {
                     <div>
                       <span className="text-sm font-semibold text-gray-200 block">{cat.name}</span>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-gray-400">
                           {linkedItemsCount} {linkedItemsCount === 1 ? 'item' : 'items'}
                         </span>
                       </div>
                     </div>
                   </div>
-                  <button 
+                  <button aria-label="Delete" 
                     onClick={() => handleDeleteClick(cat)} 
-                    className="text-gray-600 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
+                    className="tap text-gray-400 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition"
                   >
                     <Trash2 size={18} />
                   </button>
@@ -189,25 +191,23 @@ const CategoriesSettings: React.FC = () => {
       </div>
 
       {deleteConfirm && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in" onClick={() => setDeleteConfirm(null)}>
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-sm p-6 space-y-4 animate-scale-in" onClick={(e) => e.stopPropagation()}>
-            <div className="text-center">
-              <div className="w-14 h-14 rounded-full bg-red-900/30 flex items-center justify-center mx-auto mb-4">
-                <AlertTriangle size={28} className="text-red-500" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2">Delete Category?</h3>
-              <p className="text-gray-400 text-sm leading-relaxed">
-                {deleteConfirm.linkedItemsCount > 0
-                  ? `This category has ${deleteConfirm.linkedItemsCount} linked ${deleteConfirm.linkedItemsCount === 1 ? 'item' : 'items'}. They will become uncategorized.`
-                  : `Are you sure you want to delete "${deleteConfirm.category.name}"?`}
-              </p>
+        <Dialog label="Delete Category?" onClose={() => setDeleteConfirm(null)} className="max-w-sm p-6 space-y-4 animate-scale-in">
+          <div className="text-center">
+            <div className="w-14 h-14 rounded-full bg-red-900/30 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle size={28} className="text-red-500" />
             </div>
-            <div className="flex gap-3 pt-2">
-              <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-semibold transition-all active:scale-95">Cancel</button>
-              <button onClick={handleDeleteConfirm} className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-semibold transition-all active:scale-95 shadow-lg shadow-red-900/30">Delete</button>
-            </div>
+            <h3 className="text-lg font-bold text-white mb-2">Delete Category?</h3>
+            <p className="text-gray-400 text-sm leading-relaxed">
+              {deleteConfirm.linkedItemsCount > 0
+                ? `This category has ${deleteConfirm.linkedItemsCount} linked ${deleteConfirm.linkedItemsCount === 1 ? 'item' : 'items'}. They will become uncategorized.`
+                : `Are you sure you want to delete "${deleteConfirm.category.name}"?`}
+            </p>
           </div>
-        </div>
+          <div className="flex gap-3 pt-2">
+            <button onClick={() => setDeleteConfirm(null)} className="flex-1 py-3 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-semibold transition active:scale-95">Cancel</button>
+            <button onClick={handleDeleteConfirm} className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-semibold transition active:scale-95 shadow-lg">Delete</button>
+          </div>
+        </Dialog>
       )}
     </div>
   );

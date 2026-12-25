@@ -165,7 +165,7 @@ const ShareAccess: React.FC = () => {
     return (
       <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Shield size={32} className="text-primary-500 animate-pulse sm:w-12 sm:h-12" />
+          <Shield size={32} className="text-primary-400 animate-pulse sm:w-12 sm:h-12" />
           <div className="text-white text-sm sm:text-lg">Loading secure share...</div>
         </div>
       </div>
@@ -178,10 +178,10 @@ const ShareAccess: React.FC = () => {
       <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 flex flex-col">
         <header className="p-3 sm:p-6 border-b border-gray-800">
           <div className="flex items-center gap-2 sm:gap-3">
-            <Shield size={24} className="text-primary-500 sm:w-8 sm:h-8" />
+            <Shield size={24} className="text-primary-400 sm:w-8 sm:h-8" />
             <div>
               <h1 className="text-base sm:text-xl font-bold text-white">HushKey Vault</h1>
-              <p className="text-xs text-gray-500">Secure Password Manager</p>
+              <p className="text-xs text-gray-400">Secure Password Manager</p>
             </div>
           </div>
         </header>
@@ -192,7 +192,7 @@ const ShareAccess: React.FC = () => {
             <p className="text-sm sm:text-base text-gray-400">{errorDetails.message}</p>
           </div>
         </div>
-        <footer className="p-3 sm:p-6 border-t border-gray-800 text-center text-xs sm:text-sm text-gray-500">
+        <footer className="p-3 sm:p-6 border-t border-gray-800 text-center text-xs sm:text-sm text-gray-400">
           <p>Secured by HushKey Vault • End-to-End Encrypted</p>
         </footer>
       </div>
@@ -205,16 +205,16 @@ const ShareAccess: React.FC = () => {
       <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 flex flex-col">
         <header className="p-3 sm:p-6 border-b border-gray-800">
           <div className="flex items-center gap-2 sm:gap-3">
-            <Shield size={24} className="text-primary-500 sm:w-8 sm:h-8" />
+            <Shield size={24} className="text-primary-400 sm:w-8 sm:h-8" />
             <div>
               <h1 className="text-base sm:text-xl font-bold text-white">HushKey Vault</h1>
-              <p className="text-xs text-gray-500">Secure Password Manager</p>
+              <p className="text-xs text-gray-400">Secure Password Manager</p>
             </div>
           </div>
         </header>
         <div className="flex-1 flex items-center justify-center p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-xl sm:rounded-2xl p-4 sm:p-8 max-w-md w-full">
-            <Lock size={36} className="text-primary-500 mx-auto mb-3 sm:mb-4 sm:w-12 sm:h-12" />
+            <Lock size={36} className="text-primary-400 mx-auto mb-3 sm:mb-4 sm:w-12 sm:h-12" />
             <h2 className="text-lg sm:text-xl font-bold text-white mb-2 text-center">
               {needsPassword ? 'Password Required' : 'Ready to open'}
             </h2>
@@ -236,10 +236,10 @@ const ShareAccess: React.FC = () => {
                   className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 sm:px-4 py-2 sm:py-3 text-sm sm:text-base text-white pr-10"
                   autoFocus
                 />
-                <button
+                <button aria-label="Show or hide"
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300"
+                  className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300"
                 >
                   {showPassword ? <EyeOff size={16} className="sm:w-5 sm:h-5" /> : <Eye size={16} className="sm:w-5 sm:h-5" />}
                 </button>
@@ -251,14 +251,14 @@ const ShareAccess: React.FC = () => {
               <button
                 type="submit"
                 disabled={needsPassword && !password}
-                className="disabled:opacity-50 w-full py-2 sm:py-3 bg-primary-600 hover:bg-primary-500 text-sm sm:text-base text-white rounded-lg font-medium transition-colors"
+                className="disabled:opacity-50 w-full py-2 sm:py-3 bg-primary-600 hover:bg-primary-700 text-sm sm:text-base text-white rounded-lg font-medium transition-colors"
               >
                 Access Share
               </button>
             </form>
           </div>
         </div>
-        <footer className="p-3 sm:p-6 border-t border-gray-800 text-center text-xs sm:text-sm text-gray-500">
+        <footer className="p-3 sm:p-6 border-t border-gray-800 text-center text-xs sm:text-sm text-gray-400">
           <p>Secured by HushKey Vault • End-to-End Encrypted</p>
         </footer>
       </div>
@@ -269,14 +269,14 @@ const ShareAccess: React.FC = () => {
 
   const FieldDisplay = ({ label, value, field, multiline = false }: { label: string; value: string; field: string; multiline?: boolean }) => (
     <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-      <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">{label}</label>
+      <label className="text-xs font-bold text-gray-400">{label}</label>
       <div className="flex items-center justify-between mt-2 gap-2">
         <p className={`text-white ${multiline ? 'text-xs sm:text-sm font-mono whitespace-pre-wrap' : 'text-sm sm:text-lg'} flex-1 break-all`}>{value}</p>
-        <button
+        <button aria-label="Copy"
           onClick={() => copyToClipboard(value, field)}
-          className="p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white shrink-0"
+          className="tap p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white shrink-0"
         >
-          {copied === field ? <Check size={16} className="text-green-500 sm:w-4.5 sm:h-4.5" /> : <Copy size={16} className="sm:w-4.5 sm:h-4.5" />}
+          {copied === field ? <Check size={16} className="text-green-500 sm:w-[18px] sm:h-[18px]" /> : <Copy size={16} className="sm:w-[18px] sm:h-[18px]" />}
         </button>
       </div>
     </div>
@@ -286,23 +286,23 @@ const ShareAccess: React.FC = () => {
     const [show, setShow] = useState(false)
     return (
       <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-        <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">{label}</label>
+        <label className="text-xs font-bold text-gray-400">{label}</label>
         <div className="flex items-center justify-between mt-2 gap-2">
           <p className={`text-white ${multiline ? 'text-xs sm:text-sm' : 'text-sm sm:text-lg'} font-mono flex-1 break-all ${multiline ? 'whitespace-pre-wrap' : ''}`}>
             {show ? value : '••••••••••••'}
           </p>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            <button
+            <button aria-label="Show or hide"
               onClick={() => setShow(!show)}
-              className="p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white"
+              className="tap p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white"
             >
-              {show ? <EyeOff size={16} className="sm:w-4.5 sm:h-4.5" /> : <Eye size={16} className="sm:w-4.5 sm:h-4.5" />}
+              {show ? <EyeOff size={16} className="sm:w-[18px] sm:h-[18px]" /> : <Eye size={16} className="sm:w-[18px] sm:h-[18px]" />}
             </button>
-            <button
+            <button aria-label="Copy"
               onClick={() => copyToClipboard(value, field)}
-              className="p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white"
+              className="tap p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white"
             >
-              {copied === field ? <Check size={16} className="text-green-500 sm:w-4.5 sm:h-4.5" /> : <Copy size={16} className="sm:w-4.5 sm:h-4.5" />}
+              {copied === field ? <Check size={16} className="text-green-500 sm:w-[18px] sm:h-[18px]" /> : <Copy size={16} className="sm:w-[18px] sm:h-[18px]" />}
             </button>
           </div>
         </div>
@@ -312,16 +312,16 @@ const ShareAccess: React.FC = () => {
 
   const LinkField = ({ label, value, field }: { label: string; value: string; field: string }) => (
     <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-      <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">{label}</label>
+      <label className="text-xs font-bold text-gray-400">{label}</label>
       <div className="flex items-center justify-between mt-2 gap-2">
         <a href={websiteUrl(value)?.href} target="_blank" rel="noopener noreferrer" className="text-primary-400 hover:text-primary-300 hover:underline text-sm sm:text-lg truncate flex-1">
           {value}
         </a>
-        <button
+        <button aria-label="Copy"
           onClick={() => copyToClipboard(value, field)}
-          className="p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white shrink-0"
+          className="tap p-1.5 sm:p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white shrink-0"
         >
-          {copied === field ? <Check size={16} className="text-green-500 sm:w-4.5 sm:h-4.5" /> : <Copy size={16} className="sm:w-4.5 sm:h-4.5" />}
+          {copied === field ? <Check size={16} className="text-green-500 sm:w-[18px] sm:h-[18px]" /> : <Copy size={16} className="sm:w-[18px] sm:h-[18px]" />}
         </button>
       </div>
     </div>
@@ -384,7 +384,7 @@ const ShareAccess: React.FC = () => {
         {/* NOTE fields */}
         {item.data?.content && (
           <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Content</label>
+            <label className="text-xs font-bold text-gray-400">Content</label>
             <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed font-mono text-xs sm:text-sm">{item.data.content}</p>
           </div>
         )}
@@ -392,7 +392,7 @@ const ShareAccess: React.FC = () => {
         {/* Common notes field */}
         {item.notes && (
           <div className="bg-gray-950 border border-gray-800 rounded-lg p-3 sm:p-4">
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Notes</label>
+            <label className="text-xs font-bold text-gray-400">Notes</label>
             <p className="text-white mt-2 whitespace-pre-wrap leading-relaxed text-sm">{item.notes}</p>
           </div>
         )}
@@ -404,13 +404,13 @@ const ShareAccess: React.FC = () => {
       <header className="p-3 sm:p-6 border-b border-gray-800 bg-gray-950/50 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <Shield size={24} className="text-primary-500 sm:w-8 sm:h-8 shrink-0" />
+            <Shield size={24} className="text-primary-400 sm:w-8 sm:h-8 shrink-0" />
             <div className="min-w-0">
               <h1 className="text-base sm:text-xl font-bold text-white truncate">HushKey Vault</h1>
-              <p className="text-xs text-gray-500">Secure Password Manager</p>
+              <p className="text-xs text-gray-400">Secure Password Manager</p>
             </div>
           </div>
-          <div className="flex items-center gap-1 sm:gap-2 text-xs text-gray-500 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 text-xs text-gray-400 shrink-0">
             <Lock size={12} className="sm:w-3.5 sm:h-3.5" />
             <span className="hidden sm:inline">End-to-End Encrypted</span>
           </div>
@@ -485,7 +485,7 @@ const ShareAccess: React.FC = () => {
                     <details key={index} className="bg-gray-900 border border-gray-800 rounded-lg">
                       <summary className="cursor-pointer p-3 sm:p-4 text-sm sm:text-base font-medium text-white">
                         {item.name}
-                        <span className="ml-2 text-xs text-gray-500">{item.type}</span>
+                        <span className="ml-2 text-xs text-gray-400">{item.type}</span>
                       </summary>
                       <div className="p-3 sm:p-4 pt-0 sm:pt-0 space-y-3">{renderFields(item, `${index}-`)}</div>
                     </details>
@@ -500,7 +500,7 @@ const ShareAccess: React.FC = () => {
           </div>
 
           <div className="bg-gray-950/50 border-t border-gray-800 p-3 sm:p-4 text-center">
-            <p className="text-xs text-gray-500">This share is encrypted and secure. Only you can view this content.</p>
+            <p className="text-xs text-gray-400">This share is encrypted and secure. Only you can view this content.</p>
           </div>
         </div>
       </div>
@@ -508,7 +508,7 @@ const ShareAccess: React.FC = () => {
       <footer className="p-3 sm:p-6 border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto text-center space-y-1 sm:space-y-2">
           <p className="text-xs sm:text-sm text-gray-400 font-medium">Secured by HushKey Vault</p>
-          <p className="text-xs text-gray-600">End-to-End Encrypted • Zero-Knowledge Architecture • Open Source</p>
+          <p className="text-xs text-gray-400">End-to-End Encrypted • Zero-Knowledge Architecture • Open Source</p>
         </div>
       </footer>
     </div>

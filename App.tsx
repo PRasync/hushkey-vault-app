@@ -25,6 +25,7 @@ import {
   NotificationType,
 } from "./types";
 import { storageService } from "./src/services/storage";
+import { Feedback } from "./src/components/ui/Feedback";
 import { INITIAL_USER } from "./src/services/mockData";
 import { useAuthStore } from "./src/stores/auth";
 import DatabaseService from "./src/services/database";
@@ -56,81 +57,22 @@ const ShareAccess = React.lazy(() => import("./src/pages/ShareAccess"));
 const Shares = React.lazy(() => import("./src/pages/Shares"));
 const ImportData = React.lazy(() => import("./src/pages/ImportData"));
 
-// --- Color Palettes ---
-const COLOR_PALETTES: Record<AccentColor, Record<string, string>> = {
-  violet: {
-    "50": "#f5f3ff",
-    "100": "#ede9fe",
-    "200": "#ddd6fe",
-    "300": "#c4b5fd",
-    "400": "#a78bfa",
-    "500": "#8b5cf6",
-    "600": "#7c3aed",
-    "700": "#6d28d9",
-    "800": "#5b21b6",
-    "900": "#4c1d95",
-  },
-  blue: {
-    "50": "#eff6ff",
-    "100": "#dbeafe",
-    "200": "#bfdbfe",
-    "300": "#93c5fd",
-    "400": "#60a5fa",
-    "500": "#3b82f6",
-    "600": "#2563eb",
-    "700": "#1d4ed8",
-    "800": "#1e40af",
-    "900": "#1e3a8a",
-  },
-  emerald: {
-    "50": "#ecfdf5",
-    "100": "#d1fae5",
-    "200": "#a7f3d0",
-    "300": "#6ee7b7",
-    "400": "#34d399",
-    "500": "#10b981",
-    "600": "#059669",
-    "700": "#047857",
-    "800": "#065f46",
-    "900": "#064e3b",
-  },
-  rose: {
-    "50": "#fff1f2",
-    "100": "#ffe4e6",
-    "200": "#fecdd3",
-    "300": "#fda4af",
-    "400": "#fb7185",
-    "500": "#f43f5e",
-    "600": "#e11d48",
-    "700": "#be123c",
-    "800": "#9f1239",
-    "900": "#881337",
-  },
-  amber: {
-    "50": "#fffbeb",
-    "100": "#fef3c7",
-    "200": "#fde68a",
-    "300": "#fcd34d",
-    "400": "#fbbf24",
-    "500": "#f59e0b",
-    "600": "#d97706",
-    "700": "#b45309",
-    "800": "#92400e",
-    "900": "#78350f",
-  },
-  cyan: {
-    "50": "#ecfeff",
-    "100": "#cffafe",
-    "200": "#a5f3fc",
-    "300": "#67e8f9",
-    "400": "#22d3ee",
-    "500": "#06b6d4",
-    "600": "#0891b2",
-    "700": "#0e7490",
-    "800": "#155e75",
-    "900": "#164e63",
-  },
+// --- Accent colours ---
+const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+// The Tailwind colours. White text sits on 600 and 700: emerald, amber and cyan
+// are too light for that, so from 600 on they use the next darker step.
+const ACCENTS: Record<AccentColor, string> = {
+  violet: "f5f3ff ede9fe ddd6fe c4b5fd a78bfa 8b5cf6 7c3aed 6d28d9 5b21b6 4c1d95",
+  blue: "eff6ff dbeafe bfdbfe 93c5fd 60a5fa 3b82f6 2563eb 1d4ed8 1e40af 1e3a8a",
+  emerald: "ecfdf5 d1fae5 a7f3d0 6ee7b7 34d399 10b981 047857 065f46 064e3b 022c22",
+  rose: "fff1f2 ffe4e6 fecdd3 fda4af fb7185 f43f5e e11d48 be123c 9f1239 881337",
+  amber: "fffbeb fef3c7 fde68a fcd34d fbbf24 f59e0b b45309 92400e 78350f 451a03",
+  cyan: "ecfeff cffafe a5f3fc 67e8f9 22d3ee 06b6d4 0e7490 155e75 164e63 083344",
 };
+
+/** "7c3aed" -> "124 58 237" */
+const channels = (hex: string) =>
+  [0, 2, 4].map((start) => parseInt(hex.slice(start, start + 2), 16)).join(" ");
 
 // --- Contexts ---
 
@@ -318,11 +260,10 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Apply Accent Color Effect
   useEffect(() => {
-    const palette =
-      COLOR_PALETTES[settings.accentColor] || COLOR_PALETTES.violet;
+    const palette = ACCENTS[settings.accentColor] || ACCENTS.violet;
     const root = document.documentElement;
-    Object.entries(palette).forEach(([shade, value]) => {
-      root.style.setProperty(`--color-primary-${shade}`, value as string);
+    palette.split(" ").forEach((hex, i) => {
+      root.style.setProperty(`--color-primary-${SHADES[i]}`, channels(hex));
     });
   }, [settings.accentColor]);
 
@@ -807,10 +748,6 @@ const App: React.FC = () => {
     requestNotificationPermission();
     requestClipboardPermission();
 
-    // Register service worker for offline support
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => { });
-    }
   }, [hydrate]);
 
   // Sync on app start and online events
@@ -863,43 +800,12 @@ const App: React.FC = () => {
     }
   }, [user, isUnlocked]);
 
+  // Same as in index.html, so that nothing jumps
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-gray-950 flex flex-col items-center justify-center z-[9999] transition-opacity duration-300">
-        <img
-          src="/hushkey-icon.png"
-          alt="HushKey"
-          className="w-20 h-20 mb-6 animate-[wiggle_2s_ease-in-out_infinite]"
-          style={{
-            animation: "wiggle 2s ease-in-out infinite",
-          }}
-        />
-        <div
-          className="text-gray-100 font-sans text-lg font-medium tracking-wide flex items-center gap-2 animate-[fadeIn_0.5s_ease-out_forwards_0.5s] opacity-0"
-          style={{
-            animation: "fadeIn 0.5s ease-out forwards 0.5s",
-          }}
-        >
-          Initializing
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite]"></span>
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite] delay-[0.2s]"></span>
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite] delay-[0.4s]"></span>
-        </div>
-        <style>{`
-          @keyframes wiggle {
-            0%, 100% { transform: rotate(0deg); }
-            25% { transform: rotate(-10deg); }
-            75% { transform: rotate(10deg); }
-          }
-          @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes pulse {
-            0%, 100% { opacity: 0.5; transform: scale(1); }
-            50% { opacity: 1; transform: scale(1.5); }
-          }
-        `}</style>
+      <div className="loading-screen">
+        <img src="/hushkey-icon.png" alt="" className="loading-logo" />
+        <div className="loading-text">Opening HushKey</div>
       </div>
     );
   }
@@ -912,6 +818,7 @@ const App: React.FC = () => {
           <PWAUpdater />
           <ScreenshotProtection />
           <AppRoutes />
+          <Feedback />
         </AuthProvider>
       </DataProvider>
     </HashRouter>

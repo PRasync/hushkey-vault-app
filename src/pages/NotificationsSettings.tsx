@@ -6,30 +6,8 @@ import DatabaseService from "../services/database";
 import { sendTestAlert } from "../services/securityAlerts";
 import { NOTIFICATION_COLUMNS, readNotificationSettings } from "../utils/notificationSettings";
 import { ChevronLeft, Bell, Mail, Shield, Lock } from "lucide-react";
-
-const ToggleSwitch = ({
-  checked,
-  onChange,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) => (
-  <button
-    onClick={() => !disabled && onChange(!checked)}
-    disabled={disabled}
-    className={`w-12 h-6 rounded-full relative transition-colors duration-300 focus:outline-none ${
-      disabled ? "opacity-40 cursor-not-allowed" : ""
-    } ${checked ? "bg-primary-600" : "bg-gray-700"}`}
-  >
-    <div
-      className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-all duration-300 shadow-md ${
-        checked ? "left-7" : "left-1"
-      }`}
-    />
-  </button>
-);
+import { toastError } from "../stores/feedback";
+import { Switch } from "../components/ui/Switch";
 
 const NotificationsSettings: React.FC = () => {
   const navigate = useNavigate();
@@ -58,7 +36,7 @@ const NotificationsSettings: React.FC = () => {
       await DatabaseService.saveUserSettings(authUser.id, newSettings);
       setUserSettings(newSettings);
     } catch (err: any) {
-      alert("Error saving settings: " + err.message);
+      toastError("Error saving settings: " + err.message);
     }
   };
 
@@ -99,9 +77,9 @@ const NotificationsSettings: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
       <div className="flex items-center gap-4 mb-6">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate("/settings")}
-          className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+          className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
         >
           <ChevronLeft size={24} className="text-gray-400" />
         </button>
@@ -119,12 +97,13 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium block">
                 Push Notifications
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Browser/Device alerts
               </span>
             </div>
           </div>
-          <ToggleSwitch
+          <Switch
+            label="Push notifications"
             checked={pushEnabled}
             onChange={(val) =>
               handleNotificationChange("pushNotifications", val)
@@ -141,12 +120,13 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium block">
                 Email Notifications
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Send to {authUser?.email}
               </span>
             </div>
           </div>
-          <ToggleSwitch
+          <Switch
+            label="Email notifications"
             checked={emailEnabled}
             onChange={(val) =>
               handleNotificationChange("emailNotifications", val)
@@ -175,7 +155,7 @@ const NotificationsSettings: React.FC = () => {
 
       {/* Application Alerts */}
       <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider px-2 flex items-center gap-2">
+        <h3 className="text-xs font-bold text-gray-400 px-2 flex items-center gap-2">
           <Lock size={14} /> Application Alerts
         </h3>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
@@ -184,11 +164,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Weak/Reused Passwords
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Guardian analysis alerts for vulnerable credentials
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Weak or reused passwords"
               checked={settings.notifications.weakPasswordAlerts}
               onChange={(val) =>
                 handleNotificationChange("weakPasswordAlerts", val)
@@ -202,11 +183,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Expiry Reminders
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Notify before cards or IDs expire (30 days)
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Expiry reminders"
               checked={settings.notifications.expiryReminders}
               onChange={(val) =>
                 handleNotificationChange("expiryReminders", val)
@@ -220,11 +202,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Backup Health
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Alert if backup is outdated or fails
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Backup health"
               checked={settings.notifications.backupHealth}
               onChange={(val) => handleNotificationChange("backupHealth", val)}
               disabled={!pushEnabled}
@@ -236,11 +219,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Shared Vault Updates
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Notify when items are changed in shared vaults
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Shared vault updates"
               checked={settings.notifications.sharedVaultUpdates}
               onChange={(val) =>
                 handleNotificationChange("sharedVaultUpdates", val)
@@ -254,11 +238,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Monthly Security Report
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Regular summary of your vault health
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Monthly security report"
               checked={settings.notifications.monthlyReport}
               onChange={(val) => handleNotificationChange("monthlyReport", val)}
               disabled={!pushEnabled}
@@ -269,7 +254,7 @@ const NotificationsSettings: React.FC = () => {
 
       {/* Security Alerts */}
       <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider px-2 flex items-center gap-2">
+        <h3 className="text-xs font-bold text-gray-400 px-2 flex items-center gap-2">
           <Shield size={14} /> Security Alerts
         </h3>
         <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
@@ -278,11 +263,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 New Device Login Alert
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 When your account is accessed from a new browser
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="New device sign-in"
               checked={settings.notifications.newDeviceLogin}
               onChange={(val) =>
                 handleNotificationChange("newDeviceLogin", val)
@@ -296,11 +282,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Failed Login Attempts
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Notify on incorrect PIN or biometric failures
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Failed unlock attempts"
               checked={settings.notifications.failedLoginAttempts}
               onChange={(val) =>
                 handleNotificationChange("failedLoginAttempts", val)
@@ -314,11 +301,12 @@ const NotificationsSettings: React.FC = () => {
               <span className="text-gray-200 font-medium text-sm block mb-1">
                 Session Monitoring
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-400">
                 Alerts for unusual session activity
               </span>
             </div>
-            <ToggleSwitch
+            <Switch
+              label="Session alerts"
               checked={settings.notifications.sessionAlerts}
               onChange={(val) => handleNotificationChange("sessionAlerts", val)}
               disabled={!pushEnabled}

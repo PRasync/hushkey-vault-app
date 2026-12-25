@@ -56,9 +56,9 @@ const SidebarLink = memo(
     return (
       <button
         onClick={handleClick}
-        className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group relative w-full text-left ${
+        className={`flex items-center gap-3 px-3 py-3 rounded-xl transition duration-200 group relative w-full text-left ${
           isActive
-            ? "bg-primary-600 text-white shadow-lg shadow-primary-900/50"
+            ? "bg-primary-600 text-white shadow-lg"
             : "text-gray-400 hover:bg-gray-850 hover:text-gray-200"
         } ${collapsed ? "justify-center" : ""}`}
       >
@@ -87,14 +87,14 @@ const MobileNavLink = memo(
         to={to}
         className={({ isActive }) =>
           `flex flex-col items-center justify-center p-2 rounded-lg transition-colors ${
-            isActive ? "text-primary-400" : "text-gray-500"
+            isActive ? "text-primary-400" : "text-gray-400"
           }`
         }
       >
         {({ isActive }) => (
           <>
             <Icon size={24} strokeWidth={isActive ? 2.5 : 2} />
-            <span className="text-[10px] mt-1 font-medium">{label}</span>
+            <span className="text-xs mt-1 font-medium">{label}</span>
           </>
         )}
       </NavLink>
@@ -116,7 +116,7 @@ const Sidebar = memo(
 
     return (
       <aside
-        className={`hidden md:flex flex-col h-screen bg-gray-950 border-r border-gray-850 fixed left-0 top-0 z-20 transition-all duration-300 ${
+        className={`hidden md:flex flex-col h-screen bg-gray-950 border-r border-gray-850 fixed left-0 top-0 z-20 transition duration-300 ${
           collapsed ? "w-20" : "w-64"
         }`}
       >
@@ -126,7 +126,7 @@ const Sidebar = memo(
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-900/40 shrink-0 transition-transform duration-300">
+            <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shrink-0 transition-transform duration-300">
               <HushkeyLogo size={24} />
             </div>
             {!collapsed && (
@@ -136,9 +136,9 @@ const Sidebar = memo(
             )}
           </div>
           {!collapsed && (
-            <button
+            <button aria-label="Menu size"
               onClick={() => setCollapsed(!collapsed)}
-              className="text-gray-500 hover:text-white transition-colors p-1 hover:bg-gray-800 rounded"
+              className="tap text-gray-400 hover:text-white transition-colors p-1 hover:bg-gray-800 rounded"
             >
               <PanelLeft size={18} />
             </button>
@@ -147,15 +147,15 @@ const Sidebar = memo(
 
         {/* Center collapse button if collapsed */}
         {collapsed && (
-          <button
+          <button aria-label="Menu size"
             onClick={() => setCollapsed(!collapsed)}
-            className="mx-auto mb-4 text-gray-500 hover:text-white transition-colors p-2 hover:bg-gray-800 rounded"
+            className="tap mx-auto mb-4 text-gray-400 hover:text-white transition-colors p-2 hover:bg-gray-800 rounded"
           >
             <PanelLeft size={18} />
           </button>
         )}
 
-        <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-gray-800">
+        <nav className="flex-1 px-3 py-4 space-y-2 overflow-y-auto overflow-x-hidden custom-scrollbar">
           <SidebarLink
             to="/vaults"
             icon={LayoutGrid}
@@ -273,18 +273,18 @@ const Header = memo(
         <div className="flex-1 max-w-xl mx-4 relative hidden md:block">
           <button
             onClick={() => setSearchOpen(true)}
-            className="w-full bg-gray-900 border border-gray-800 rounded-full py-2 pl-10 pr-4 text-sm text-gray-500 hover:text-gray-300 hover:border-gray-700 transition-all text-left flex items-center gap-3"
+            className="w-full bg-gray-900 border border-gray-800 rounded-full py-2 pl-10 pr-4 text-sm text-gray-400 hover:text-gray-300 hover:border-gray-700 transition text-left flex items-center gap-3"
           >
             <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
               size={18}
             />
             <span>Search your vault...</span>
             <div className="ml-auto flex items-center gap-1 text-xs">
-              <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[10px] font-mono">
+              <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-xs font-mono">
                 ⌘
               </kbd>
-              <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[10px] font-mono">
+              <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-xs font-mono">
                 K
               </kbd>
             </div>
@@ -318,16 +318,16 @@ const Header = memo(
                     Notifications
                   </h3>
                   <div className="flex gap-1">
-                    <button
+                    <button aria-label="Mark all read"
                       onClick={markNotificationsRead}
-                      className="p-1 hover:bg-gray-800 rounded text-gray-500 hover:text-primary-400"
+                      className="tap p-1 hover:bg-gray-800 rounded text-gray-400 hover:text-primary-400"
                       title="Mark all read"
                     >
                       <Check size={16} />
                     </button>
-                    <button
+                    <button aria-label="Clear all"
                       onClick={clearNotifications}
-                      className="p-1 hover:bg-gray-800 rounded text-gray-500 hover:text-red-400"
+                      className="tap p-1 hover:bg-gray-800 rounded text-gray-400 hover:text-red-400"
                       title="Clear all"
                     >
                       <Trash size={16} />
@@ -336,7 +336,7 @@ const Header = memo(
                 </div>
                 <div className="max-h-[300px] overflow-y-auto custom-scrollbar">
                   {notifications.length === 0 ? (
-                    <div className="py-8 text-center text-gray-500 text-sm">
+                    <div className="py-8 text-center text-gray-400 text-sm">
                       No notifications
                     </div>
                   ) : (
@@ -365,7 +365,7 @@ const Header = memo(
                             <p className="text-xs text-gray-400 mt-1 leading-relaxed">
                               {notif.message}
                             </p>
-                            <span className="text-[10px] text-gray-600 mt-2 block">
+                            <span className="text-xs text-gray-400 mt-2 block">
                               {new Date(notif.timestamp).toLocaleString()}
                             </span>
                           </div>
@@ -379,8 +379,8 @@ const Header = memo(
           </div>
 
           {/* Mobile Search Toggle */}
-          <button
-            className="md:hidden p-2 text-gray-400 hover:text-white transition-colors"
+          <button aria-label="Search"
+            className="tap md:hidden p-2 text-gray-400 hover:text-white transition-colors"
             onClick={() => setSearchOpen(true)}
           >
             <Search size={24} />
@@ -463,7 +463,7 @@ const AppLayout: React.FC = () => {
       <Sidebar collapsed={collapsed} setCollapsed={setCollapsed} />
 
       <main
-        className={`flex-1 flex flex-col relative pb-20 md:pb-0 transition-all duration-300 w-full max-w-[100vw] ${
+        className={`flex-1 flex flex-col relative pb-20 md:pb-0 transition duration-300 w-full max-w-[100vw] ${
           collapsed ? "md:ml-20" : "md:ml-64"
         }`}
       >
@@ -580,7 +580,7 @@ const AppLayout: React.FC = () => {
             )}
 
             <div
-              className="w-8 h-1 rounded-full mb-0.5 transition-all duration-200"
+              className="w-8 h-1 rounded-full mb-0.5 transition duration-200"
               style={{
                 backgroundColor: isLocking
                   ? "#f59e0b"
@@ -601,7 +601,7 @@ const AppLayout: React.FC = () => {
             />
 
             <div
-              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest transition-all duration-200 relative z-10"
+              className="flex items-center gap-1.5 text-xs font-bold tracking-widest transition duration-200 relative z-10"
               style={{
                 color: isLocking
                   ? "#f59e0b"
@@ -633,12 +633,12 @@ const AppLayout: React.FC = () => {
               {pullDistance > 20 && (
                 <div className="flex flex-col items-center space-y-1 mb-2">
                   <div
-                    className="text-xs text-gray-500 animate-bounce"
+                    className="text-xs text-gray-400 animate-bounce"
                     style={{ animationDelay: "0.1s" }}
                   >
                     ⌃
                   </div>
-                  <div className="text-xs text-gray-500 animate-bounce">⌃</div>
+                  <div className="text-xs text-gray-400 animate-bounce">⌃</div>
                 </div>
               )}
               {pullDistance > 40 && (

@@ -24,6 +24,8 @@ import { formatDate } from '../utils/dateUtils';
 import ConfirmationModal from '../components/ConfirmationModal';
 import MoveToVaultModal from '../components/MoveToVaultModal';
 import TotpSetupModal from '../components/TotpSetupModal';
+import { CopyButton } from "../components/ui/CopyButton";
+import { toastError } from "../stores/feedback";
 
 interface ItemDetailProps {
     isNew?: boolean;
@@ -71,12 +73,12 @@ const MastercardLogo = ({ className }: { className?: string }) => (
     </svg>
 );
 const AmexLogo = ({ className }: { className?: string }) => (
-    <div className={`flex items-center justify-center bg-[#006FCF] text-white font-bold text-[8px] tracking-tighter ${className}`} style={{ borderRadius: '2px' }}>
+    <div className={`flex items-center justify-center bg-[#006FCF] text-white font-bold text-xs tracking-tighter ${className}`} style={{ borderRadius: '2px' }}>
         AMEX
     </div>
 );
 const RupayLogo = ({ className }: { className?: string }) => (
-    <div className={`flex items-center justify-center bg-white text-[#1C1B1F] font-bold text-[8px] border border-gray-200 ${className}`} style={{ borderRadius: '2px' }}>
+    <div className={`flex items-center justify-center bg-white text-[#1C1B1F] font-bold text-xs border border-gray-200 ${className}`} style={{ borderRadius: '2px' }}>
         <span className="text-[#E67817]">Ru</span><span className="text-[#0C3D82]">Pay</span>
     </div>
 );
@@ -87,7 +89,7 @@ const DBIcon = ({ type }: { type: string }) => {
         'mysql': 'MySQL', 'postgres': 'PG', 'oracle': 'ORA', 'mssql': 'SQL', 'mongo': 'MDB', 'redis': 'RDS'
     };
     return (
-        <div className="w-8 h-8 rounded bg-gray-800 text-[10px] font-bold text-gray-400 flex items-center justify-center border border-gray-700">
+        <div className="w-8 h-8 rounded bg-gray-800 text-xs font-bold text-gray-400 flex items-center justify-center border border-gray-700">
             {textMap[type] || 'DB'}
         </div>
     )
@@ -96,16 +98,16 @@ const DBIcon = ({ type }: { type: string }) => {
 
 // Collapsible Section Component
 const FormSection = ({ title, isOpen, onToggle, children }: { title: string, isOpen: boolean, onToggle: () => void, children?: React.ReactNode }) => (
-    <div className="border border-gray-800 rounded-xl overflow-hidden transition-all duration-300">
+    <div className="border border-gray-800 rounded-xl overflow-hidden transition duration-300">
         <button
             type="button"
             onClick={onToggle}
             className="w-full flex items-center justify-between p-4 bg-gray-900 hover:bg-gray-800/80 transition-colors text-left"
         >
-            <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">{title}</span>
-            <ChevronDown size={16} className={`text-gray-500 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+            <span className="text-xs font-bold text-gray-400">{title}</span>
+            <ChevronDown size={16} className={`text-gray-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
         </button>
-        <div className={`transition-all duration-300 ease-in-out overflow-hidden ${isOpen ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+        <div className={`transition duration-300 ease-in-out overflow-hidden ${isOpen ? 'max-h-[1000px] opacity-100' : 'max-h-0 opacity-0'}`}>
             <div className="p-4 bg-gray-950/30 border-t border-gray-800 space-y-4">
                 {children}
             </div>
@@ -411,33 +413,33 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
     const handleSave = async () => {
         if (!formData.name || !formData.vaultId) {
-            alert("Please enter a name and select a vault.");
+            toastError("Please enter a name and select a vault.");
             return;
         }
 
         if (!validateDescription(formData.name)) {
-            alert("Please fix the description error before saving.");
+            toastError("Please fix the description error before saving.");
             return;
         }
 
         const site = siteOf(formData);
         if (site && !websiteUrl(site)) {
-            alert("Please check the website address before saving.");
+            toastError("Please check the website address before saving.");
             return;
         }
 
         if (!validateUsername(formData.data?.username || '')) {
-            alert("Please enter a username.");
+            toastError("Please enter a username.");
             return;
         }
 
         if (!validatePassword(formData.data?.password || '')) {
-            alert("Please enter a password.");
+            toastError("Please enter a password.");
             return;
         }
 
         if (!validateIdCard()) {
-            alert(idCardError || "Please fix the ID Card errors before saving.");
+            toastError(idCardError || "Please fix the ID Card errors before saving.");
             return;
         }
 
@@ -484,7 +486,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         }
                     }
                     if (failedUploads.length > 0) {
-                        alert(`Item saved, but ${failedUploads.length} attachment(s) failed to upload: ${failedUploads.join(', ')}`);
+                        toastError(`Item saved, but ${failedUploads.length} attachment(s) failed to upload: ${failedUploads.join(', ')}`);
                     }
                 }
 
@@ -506,7 +508,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     setPendingAttachmentDeletes([]);
                     refreshAttachments();
                     if (failedDeletes.length > 0) {
-                        alert(`Item saved, but ${failedDeletes.length} attachment(s) failed to delete.`);
+                        toastError(`Item saved, but ${failedDeletes.length} attachment(s) failed to delete.`);
                     }
                 }
 
@@ -521,7 +523,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             }
         } catch (error) {
             console.error('Failed to save item:', error);
-            alert('Failed to save item. Please try again.');
+            toastError('Failed to save item. Please try again.');
         } finally {
             setIsSaving(false);
         }
@@ -556,7 +558,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 navigate('/items');
             } catch (error) {
                 console.error('Failed to delete item:', error);
-                alert('Failed to delete item. Please try again.');
+                toastError('Failed to delete item. Please try again.');
             }
         }
     };
@@ -572,7 +574,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             navigate('/items');
         } catch (error) {
             console.error('Failed to move item:', error);
-            alert('Failed to move item. Please try again.');
+            toastError('Failed to move item. Please try again.');
         }
     };
 
@@ -698,7 +700,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             ? "w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none transition-colors"
             : "w-full bg-transparent border border-transparent px-0 py-2 text-white font-medium text-lg focus:outline-none cursor-text";
 
-        const labelClass = "text-xs text-gray-400 font-medium ml-1 uppercase tracking-wider";
+        const labelClass = "text-xs text-gray-400 font-medium ml-1";
         const hasValue = (...values: any[]) => isEditing || values.some(v => v !== undefined && v !== null && v !== '');
 
 
@@ -710,9 +712,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             }
             return (
                 <div className="space-y-1 group pt-2 mt-2 border-t border-gray-800/50">
-                    <label className={labelClass}>Password Expiry</label>
+                    <label htmlFor="password-expiry" className={labelClass}>Password Expiry</label>
                     {isEditing ? (
-                        <select
+                        <select id="password-expiry"
                             className={inputBaseClass}
                             value={formData.data?.passwordExpiryInterval || 0}
                             onChange={(e) => updateDataField('passwordExpiryInterval', parseInt(e.target.value))}
@@ -724,7 +726,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </select>
                     ) : (
                         <div className="flex items-center gap-2 text-gray-300 py-2">
-                            <Clock size={16} className="text-gray-500" />
+                            <Clock size={16} className="text-gray-400" />
                             {(() => {
                                 const val = formData.data?.passwordExpiryInterval;
                                 if (!val) return 'Never';
@@ -750,9 +752,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         {hasValue(formData.data?.username) && <div className="space-y-1 group">
-                            <label className={labelClass}>Username / Email</label>
+                            <label htmlFor="username-email" className={labelClass}>Username / Email</label>
                             <div className="relative flex items-center">
-                                <input
+                                <input id="username-email"
                                     type="text"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
@@ -762,22 +764,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder={isEditing ? "e.g. user@example.com" : "—"}
                                 />
                                 {!isEditing && formData.data?.username && (
-                                    <button
-                                        className="text-gray-600 hover:text-white p-2 transition-opacity flex items-center gap-1 shrink-0"
-                                        onClick={() => copyToClipboard(formData.data?.username || '', 'username')}
-                                    >
-                                        {copiedField === 'username' ? (
-                                            <div className="relative w-8 h-8 flex items-center justify-center">
-                                                <svg className="absolute inset-0 -rotate-90" viewBox="0 0 32 32">
-                                                    <circle cx="16" cy="16" r="14" fill="none" stroke="#1f2937" strokeWidth="2" />
-                                                    <circle cx="16" cy="16" r="14" fill="none" stroke="#22c55e" strokeWidth="2" strokeDasharray="87.96" strokeDashoffset={87.96 * (1 - copyTimer / (settings.clipboardClearSeconds || 30))} className="transition-all duration-1000 linear" />
-                                                </svg>
-                                                <span className="text-[10px] font-bold text-green-500">{copyTimer}</span>
-                                            </div>
-                                        ) : (
-                                            <Copy size={16} />
-                                        )}
-                                    </button>
+                                    <CopyButton id={`${itemId}-username`} name="username / email" value={formData.data?.username} />
                                 )}
                             </div>
                             {isEditing && usernameError && (
@@ -789,10 +776,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </div>}
 
                         {hasValue(formData.data?.password) && <div className="space-y-1 group">
-                            <label className={labelClass}>Password</label>
+                            <label htmlFor="password" className={labelClass}>Password</label>
                             <div className="relative flex items-center">
                                 {isEditing ? (
-                                    <input
+                                    <input id="password"
                                         type={showPassword ? "text" : "password"}
                                         {...autoCompleteProps}
                                         className={`${inputBaseClass} font-mono ${passwordError ? 'border-red-500 focus:border-red-500' : ''}`}
@@ -813,33 +800,18 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     )}
                                     {!isEditing && (
                                         <>
-                                            <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                            <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                             </button>
-                                            <button
-                                                className="p-2 text-gray-500 hover:text-white transition-opacity flex items-center gap-1 shrink-0"
-                                                onClick={() => copyToClipboard(formData.data?.password || '', 'password')}
-                                            >
-                                                {copiedField === 'password' ? (
-                                                    <div className="relative w-9 h-9 flex items-center justify-center">
-                                                        <svg className="absolute inset-0 -rotate-90" viewBox="0 0 36 36">
-                                                            <circle cx="18" cy="18" r="16" fill="none" stroke="#1f2937" strokeWidth="2" />
-                                                            <circle cx="18" cy="18" r="16" fill="none" stroke="#22c55e" strokeWidth="2" strokeDasharray="100.53" strokeDashoffset={100.53 * (1 - copyTimer / (settings.clipboardClearSeconds || 30))} className="transition-all duration-1000 linear" />
-                                                        </svg>
-                                                        <span className="text-[10px] font-bold text-green-500">{copyTimer}</span>
-                                                    </div>
-                                                ) : (
-                                                    <Copy size={18} />
-                                                )}
-                                            </button>
+                                            <CopyButton id={`${itemId}-password`} name="password" value={formData.data?.password} />
                                         </>
                                     )}
                                     {isEditing && (
                                         <>
-                                            <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                            <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                             </button>
-                                            <button className="p-2 text-gray-500 hover:text-primary-400" onClick={generateAndSetPassword} title="Generate">
+                                            <button aria-label="Generate" className="tap p-2 text-gray-400 hover:text-primary-400" onClick={generateAndSetPassword} title="Generate">
                                                 <RefreshCw size={18} />
                                             </button>
                                         </>
@@ -855,7 +827,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     </div>
                                     <div className={`flex items-center gap-1.5 whitespace-nowrap ${strength.color}`}>
                                         {StrengthIcon && <StrengthIcon size={14} />}
-                                        <span className="text-xs font-medium uppercase tracking-wider">
+                                        <span className="text-xs font-medium">
                                             {strength.text}
                                         </span>
                                     </div>
@@ -887,8 +859,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         {hasValue(formData.data?.idName) && <div className="space-y-1">
-                            <label className={labelClass}>ID Name</label>
-                            <input
+                            <label htmlFor="id-name" className={labelClass}>ID Name</label>
+                            <input id="id-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -901,8 +873,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>}
                         {hasValue(formData.data?.fullName) && <div className="space-y-1">
-                            <label className={labelClass}>Full Name</label>
-                            <input
+                            <label htmlFor="full-name" className={labelClass}>Full Name</label>
+                            <input id="full-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -915,8 +887,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>}
                         {hasValue(formData.data?.validTill) && <div className="space-y-1">
-                            <label className={labelClass}>Valid Till</label>
-                            <input
+                            <label htmlFor="valid-till" className={labelClass}>Valid Till</label>
+                            <input id="valid-till"
                                 type={isEditing ? "date" : "text"}
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
@@ -930,8 +902,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>}
                         {hasValue(formData.data?.relationName) && <div className="space-y-1">
-                            <label className={labelClass}>Father/Husband Name</label>
-                            <input
+                            <label htmlFor="father-husband-name" className={labelClass}>Father/Husband Name</label>
+                            <input id="father-husband-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -941,9 +913,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>}
                         {hasValue(formData.data?.address) && <div className="space-y-1">
-                            <label className={labelClass}>Address</label>
+                            <label htmlFor="address" className={labelClass}>Address</label>
                             {isEditing ? (
-                                <textarea
+                                <textarea id="address"
                                     className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none transition-colors min-h-[80px]"
                                     value={formData.data?.address || ''}
                                     onChange={(e) => updateDataField('address', e.target.value)}
@@ -965,8 +937,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         <div className="space-y-1">
-                            <label className={labelClass}>File Name</label>
-                            <input
+                            <label htmlFor="file-name" className={labelClass}>File Name</label>
+                            <input id="file-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -991,10 +963,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         {!itemId && (
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs text-gray-400 font-medium ml-1 uppercase tracking-wider">Files</span>
-                                    <button
+                                    <span className="text-xs text-gray-400 font-medium ml-1">Files</span>
+                                    <button aria-label="Add"
                                         onClick={() => stagedFileInputRef.current?.click()}
-                                        className="p-1.5 hover:bg-gray-800 rounded text-primary-400"
+                                        className="tap p-1.5 hover:bg-gray-800 rounded text-primary-400"
                                     >
                                         <Plus size={16} />
                                     </button>
@@ -1006,12 +978,12 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                 <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
                                                 <div className="min-w-0">
                                                     <p className="text-sm text-gray-200 truncate">{file.name}</p>
-                                                    <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</p>
+                                                    <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
                                                 </div>
                                             </div>
-                                            <button
+                                            <button aria-label="Delete"
                                                 onClick={() => setStagedFiles(prev => prev.filter((_, i) => i !== idx))}
-                                                className="p-2 hover:bg-gray-700 rounded-lg"
+                                                className="tap p-2 hover:bg-gray-700 rounded-lg"
                                             >
                                                 <Trash2 className="w-4 h-4 text-red-400" />
                                             </button>
@@ -1031,8 +1003,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         {hasValue(formData.data?.bankName) && <div className="space-y-1">
-                            <label className={labelClass}>Bank Name</label>
-                            <input
+                            <label htmlFor="bank-name" className={labelClass}>Bank Name</label>
+                            <input id="bank-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -1053,8 +1025,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         )}
                         {(hasValue(formData.data?.branch) || hasValue(formData.data?.accountType)) && <div className="grid grid-cols-2 gap-4">
                             {hasValue(formData.data?.branch) && <div className="space-y-1">
-                                <label className={labelClass}>Branch</label>
-                                <input
+                                <label htmlFor="branch" className={labelClass}>Branch</label>
+                                <input id="branch"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1087,9 +1059,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             </div>}
                         </div>}
                         {hasValue(formData.data?.accountNumber) && <div className="space-y-1 group">
-                            <label className={labelClass}>Account Number</label>
+                            <label htmlFor="account-number" className={labelClass}>Account Number</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="account-number"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono`}
@@ -1098,17 +1070,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="000000000"
                                 />
                                 {!isEditing && formData.data?.accountNumber && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.accountNumber || '', 'accountNumber')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-accountNumber`} name="account number" value={formData.data?.accountNumber} />
                                 )}
                             </div>
                         </div>}
                         {(hasValue(formData.data?.ifsc) || hasValue(formData.data?.swift)) && <div className="grid grid-cols-2 gap-4">
                             {hasValue(formData.data?.ifsc) && <div className="space-y-1 group">
-                                <label className={labelClass}>IFSC / IBAN</label>
+                                <label htmlFor="ifsc-iban" className={labelClass}>IFSC / IBAN</label>
                                 <div className="flex items-center">
-                                    <input
+                                    <input id="ifsc-iban"
                                         {...autoCompleteProps}
                                         readOnly={!isEditing}
                                         className={inputBaseClass}
@@ -1116,16 +1086,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         onChange={(e) => updateDataField('ifsc', e.target.value)}
                                     />
                                     {!isEditing && formData.data?.ifsc && (
-                                        <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.ifsc || '', 'ifsc')}>
-                                            <Copy size={16} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-ifsc`} name="IFSC / IBAN" value={formData.data?.ifsc} />
                                     )}
                                 </div>
                             </div>}
                             {hasValue(formData.data?.swift) && <div className="space-y-1 group">
-                                <label className={labelClass}>SWIFT / BIC</label>
+                                <label htmlFor="swift-bic" className={labelClass}>SWIFT / BIC</label>
                                 <div className="flex items-center">
-                                    <input
+                                    <input id="swift-bic"
                                         {...autoCompleteProps}
                                         readOnly={!isEditing}
                                         className={inputBaseClass}
@@ -1133,16 +1101,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         onChange={(e) => updateDataField('swift', e.target.value)}
                                     />
                                     {!isEditing && formData.data?.swift && (
-                                        <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.swift || '', 'swift')}>
-                                            <Copy size={16} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-swift`} name="SWIFT / BIC" value={formData.data?.swift} />
                                     )}
                                 </div>
                             </div>}
                         </div>}
                         {hasValue(formData.data?.holderName) && <div className="space-y-1">
-                            <label className={labelClass}>Account Holder</label>
-                            <input
+                            <label htmlFor="account-holder" className={labelClass}>Account Holder</label>
+                            <input id="account-holder"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -1203,7 +1169,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         <button
                                             key={type}
                                             onClick={() => updateDataField('dbType', type)}
-                                            className={`px-3 py-2 rounded-lg text-xs font-bold uppercase border transition-all ${formData.data?.dbType === type ? 'bg-primary-900/30 border-primary-500 text-primary-300' : 'bg-gray-800 border-gray-700 text-gray-500 hover:text-gray-300'}`}
+                                            className={`px-3 py-2 rounded-lg text-xs font-bold uppercase border transition ${formData.data?.dbType === type ? 'bg-primary-900/30 border-primary-500 text-primary-300' : 'bg-gray-800 border-gray-700 text-gray-400 hover:text-gray-300'}`}
                                         >
                                             {type}
                                         </button>
@@ -1219,9 +1185,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
                         {(isEditing || formData.data?.host || formData.data?.port) && <div className="grid grid-cols-3 gap-4">
                             {(isEditing || formData.data?.host) && <div className="col-span-2 space-y-1 group">
-                                <label className={labelClass}>Host</label>
+                                <label htmlFor="host" className={labelClass}>Host</label>
                                 <div className="flex items-center">
-                                    <input
+                                    <input id="host"
                                         {...autoCompleteProps}
                                         readOnly={!isEditing}
                                         className={`${inputBaseClass} font-mono`}
@@ -1230,15 +1196,13 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         placeholder="localhost"
                                     />
                                     {!isEditing && (
-                                        <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.host || '', 'db-host')}>
-                                            <Copy size={16} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-db-host`} name="host" value={formData.data?.host} />
                                     )}
                                 </div>
                             </div>}
                             {(isEditing || formData.data?.port) && <div className="space-y-1">
-                                <label className={labelClass}>Port</label>
-                                <input
+                                <label htmlFor="port" className={labelClass}>Port</label>
+                                <input id="port"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono`}
@@ -1250,8 +1214,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </div>}
 
                         {(isEditing || formData.data?.databaseName) && <div className="space-y-1">
-                            <label className={labelClass}>Database Name</label>
-                            <input
+                            <label htmlFor="database-name" className={labelClass}>Database Name</label>
+                            <input id="database-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -1262,9 +1226,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </div>}
 
                         {(isEditing || formData.data?.username) && <div className="space-y-1 group">
-                            <label className={labelClass}>Username</label>
+                            <label htmlFor="username" className={labelClass}>Username</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="username"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1273,17 +1237,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="root"
                                 />
                                 {!isEditing && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.username || '', 'db-username')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-db-username`} name="username" value={formData.data?.username} />
                                 )}
                             </div>
                         </div>}
 
                         {(isEditing || formData.data?.password) && <div className="space-y-1 group">
-                            <label className={labelClass}>Password</label>
+                            <label htmlFor="password-2" className={labelClass}>Password</label>
                             <div className="relative flex items-center">
-                                <input
+                                <input id="password-2"
                                     type={showPassword || isEditing ? "text" : "password"}
                                     {...passwordAutoCompleteProps}
                                     readOnly={!isEditing}
@@ -1292,13 +1254,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     onChange={(e) => updateDataField('password', e.target.value)}
                                 />
                                 <div className="flex items-center gap-1 ml-2">
-                                    <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                    <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                     </button>
                                     {!isEditing && (
-                                        <button className="p-2 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.password || '', 'db-password')}>
-                                            <Copy size={18} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-db-password`} name="password" value={formData.data?.password} />
                                     )}
                                 </div>
                             </div>
@@ -1313,16 +1273,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     <div className="bg-gray-900 border border-gray-800 rounded-lg p-3 font-mono text-sm text-gray-300 break-all pr-12">
                                         {connectionString}
                                     </div>
-                                    <button
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-500 hover:text-white transition-colors"
-                                        onClick={() => copyToClipboard(connectionString, 'connection-string')}
-                                    >
-                                        {copiedField === 'connection-string' ? (
-                                            <Check size={16} className="text-green-500" />
-                                        ) : (
-                                            <Copy size={16} />
-                                        )}
-                                    </button>
+                                    <CopyButton id={`${itemId}-connection-string`} name="connection string" value={connectionString} />
                                 </div>
                             </div>
                         )}
@@ -1333,9 +1284,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     <>
                         {(isEditing || formData.data?.ip || formData.data?.os) && <div className="grid grid-cols-2 gap-4">
                             {(isEditing || formData.data?.ip) && <div className="space-y-1 group">
-                                <label className={labelClass}>IP Address</label>
+                                <label htmlFor="ip-address" className={labelClass}>IP Address</label>
                                 <div className="flex items-center">
-                                    <input
+                                    <input id="ip-address"
                                         {...autoCompleteProps}
                                         readOnly={!isEditing}
                                         className={`${inputBaseClass} font-mono`}
@@ -1344,15 +1295,13 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         placeholder="192.168.1.1"
                                     />
                                     {!isEditing && (
-                                        <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.ip || '', 'server-ip')}>
-                                            <Copy size={16} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-server-ip`} name="IP address" value={formData.data?.ip} />
                                     )}
                                 </div>
                             </div>}
                             {(isEditing || formData.data?.os) && <div className="space-y-1">
-                                <label className={labelClass}>OS / Distro</label>
-                                <input
+                                <label htmlFor="os-distro" className={labelClass}>OS / Distro</label>
+                                <input id="os-distro"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1364,9 +1313,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </div>}
 
                         {(isEditing || formData.data?.hostname) && <div className="space-y-1">
-                            <label className={labelClass}>Hostname</label>
+                            <label htmlFor="hostname" className={labelClass}>Hostname</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="hostname"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1375,16 +1324,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="web-server-01"
                                 />
                                 {!isEditing && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.hostname || '', 'server-hostname')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-server-hostname`} name="hostname" value={formData.data?.hostname} />
                                 )}
                             </div>
                         </div>}
 
                         {(isEditing || formData.data?.hostingProvider) && <div className="space-y-1">
-                            <label className={labelClass}>Hosting Provider</label>
-                            <input
+                            <label htmlFor="hosting-provider" className={labelClass}>Hosting Provider</label>
+                            <input id="hosting-provider"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={inputBaseClass}
@@ -1396,9 +1343,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
                         {(isEditing || formData.data?.username || formData.data?.password) && <div className="grid grid-cols-2 gap-4">
                             {(isEditing || formData.data?.username) && <div className="space-y-1 group">
-                                <label className={labelClass}>Username</label>
+                                <label htmlFor="username-2" className={labelClass}>Username</label>
                                 <div className="flex items-center">
-                                    <input
+                                    <input id="username-2"
                                         {...autoCompleteProps}
                                         readOnly={!isEditing}
                                         className={inputBaseClass}
@@ -1407,16 +1354,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         placeholder="root"
                                     />
                                     {!isEditing && (
-                                        <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.username || '', 'server-username')}>
-                                            <Copy size={16} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-server-username`} name="username" value={formData.data?.username} />
                                     )}
                                 </div>
                             </div>}
                             {(isEditing || formData.data?.password) && <div className="space-y-1 group">
-                                <label className={labelClass}>Password</label>
+                                <label htmlFor="password-2-2" className={labelClass}>Password</label>
                                 <div className="relative flex items-center">
-                                    <input
+                                    <input id="password-2-2"
                                         type={showPassword || isEditing ? "text" : "password"}
                                         {...passwordAutoCompleteProps}
                                         readOnly={!isEditing}
@@ -1425,13 +1370,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         onChange={(e) => updateDataField('password', e.target.value)}
                                     />
                                     <div className="flex items-center gap-1 ml-2">
-                                        <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                        <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                         </button>
                                         {!isEditing && (
-                                            <button className="p-2 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.password || '', 'server-password')}>
-                                                <Copy size={18} />
-                                            </button>
+                                            <CopyButton id={`${itemId}-server-password`} name="password" value={formData.data?.password} />
                                         )}
                                     </div>
                                 </div>
@@ -1444,9 +1387,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>Host</label>
+                            <label htmlFor="host-2" className={labelClass}>Host</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="host-2"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono`}
@@ -1455,16 +1398,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="hostname or IP"
                                 />
                                 {!isEditing && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.host || '', 'ssh-host')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-ssh-host`} name="host" value={formData.data?.host} />
                                 )}
                             </div>
                         </div>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>Username</label>
+                            <label htmlFor="username-2-2" className={labelClass}>Username</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="username-2-2"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1473,16 +1414,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="root"
                                 />
                                 {!isEditing && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.username || '', 'ssh-username')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-ssh-username`} name="username" value={formData.data?.username} />
                                 )}
                             </div>
                         </div>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>Passphrase</label>
+                            <label htmlFor="passphrase" className={labelClass}>Passphrase</label>
                             <div className="relative flex items-center">
-                                <input
+                                <input id="passphrase"
                                     type={showPassword || isEditing ? "text" : "password"}
                                     {...passwordAutoCompleteProps}
                                     readOnly={!isEditing}
@@ -1491,20 +1430,18 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     onChange={(e) => updateDataField('passphrase', e.target.value)}
                                 />
                                 <div className="flex items-center gap-1 ml-2">
-                                    <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                    <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                     </button>
                                     {!isEditing && (
-                                        <button className="p-2 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.passphrase || '', 'ssh-passphrase')}>
-                                            <Copy size={18} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-ssh-passphrase`} name="passphrase" value={formData.data?.passphrase} />
                                     )}
                                 </div>
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <label className={labelClass}>Private Key</label>
-                            <textarea
+                            <label htmlFor="private-key" className={labelClass}>Private Key</label>
+                            <textarea id="private-key"
                                 readOnly={!isEditing}
                                 className={`${inputBaseClass} font-mono text-xs`}
                                 rows={8}
@@ -1514,8 +1451,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>
                         <div className="space-y-1">
-                            <label className={labelClass}>Public Key</label>
-                            <textarea
+                            <label htmlFor="public-key" className={labelClass}>Public Key</label>
+                            <textarea id="public-key"
                                 readOnly={!isEditing}
                                 className={`${inputBaseClass} font-mono text-xs`}
                                 rows={4}
@@ -1535,9 +1472,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>SSID (Network Name)</label>
+                            <label htmlFor="ssid-network-name" className={labelClass}>SSID (Network Name)</label>
                             <div className="flex items-center">
-                                <input
+                                <input id="ssid-network-name"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={inputBaseClass}
@@ -1546,16 +1483,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     placeholder="MyWifi"
                                 />
                                 {!isEditing && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.ssid || '', 'ssid')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-ssid`} name="SSID (network name)" value={formData.data?.ssid} />
                                 )}
                             </div>
                         </div>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>Password</label>
+                            <label htmlFor="password-2-2-2" className={labelClass}>Password</label>
                             <div className="relative flex items-center">
-                                <input
+                                <input id="password-2-2-2"
                                     type={showPassword || isEditing ? "text" : "password"}
                                     {...passwordAutoCompleteProps}
                                     readOnly={!isEditing}
@@ -1564,21 +1499,19 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     onChange={(e) => updateDataField('password', e.target.value)}
                                 />
                                 <div className="flex items-center gap-1 ml-2">
-                                    <button className="p-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                    <button aria-label="Show or hide" className="tap p-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                                     </button>
                                     {!isEditing && (
-                                        <button className="p-2 text-gray-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.password || '', 'wifipass')}>
-                                            <Copy size={18} />
-                                        </button>
+                                        <CopyButton id={`${itemId}-wifipass`} name="password" value={formData.data?.password} />
                                     )}
                                 </div>
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <label className={labelClass}>Security Type</label>
+                            <label htmlFor="security-type" className={labelClass}>Security Type</label>
                             {isEditing ? (
-                                <select
+                                <select id="security-type"
                                     className={inputBaseClass}
                                     value={formData.data?.securityType || 'WPA2'}
                                     onChange={(e) => updateDataField('securityType', e.target.value)}
@@ -1590,7 +1523,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     <option value="nopass">Open (No Password)</option>
                                 </select>
                             ) : (
-                                <input
+                                <input id="security-type"
                                     readOnly
                                     className={inputBaseClass}
                                     value={formData.data?.securityType || 'WPA2'}
@@ -1606,8 +1539,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     level="M"
                                     includeMargin={true}
                                 />
-                                <p className="text-black text-sm font-bold mt-3 uppercase tracking-wider">Scan to Connect</p>
-                                <p className="text-gray-600 text-xs mt-1">{formData.data?.ssid}</p>
+                                <p className="text-black text-sm font-bold mt-3">Scan to Connect</p>
+                                <p className="text-gray-400 text-xs mt-1">{formData.data?.ssid}</p>
                             </div>
                         )}
                     </>
@@ -1617,8 +1550,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 return (
                     <>
                         <div className="space-y-1">
-                            <label className={labelClass}>Cardholder Name</label>
-                            <input
+                            <label htmlFor="cardholder-name" className={labelClass}>Cardholder Name</label>
+                            <input id="cardholder-name"
                                 {...autoCompleteProps}
                                 readOnly={!isEditing}
                                 className={`${inputBaseClass} uppercase`}
@@ -1631,9 +1564,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             />
                         </div>
                         <div className="space-y-1 group">
-                            <label className={labelClass}>Card Number</label>
+                            <label htmlFor="card-number" className={labelClass}>Card Number</label>
                             <div className="flex items-center relative">
-                                <input
+                                <input id="card-number"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono text-lg tracking-widest ${formData.data?.provider ? 'pr-20' : ''}`}
@@ -1656,9 +1589,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     </div>
                                 )}
                                 {!isEditing && !formData.data?.provider && (
-                                    <button className="text-gray-600 hover:text-white p-2 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => copyToClipboard(formData.data?.number || '', 'card-number')}>
-                                        <Copy size={16} />
-                                    </button>
+                                    <CopyButton id={`${itemId}-card-number`} name="card number" value={formData.data?.number} />
                                 )}
                             </div>
                         </div>
@@ -1671,7 +1602,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         type="button"
                                         disabled={cardProviderLocked}
                                         onClick={() => !cardProviderLocked && updateDataField('provider', type)}
-                                        className={`px-3 py-2 rounded-lg border transition-all flex items-center justify-center ${formData.data?.provider === type ? 'bg-primary-900/30 border-primary-500' : cardProviderLocked ? 'bg-gray-900 border-gray-800 opacity-40 cursor-not-allowed' : 'bg-gray-800 border-gray-700 hover:border-gray-600'}`}
+                                        className={`px-3 py-2 rounded-lg border transition flex items-center justify-center ${formData.data?.provider === type ? 'bg-primary-900/30 border-primary-500' : cardProviderLocked ? 'bg-gray-900 border-gray-800 opacity-40 cursor-not-allowed' : 'bg-gray-800 border-gray-700 hover:border-gray-600'}`}
                                     >
                                         {type === 'visa' && <VisaLogo className="h-5 w-auto text-white" />}
                                         {type === 'mastercard' && <MastercardLogo className="h-5 w-auto" />}
@@ -1683,8 +1614,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         </div>}
                         <div className="grid grid-cols-3 gap-4">
                             <div className="space-y-1">
-                                <label className={labelClass}>Expiry</label>
-                                <input
+                                <label htmlFor="expiry" className={labelClass}>Expiry</label>
+                                <input id="expiry"
                                     {...autoCompleteProps}
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono`}
@@ -1715,9 +1646,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <label className={labelClass}>CVV</label>
+                                <label htmlFor="cvv" className={labelClass}>CVV</label>
                                 <div className="relative flex items-center">
-                                    <input
+                                    <input id="cvv"
                                         type={showPassword || isEditing ? "text" : "password"}
                                         {...passwordAutoCompleteProps}
                                         readOnly={!isEditing}
@@ -1731,16 +1662,16 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         maxLength={4}
                                     />
                                     {!isEditing && (
-                                        <button className="absolute right-2 text-gray-500 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
+                                        <button aria-label="Show or hide" className="absolute right-2 text-gray-400 hover:text-white" onClick={() => setShowPassword(!showPassword)}>
                                             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                                         </button>
                                     )}
                                 </div>
                             </div>
                             <div className="space-y-1">
-                                <label className={labelClass}>PIN</label>
+                                <label htmlFor="pin" className={labelClass}>PIN</label>
                                 <div className="relative flex items-center">
-                                    <input
+                                    <input id="pin"
                                         type={showPin || isEditing ? "text" : "password"}
                                         {...passwordAutoCompleteProps}
                                         readOnly={!isEditing}
@@ -1754,7 +1685,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         maxLength={4}
                                     />
                                     {!isEditing && (
-                                        <button className="absolute right-2 text-gray-500 hover:text-white" onClick={() => setShowPin(!showPin)}>
+                                        <button aria-label="Show or hide" className="absolute right-2 text-gray-400 hover:text-white" onClick={() => setShowPin(!showPin)}>
                                             {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
                                         </button>
                                     )}
@@ -1796,7 +1727,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         <CreditCard size={100} />
                                     </div>
                                     <div className="flex justify-between items-start z-10">
-                                        <div className="text-xs font-bold text-gray-400 uppercase tracking-widest">{formData.name || 'Card'}</div>
+                                        <div className="text-xs font-bold text-gray-400 tracking-widest">{formData.name || 'Card'}</div>
                                         {formData.data?.provider === 'visa' && <VisaLogo className="h-8 w-auto text-white" />}
                                         {formData.data?.provider === 'mastercard' && <MastercardLogo className="h-8 w-auto" />}
                                     </div>
@@ -1805,15 +1736,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     </div>
                                     <div className="flex justify-between items-end z-10">
                                         <div>
-                                            <div className="text-[8px] text-gray-400 uppercase font-bold">Card Holder</div>
+                                            <div className="text-xs text-gray-400 uppercase font-bold">Card Holder</div>
                                             <div className="text-sm font-medium text-gray-200 uppercase">{formData.data?.holderName || 'NAME'}</div>
                                         </div>
                                         <div>
-                                            <div className="text-[8px] text-gray-400 uppercase font-bold text-right">Expires</div>
+                                            <div className="text-xs text-gray-400 uppercase font-bold text-right">Expires</div>
                                             <div className="text-sm font-medium text-gray-200">{formData.data?.expiry || 'MM/YY'}</div>
                                         </div>
                                         <div>
-                                            <div className="text-[8px] text-gray-400 uppercase font-bold text-right">CVV</div>
+                                            <div className="text-xs text-gray-400 uppercase font-bold text-right">CVV</div>
                                             <div className="text-sm font-medium text-gray-200">{formData.data?.cvv ? '•••' : '•••'}</div>
                                         </div>
                                     </div>
@@ -1831,7 +1762,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         <div className="flex items-center justify-between">
                             <label className={labelClass}>Secure Note Content</label>
                             {isEditing && (
-                                <span className={`text-xs font-medium ${charCount > maxChars ? 'text-red-500' : charCount > maxChars * 0.9 ? 'text-orange-500' : 'text-gray-500'}`}>
+                                <span className={`text-xs font-medium ${charCount > maxChars ? 'text-red-500' : charCount > maxChars * 0.9 ? 'text-orange-500' : 'text-gray-400'}`}>
                                     {charCount}/{maxChars}
                                 </span>
                             )}
@@ -1864,80 +1795,80 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         <FormSection title="Personal Information" isOpen={identitySections.personal} onToggle={() => toggleIdentitySection('personal')}>
                             <div className="grid grid-cols-3 gap-4">
                                 <div className="col-span-1 space-y-1">
-                                    <label className={labelClass}>Title</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.title || ''} onChange={(e) => updateDataField('title', e.target.value)} placeholder="Mr/Ms" />
+                                    <label htmlFor="title" className={labelClass}>Title</label>
+                                    <input id="title" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.title || ''} onChange={(e) => updateDataField('title', e.target.value)} placeholder="Mr/Ms" />
                                 </div>
                                 <div className="col-span-1 space-y-1">
-                                    <label className={labelClass}>First Name</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.firstName || ''} onChange={(e) => updateDataField('firstName', e.target.value)} />
+                                    <label htmlFor="first-name" className={labelClass}>First Name</label>
+                                    <input id="first-name" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.firstName || ''} onChange={(e) => updateDataField('firstName', e.target.value)} />
                                 </div>
                                 <div className="col-span-1 space-y-1">
-                                    <label className={labelClass}>Last Name</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.lastName || ''} onChange={(e) => updateDataField('lastName', e.target.value)} />
+                                    <label htmlFor="last-name" className={labelClass}>Last Name</label>
+                                    <input id="last-name" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.lastName || ''} onChange={(e) => updateDataField('lastName', e.target.value)} />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
-                                    <label className={labelClass}>Date of Birth</label>
-                                    <input type={isEditing ? "date" : "text"} {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.dob || ''} onChange={(e) => updateDataField('dob', e.target.value)} />
+                                    <label htmlFor="date-of-birth" className={labelClass}>Date of Birth</label>
+                                    <input id="date-of-birth" type={isEditing ? "date" : "text"} {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.dob || ''} onChange={(e) => updateDataField('dob', e.target.value)} />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className={labelClass}>Gender</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.gender || ''} onChange={(e) => updateDataField('gender', e.target.value)} />
+                                    <label htmlFor="gender" className={labelClass}>Gender</label>
+                                    <input id="gender" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.gender || ''} onChange={(e) => updateDataField('gender', e.target.value)} />
                                 </div>
                             </div>
                         </FormSection>
 
                         <FormSection title="Address" isOpen={identitySections.address} onToggle={() => toggleIdentitySection('address')}>
                             <div className="space-y-1">
-                                <label className={labelClass}>Address Line 1</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.address1 || ''} onChange={(e) => updateDataField('address1', e.target.value)} />
+                                <label htmlFor="address-line-1" className={labelClass}>Address Line 1</label>
+                                <input id="address-line-1" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.address1 || ''} onChange={(e) => updateDataField('address1', e.target.value)} />
                             </div>
                             <div className="space-y-1">
-                                <label className={labelClass}>Address Line 2</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.address2 || ''} onChange={(e) => updateDataField('address2', e.target.value)} />
+                                <label htmlFor="address-line-2" className={labelClass}>Address Line 2</label>
+                                <input id="address-line-2" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.address2 || ''} onChange={(e) => updateDataField('address2', e.target.value)} />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
-                                    <label className={labelClass}>City</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.city || ''} onChange={(e) => updateDataField('city', e.target.value)} />
+                                    <label htmlFor="city" className={labelClass}>City</label>
+                                    <input id="city" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.city || ''} onChange={(e) => updateDataField('city', e.target.value)} />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className={labelClass}>State</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.state || ''} onChange={(e) => updateDataField('state', e.target.value)} />
+                                    <label htmlFor="state" className={labelClass}>State</label>
+                                    <input id="state" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.state || ''} onChange={(e) => updateDataField('state', e.target.value)} />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-1">
-                                    <label className={labelClass}>Postal Code</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.postalCode || ''} onChange={(e) => updateDataField('postalCode', e.target.value)} />
+                                    <label htmlFor="postal-code" className={labelClass}>Postal Code</label>
+                                    <input id="postal-code" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.postalCode || ''} onChange={(e) => updateDataField('postalCode', e.target.value)} />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className={labelClass}>Country</label>
-                                    <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.country || ''} onChange={(e) => updateDataField('country', e.target.value)} />
+                                    <label htmlFor="country" className={labelClass}>Country</label>
+                                    <input id="country" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.country || ''} onChange={(e) => updateDataField('country', e.target.value)} />
                                 </div>
                             </div>
                         </FormSection>
 
                         <FormSection title="Contact" isOpen={identitySections.contact} onToggle={() => toggleIdentitySection('contact')}>
                             <div className="space-y-1">
-                                <label className={labelClass}>Email</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.email || ''} onChange={(e) => updateDataField('email', e.target.value)} />
+                                <label htmlFor="email" className={labelClass}>Email</label>
+                                <input id="email" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.email || ''} onChange={(e) => updateDataField('email', e.target.value)} />
                             </div>
                             <div className="space-y-1">
-                                <label className={labelClass}>Phone</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.phone || ''} onChange={(e) => updateDataField('phone', e.target.value)} />
+                                <label htmlFor="phone" className={labelClass}>Phone</label>
+                                <input id="phone" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.phone || ''} onChange={(e) => updateDataField('phone', e.target.value)} />
                             </div>
                         </FormSection>
 
                         <FormSection title="IDs" isOpen={identitySections.additional} onToggle={() => toggleIdentitySection('additional')}>
                             <div className="space-y-1">
-                                <label className={labelClass}>Passport Number</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.passportNumber || ''} onChange={(e) => updateDataField('passportNumber', e.target.value)} />
+                                <label htmlFor="passport-number" className={labelClass}>Passport Number</label>
+                                <input id="passport-number" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.passportNumber || ''} onChange={(e) => updateDataField('passportNumber', e.target.value)} />
                             </div>
                             <div className="space-y-1">
-                                <label className={labelClass}>Driver License</label>
-                                <input {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.licenseNumber || ''} onChange={(e) => updateDataField('licenseNumber', e.target.value)} />
+                                <label htmlFor="driver-license" className={labelClass}>Driver License</label>
+                                <input id="driver-license" {...autoCompleteProps} readOnly={!isEditing} className={inputBaseClass} value={formData.data?.licenseNumber || ''} onChange={(e) => updateDataField('licenseNumber', e.target.value)} />
                             </div>
                         </FormSection>
                     </div>
@@ -2008,7 +1939,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
             {/* Header Actions */}
             <div
-                className={`flex items-center justify-between mb-6 transition-all duration-300 ${isEditing && scrolled
+                className={`flex items-center justify-between mb-6 transition duration-300 ${isEditing && scrolled
                         ? 'fixed top-0 left-0 right-0 z-50 bg-gray-950/95 backdrop-blur-md border-b border-gray-850 px-4 md:px-8 py-4 shadow-lg'
                         : ''
                     }`}
@@ -2022,19 +1953,19 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 <div className="flex items-center gap-2">
                     {!isEditing ? (
                         <>
-                            <button onClick={() => setIsMoveModalOpen(true)} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Move to">
+                            <button aria-label="Move to" onClick={() => setIsMoveModalOpen(true)} className="tap p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Move to">
                                 <Layers size={20} />
                             </button>
-                            <button onClick={handleDuplicate} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Duplicate">
+                            <button aria-label="Duplicate" onClick={handleDuplicate} className="tap p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Duplicate">
                                 <CopyIcon size={20} />
                             </button>
-                            <button onClick={handleShare} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Share">
+                            <button aria-label="Share" onClick={handleShare} className="tap p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Share">
                                 <Share2 size={20} />
                             </button>
-                            <button onClick={() => setIsEditing(true)} className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Edit">
+                            <button aria-label="Edit" onClick={() => setIsEditing(true)} className="tap p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors" title="Edit">
                                 <Edit2 size={20} />
                             </button>
-                            <button onClick={confirmDelete} className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-900/10 rounded-lg transition-colors" title="Delete">
+                            <button aria-label="Delete" onClick={confirmDelete} className="tap p-2 text-gray-400 hover:text-red-400 hover:bg-red-900/10 rounded-lg transition-colors" title="Delete">
                                 <Trash2 size={20} />
                             </button>
                         </>
@@ -2046,7 +1977,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             <button
                                 onClick={handleSave}
                                 disabled={isSaving}
-                                className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg font-medium shadow-lg shadow-primary-900/30 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed relative overflow-hidden"
+                                className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium shadow-lg transition active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed relative overflow-hidden"
                             >
                                 {isSaving ? (
                                     <>
@@ -2090,7 +2021,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                             <input
                                                 type="text"
                                                 {...autoCompleteProps}
-                                                className={`w-full bg-transparent border-b focus:border-primary-500 text-2xl font-bold text-white placeholder-gray-600 focus:outline-none transition-colors pb-1 ${descriptionError ? 'border-red-500' : 'border-gray-700'}`}
+                                                className={`w-full bg-transparent border-b focus:border-primary-500 text-2xl font-bold text-white placeholder-gray-400 focus:outline-none transition-colors pb-1 ${descriptionError ? 'border-red-500' : 'border-gray-700'}`}
                                                 placeholder="Description"
                                                 value={formData.name}
                                                 onChange={(e) => {
@@ -2106,7 +2037,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                         <span>{descriptionError}</span>
                                                     </div>
                                                 )}
-                                                <div className={`text-xs ml-auto ${(formData.name?.length || 0) > 100 ? 'text-red-500' : 'text-gray-500'}`}>{formData.name?.length || 0}/100</div>
+                                                <div className={`text-xs ml-auto ${(formData.name?.length || 0) > 100 ? 'text-red-500' : 'text-gray-400'}`}>{formData.name?.length || 0}/100</div>
                                             </div>
                                         </div>
                                     ) : (
@@ -2125,7 +2056,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                 </select>
 
                                                 <div className="flex items-center gap-1 bg-gray-950 border border-gray-800 rounded-lg px-2 py-1">
-                                                    <Layers size={12} className="text-gray-500" />
+                                                    <Layers size={12} className="text-gray-400" />
                                                     <select
                                                         value={formData.categoryId || ''}
                                                         onChange={(e) => setFormData(prev => ({ ...prev, categoryId: e.target.value }))}
@@ -2138,11 +2069,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                             </>
                                         ) : (
                                             <>
-                                                <div className="text-xs text-gray-500 bg-gray-950/50 px-2 py-1 rounded-lg border border-gray-800/50">
+                                                <div className="text-xs text-gray-400 bg-gray-950/50 px-2 py-1 rounded-lg border border-gray-800/50">
                                                     {vaults.find(v => v.id === formData.vaultId)?.name || 'Unknown Vault'}
                                                 </div>
                                                 {formData.categoryId && categories.find(c => c.id === formData.categoryId) && (
-                                                    <div className="flex items-center gap-1.5 text-xs text-gray-500 bg-gray-950/50 px-2 py-1 rounded-lg border border-gray-800/50">
+                                                    <div className="flex items-center gap-1.5 text-xs text-gray-400 bg-gray-950/50 px-2 py-1 rounded-lg border border-gray-800/50">
                                                         <div className={`w-2 h-2 rounded-full ${categories.find(c => c.id === formData.categoryId)?.color}`} />
                                                         {categories.find(c => c.id === formData.categoryId)?.name}
                                                     </div>
@@ -2150,7 +2081,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                             </>
                                         )}
                                         {!isEditing && formData.lastUpdated && (
-                                            <span className="text-xs text-gray-600 flex items-center gap-1">
+                                            <span className="text-xs text-gray-400 flex items-center gap-1">
                                                 <Clock size={12} /> Updated {formatDate(formData.lastUpdated)}
                                             </span>
                                         )}
@@ -2176,7 +2107,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     {/* TOTP Section - for LOGIN and SSH_KEY types */}
                                     {(formData.type === ItemType.LOGIN || formData.type === ItemType.SSH_KEY) && (formData.data?.totp || isEditing) && (
                                         <div className={`space-y-3 pt-4 mt-4 border-t border-gray-800/50`}>
-                                            <label className="text-xs text-gray-400 font-medium ml-1 uppercase tracking-wider">Two-Factor Authentication (2FA)</label>
+                                            <label className="text-xs text-gray-400 font-medium ml-1">Two-Factor Authentication (2FA)</label>
 
                                             {formData.data?.totp && (
                                                 <div className="flex items-center justify-between bg-gray-900/50 border border-gray-800 rounded-xl p-4">
@@ -2187,21 +2118,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                         <div className="relative w-12 h-12 flex items-center justify-center">
                                                             <svg className="absolute inset-0 -rotate-90" viewBox="0 0 48 48">
                                                                 <circle cx="24" cy="24" r="20" fill="none" stroke="#1f2937" strokeWidth="3" />
-                                                                <circle cx="24" cy="24" r="20" fill="none" stroke={totpTimer < 10 ? '#ef4444' : '#22c55e'} strokeWidth="3" strokeDasharray="125.6" strokeDashoffset={125.6 * (1 - totpTimer / 30)} className="transition-all duration-1000 linear" />
+                                                                <circle cx="24" cy="24" r="20" fill="none" stroke={totpTimer < 10 ? '#ef4444' : '#22c55e'} strokeWidth="3" strokeDasharray="125.6" strokeDashoffset={125.6 * (1 - totpTimer / 30)} className="transition-[stroke-dashoffset] duration-1000 ease-linear" />
                                                             </svg>
                                                             <span className={`text-sm font-bold ${totpTimer < 10 ? 'text-red-500' : 'text-green-500'}`}>{totpTimer}</span>
                                                         </div>
-                                                        <button
-                                                            onClick={() => copyToClipboard(totpCode, 'totp')}
-                                                            className="p-3 bg-gray-800 hover:bg-gray-700 rounded-lg text-gray-400 hover:text-white transition-colors"
-                                                            title="Copy OTP"
-                                                        >
-                                                            {copiedField === 'totp' ? (
-                                                                <Check size={20} className="text-green-500" />
-                                                            ) : (
-                                                                <Copy size={20} />
-                                                            )}
-                                                        </button>
+                                                        <CopyButton id={`${itemId}-totp`} name="two-factor authentication (2FA)" value={totpCode} />
                                                     </div>
                                                 </div>
                                             )}
@@ -2216,9 +2137,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                             >
                                                                 <Key size={16} /> Update 2FA
                                                             </button>
-                                                            <button
+                                                            <button aria-label="Remove 2FA"
                                                                 onClick={handleTotpRemove}
-                                                                className="px-4 py-2.5 bg-red-900/20 hover:bg-red-900/30 border border-red-900/30 rounded-lg text-red-400 font-medium flex items-center justify-center gap-2 transition-colors"
+                                                                className="tap px-4 py-2.5 bg-red-900/20 hover:bg-red-900/30 border border-red-900/30 rounded-lg text-red-400 font-medium flex items-center justify-center gap-2 transition-colors"
                                                                 title="Remove 2FA"
                                                             >
                                                                 <Trash size={16} />
@@ -2227,7 +2148,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                     ) : (
                                                         <button
                                                             onClick={() => setIsTotpSetupOpen(true)}
-                                                            className="w-full py-3 bg-primary-600 hover:bg-primary-500 rounded-lg text-white font-medium flex items-center justify-center gap-2 transition-colors"
+                                                            className="w-full py-3 bg-primary-600 hover:bg-primary-700 rounded-lg text-white font-medium flex items-center justify-center gap-2 transition-colors"
                                                         >
                                                             <Key size={16} /> Setup 2FA
                                                         </button>
@@ -2253,8 +2174,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             {/* Notes Section (Common) */}
                             {formData.type !== ItemType.NOTE && (isEditing || formData.notes) && (
                                 <div className="pt-6 border-t border-gray-800">
-                                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Notes</label>
-                                    <textarea
+                                    <label htmlFor="notes" className="block text-xs font-bold text-gray-400 mb-2">Notes</label>
+                                    <textarea id="notes"
                                         readOnly={!isEditing}
                                         className={`${isEditing ? 'bg-gray-950 border-gray-800' : 'bg-transparent border-transparent px-0'} w-full border rounded-lg p-3 text-white focus:border-primary-500 outline-none transition-colors text-sm leading-relaxed`}
                                         rows={4}
@@ -2273,17 +2194,17 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     {/* Image Preview (Card only - ID Card uses attachments below) */}
                     {formData.type === ItemType.CARD && isEditing && (
                         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4">
-                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Card Image</label>
+                            <label htmlFor="card-image" className="block text-xs font-bold text-gray-400 mb-3">Card Image</label>
                             <div className="relative w-full aspect-video bg-gray-950 rounded-xl border-2 border-dashed border-gray-800 hover:border-primary-500/50 transition-colors flex flex-col items-center justify-center group overflow-hidden cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                                 {formData.data?.cardImage ? (
                                     <img src={formData.data.cardImage} alt="Card" className="w-full h-full object-cover" />
                                 ) : (
-                                    <div className="flex flex-col items-center text-gray-600 group-hover:text-primary-400">
+                                    <div className="flex flex-col items-center text-gray-400 group-hover:text-primary-400">
                                         <Camera size={24} className="mb-2" />
                                         <span className="text-xs font-bold">Upload Photo</span>
                                     </div>
                                 )}
-                                <input
+                                <input id="card-image"
                                     type="file"
                                     ref={fileInputRef}
                                     className="hidden"
@@ -2316,10 +2237,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     {!itemId && isEditing && (
                         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 space-y-2">
                             <div className="flex items-center justify-between">
-                                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Attachments</h3>
-                                <button
+                                <h3 className="text-xs font-bold text-gray-400">Attachments</h3>
+                                <button aria-label="Add files"
                                     onClick={() => stagedFileInputRef.current?.click()}
-                                    className="p-1.5 hover:bg-gray-800 rounded text-primary-400"
+                                    className="tap p-1.5 hover:bg-gray-800 rounded text-primary-400"
                                     title="Add files"
                                 >
                                     <Plus size={16} />
@@ -2341,7 +2262,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                         }
                                     }
                                     if (valid.length < (files?.length || 0)) {
-                                        alert('Some files were skipped (unsupported type or >5MB)');
+                                        toastError('Some files were skipped (unsupported type or >5MB)');
                                     }
                                     setStagedFiles(prev => [...prev, ...valid]);
                                     e.target.value = '';
@@ -2355,12 +2276,12 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                                 <FileIcon className="w-5 h-5 text-gray-400 shrink-0" />
                                                 <div className="min-w-0">
                                                     <p className="text-sm text-gray-200 truncate">{file.name}</p>
-                                                    <p className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</p>
+                                                    <p className="text-xs text-gray-400">{(file.size / 1024).toFixed(1)} KB</p>
                                                 </div>
                                             </div>
-                                            <button
+                                            <button aria-label="Delete"
                                                 onClick={() => setStagedFiles(prev => prev.filter((_, i) => i !== idx))}
-                                                className="p-2 hover:bg-gray-700 rounded-lg"
+                                                className="tap p-2 hover:bg-gray-700 rounded-lg"
                                             >
                                                 <Trash2 className="w-4 h-4 text-red-400" />
                                             </button>
@@ -2368,7 +2289,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     ))}
                                 </div>
                             ) : (
-                                <p className="text-center py-2 text-gray-500 text-sm">No attachments</p>
+                                <p className="text-center py-2 text-gray-400 text-sm">No attachments</p>
                             )}
                         </div>
                     )}
@@ -2376,7 +2297,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     {/* History / Meta */}
                     {!isEditing && formData.id && (
                         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 space-y-3">
-                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Item History</label>
+                            <label className="block text-xs font-bold text-gray-400 mb-2">Item History</label>
                             <div className="text-xs text-gray-400 space-y-2">
                                 {formData.lastUpdated && (
                                     <div className="flex justify-between">
@@ -2392,11 +2313,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                 )}
                             </div>
                             <div className="pt-3 border-t border-gray-800 space-y-1">
-                                <div className="text-[10px] text-gray-600 font-mono break-all">
-                                    <span className="text-gray-500">Item ID:</span> {formData.id}
+                                <div className="text-xs text-gray-400 font-mono break-all">
+                                    <span className="text-gray-400">Item ID:</span> {formData.id}
                                 </div>
-                                <div className="text-[10px] text-gray-600 font-mono break-all">
-                                    <span className="text-gray-500">Vault ID:</span> {formData.vaultId}
+                                <div className="text-xs text-gray-400 font-mono break-all">
+                                    <span className="text-gray-400">Vault ID:</span> {formData.vaultId}
                                 </div>
                             </div>
                         </div>

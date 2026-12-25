@@ -158,9 +158,9 @@ const ImportData: React.FC = () => {
     <div className="max-w-4xl mx-auto pb-20">
       {/* Header */}
       <div className="flex items-center gap-4 mb-8">
-        <button
+        <button aria-label="Back"
           onClick={() => navigate("/settings/backup")}
-          className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
+          className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
         >
           <ChevronLeft size={24} className="text-gray-400" />
         </button>
@@ -184,7 +184,7 @@ const ImportData: React.FC = () => {
                   ? "border-primary-500 text-primary-400"
                   : step === "complete"
                   ? "border-emerald-500 text-emerald-400"
-                  : "border-transparent text-gray-600"
+                  : "border-transparent text-gray-400"
               }`}
             >
               {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -210,7 +210,7 @@ const ImportData: React.FC = () => {
               <p className="text-lg font-bold text-white mb-2">
                 Drag & drop backup file
               </p>
-              <p className="text-gray-500 text-sm">
+              <p className="text-gray-400 text-sm">
                 Supported: .hkb, .zip (Raw/Encrypted)
               </p>
             </div>
@@ -218,10 +218,10 @@ const ImportData: React.FC = () => {
 
           {/* DECRYPT STEP */}
           {step === "decrypt" && (
-            <div className="w-full max-w-sm space-y-6 animate-in fade-in zoom-in-95 duration-300">
+            <div className="w-full max-w-sm space-y-6 animate-fade-in duration-300">
               <div className="text-center">
                 <div className="mx-auto w-16 h-16 bg-primary-600/20 rounded-full flex items-center justify-center mb-4">
-                  <Lock size={32} className="text-primary-500" />
+                  <Lock size={32} className="text-primary-400" />
                 </div>
                 <h2 className="text-xl font-bold text-white">
                   Decryption Required
@@ -249,7 +249,7 @@ const ImportData: React.FC = () => {
               <button
                 onClick={handleDecrypt}
                 disabled={(!pin && !password) || isProcessing}
-                className="w-full py-3 bg-primary-600 hover:bg-primary-500 text-white font-bold rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isProcessing ? (
                   <Loader2 className="animate-spin mx-auto" />
@@ -305,14 +305,14 @@ const ImportData: React.FC = () => {
                         <div className="text-white font-medium">
                           {item.name}
                         </div>
-                        <div className="text-xs text-gray-500">
+                        <div className="text-xs text-gray-400">
                           {item.type} • {item.desc}
                         </div>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <div className="text-center text-gray-500 py-10">
+                  <div className="text-center text-gray-400 py-10">
                     No items found to import.
                   </div>
                 )}
@@ -328,7 +328,7 @@ const ImportData: React.FC = () => {
                 <button
                   onClick={processImport}
                   disabled={previewItems.filter((i) => i.selected).length === 0}
-                  className="flex-1 py-3 bg-primary-600 text-white font-bold rounded-xl hover:bg-primary-500 disabled:opacity-50"
+                  className="flex-1 py-3 bg-primary-600 text-white font-bold rounded-xl hover:bg-primary-700 disabled:opacity-50"
                 >
                   Import Selected
                 </button>
@@ -341,7 +341,7 @@ const ImportData: React.FC = () => {
             <div className="text-center py-12">
               <Loader2
                 size={48}
-                className="animate-spin text-primary-500 mx-auto mb-6"
+                className="animate-spin text-primary-400 mx-auto mb-6"
               />
               <h2 className="text-2xl font-bold text-white mb-2">
                 Importing Data...
@@ -352,17 +352,17 @@ const ImportData: React.FC = () => {
 
               <div className="w-64 h-2 bg-gray-800 rounded-full mx-auto overflow-hidden">
                 <div
-                  className="h-full bg-primary-500 transition-all duration-300"
+                  className="h-full bg-primary-500 transition duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <p className="text-gray-500 mt-2">{progress}% Complete</p>
+              <p className="text-gray-400 mt-2">{progress}% Complete</p>
             </div>
           )}
 
           {/* COMPLETE STEP */}
           {step === "complete" && (
-            <div className="text-center py-12 animate-in zoom-in duration-300">
+            <div className="text-center py-12 duration-300">
               <div
                 className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${
                   result?.failed.length
@@ -409,12 +409,12 @@ const ImportData: React.FC = () => {
 
           {/* Error Message */}
           {error && (
-            <div className="mt-6 p-4 bg-red-900/20 border border-red-900/50 rounded-xl text-red-400 flex items-center gap-3 animate-in shake">
+            <div className="mt-6 p-4 bg-red-900/20 border border-red-900/50 rounded-xl text-red-400 flex items-center gap-3 shake">
               <AlertCircle size={20} />
               {error}
-              <button
+              <button aria-label="Close"
                 onClick={() => setError(null)}
-                className="ml-auto hover:text-red-300"
+                className="tap ml-auto hover:text-red-300"
               >
                 <X size={16} />
               </button>

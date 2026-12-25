@@ -74,7 +74,7 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
           value={typed}
           onChange={(e) => { setTyped(e.target.value); setError(""); }}
           aria-label="Last 5 characters"
-          className={`${inputClass} mt-2 font-mono text-center uppercase tracking-widest`}
+          className={`${inputClass} mt-2 font-mono text-center tracking-widest`}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}

@@ -1,31 +1,24 @@
 import type { Config } from "tailwindcss";
 
+// The variables hold "red green blue", so that bg-primary-600/20 works too
+const primary = Object.fromEntries(
+  [50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map((shade) => [
+    shade,
+    `rgb(var(--color-primary-${shade}) / <alpha-value>)`,
+  ])
+);
+
 export default {
-  content: [
-    "./index.html",
-    "./*.{js,ts,jsx,tsx}",
-    "./components/**/*.{js,ts,jsx,tsx}",
-    "./pages/**/*.{js,ts,jsx,tsx}",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ["./index.html", "./*.tsx", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: {
         sans: ["Encode Sans", "sans-serif"],
       },
       colors: {
-        primary: {
-          50: "var(--color-primary-50)",
-          100: "var(--color-primary-100)",
-          200: "var(--color-primary-200)",
-          300: "var(--color-primary-300)",
-          400: "var(--color-primary-400)",
-          500: "var(--color-primary-500)",
-          600: "var(--color-primary-600)",
-          700: "var(--color-primary-700)",
-          800: "var(--color-primary-800)",
-          900: "var(--color-primary-900)",
-        },
+        primary,
+        // Between the steps of Tailwind: lines and hover on dark cards
+        gray: { 750: "#2b3544", 850: "#18212f" },
       },
     },
   },

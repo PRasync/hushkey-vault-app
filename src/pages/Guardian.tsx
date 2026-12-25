@@ -21,6 +21,7 @@ import {
 import { formatRelativeDate } from '../utils/dateUtils';
 import { FindingsManager } from '../components/FindingsManager';
 import { ScanHistory } from '../components/ScanHistory';
+import { Dialog } from "../components/ui/Dialog";
 
 // --- Types & Interfaces ---
 
@@ -194,56 +195,54 @@ const InfoModal = ({ isOpen, onClose, kpiId }: { isOpen: boolean, onClose: () =>
     const info = KPI_INFO[kpiId] || { title: "Details", description: "No description available.", bestPractices: [] };
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in" onClick={onClose}>
-            <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm md:max-w-md shadow-2xl overflow-hidden relative" onClick={e => e.stopPropagation()}>
-                {/* Header */}
-                <div className="p-5 border-b border-gray-800 flex justify-between items-start bg-gray-950">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-primary-900/30 rounded-lg text-primary-400">
-                            <Info size={24} />
-                        </div>
-                        <h3 className="text-xl font-bold text-white">{info.title}</h3>
-                    </div>
-                    <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-                        <X size={20} />
-                    </button>
-                </div>
+        <Dialog label={info.title} onClose={onClose} className="max-w-sm md:max-w-md">
+              {/* Header */}
+              <div className="p-5 border-b border-gray-800 flex justify-between items-start bg-gray-950">
+                  <div className="flex items-center gap-3">
+                      <div className="p-2 bg-primary-900/30 rounded-lg text-primary-400">
+                          <Info size={24} />
+                      </div>
+                      <h3 className="text-xl font-bold text-white">{info.title}</h3>
+                  </div>
+                  <button aria-label="Close" onClick={onClose} className="tap text-gray-400 hover:text-white transition-colors">
+                      <X size={20} />
+                  </button>
+              </div>
 
-                {/* Content */}
-                <div className="p-6 space-y-6">
-                    <div>
-                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Description</h4>
-                        <p className="text-gray-300 text-sm leading-relaxed">
-                            {info.description}
-                        </p>
-                    </div>
+              {/* Content */}
+              <div className="p-6 space-y-6">
+                  <div>
+                      <h4 className="text-xs font-bold text-gray-400 mb-2">Description</h4>
+                      <p className="text-gray-300 text-sm leading-relaxed">
+                          {info.description}
+                      </p>
+                  </div>
 
-                    <div>
-                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                             <Lightbulb size={14} className="text-yellow-500" /> Best Practices
-                        </h4>
-                        <ul className="space-y-3">
-                            {info.bestPractices.map((practice, idx) => (
-                                <li key={idx} className="flex items-start gap-3 text-sm text-gray-400">
-                                    <div className="min-w-[6px] h-[6px] rounded-full bg-primary-500 mt-1.5"></div>
-                                    <span>{practice}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </div>
+                  <div>
+                      <h4 className="text-xs font-bold text-gray-400 mb-3 flex items-center gap-2">
+                           <Lightbulb size={14} className="text-yellow-500" /> Best Practices
+                      </h4>
+                      <ul className="space-y-3">
+                          {info.bestPractices.map((practice, idx) => (
+                              <li key={idx} className="flex items-start gap-3 text-sm text-gray-400">
+                                  <div className="min-w-[6px] h-[6px] rounded-full bg-primary-500 mt-1.5"></div>
+                                  <span>{practice}</span>
+                              </li>
+                          ))}
+                      </ul>
+                  </div>
+              </div>
 
-                {/* Footer */}
-                <div className="p-4 bg-gray-950 border-t border-gray-800">
-                    <button 
-                        onClick={onClose}
-                        className="w-full py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-medium rounded-xl transition-colors"
-                    >
-                        Got it
-                    </button>
-                </div>
-            </div>
-        </div>
+              {/* Footer */}
+              <div className="p-4 bg-gray-950 border-t border-gray-800">
+                  <button 
+                      onClick={onClose}
+                      className="w-full py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-medium rounded-xl transition-colors"
+                  >
+                      Got it
+                  </button>
+              </div>
+          </Dialog>
     );
 };
 
@@ -256,10 +255,10 @@ const VaultContentBar = ({ distribution, total }: { distribution: { name: string
                     <div 
                         key={idx}
                         style={{ width: `${(item.value / total) * 100}%` }}
-                        className={`h-full ${item.color} transition-all duration-1000 ease-out hover:opacity-80 relative group`}
+                        className={`h-full ${item.color} transition duration-1000 ease-out hover:opacity-80 relative group`}
                     >
                          {/* Tooltip */}
-                         <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap pointer-events-none transition-opacity z-10 border border-gray-700">
+                         <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs py-1 px-2 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap pointer-events-none transition-opacity z-10 border border-gray-700">
                             {item.name}: {item.value}
                         </div>
                     </div>
@@ -270,7 +269,7 @@ const VaultContentBar = ({ distribution, total }: { distribution: { name: string
                     <div key={idx} className="flex items-center gap-1.5 text-xs text-gray-400">
                         <div className={`w-2 h-2 rounded-full ${item.color}`}></div>
                         <span>{item.name}</span>
-                        <span className="text-gray-600 font-mono">({Math.round((item.value/total)*100)}%)</span>
+                        <span className="text-gray-400 font-mono">({Math.round((item.value/total)*100)}%)</span>
                     </div>
                 ))}
             </div>
@@ -296,43 +295,41 @@ const ScanModal = ({ isOpen, onClose, onScan }: { isOpen: boolean, onClose: () =
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-             <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-                <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950/50">
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                        <Scan size={20} className="text-primary-500" /> System Scan
-                    </h3>
-                    <button onClick={onClose}><X size={20} className="text-gray-500 hover:text-white" /></button>
-                </div>
-                <div className="p-5 space-y-4">
-                    <p className="text-sm text-gray-400">Select security modules to scan. Breach detection requires internet connection and may take longer.</p>
-                    <div className="space-y-2">
-                        {options.map(opt => (
-                            <button 
-                                key={opt.id}
-                                onClick={() => toggle(opt.id)}
-                                className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${selected.includes(opt.id) ? 'bg-primary-900/20 border-primary-500/50' : 'bg-gray-800/50 border-transparent hover:bg-gray-800'}`}
-                            >
-                                <div className={`p-2 rounded-lg bg-gray-900 ${opt.color}`}>
-                                    <opt.icon size={18} />
-                                </div>
-                                <span className={`flex-1 text-left font-medium ${selected.includes(opt.id) ? 'text-white' : 'text-gray-400'}`}>{opt.label}</span>
-                                {selected.includes(opt.id) && <Check size={16} className="text-primary-500" />}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-                <div className="p-5 border-t border-gray-800 bg-gray-950/50">
-                    <button 
-                        onClick={() => onScan(selected)}
-                        disabled={selected.length === 0}
-                        className="w-full py-3 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-all shadow-lg shadow-primary-900/20"
-                    >
-                        Start Scan
-                    </button>
-                </div>
-             </div>
-        </div>
+        <Dialog label="System Scan" onClose={onClose} closeOnBackdrop={false} className="max-w-md">
+              <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950/50">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <Scan size={20} className="text-primary-400" /> System Scan
+                  </h3>
+                  <button aria-label="Close" onClick={onClose}><X size={20} className="text-gray-400 hover:text-white" /></button>
+              </div>
+              <div className="p-5 space-y-4">
+                  <p className="text-sm text-gray-400">Select security modules to scan. Breach detection requires internet connection and may take longer.</p>
+                  <div className="space-y-2">
+                      {options.map(opt => (
+                          <button 
+                              key={opt.id}
+                              onClick={() => toggle(opt.id)}
+                              className={`w-full flex items-center gap-3 p-3 rounded-xl border transition ${selected.includes(opt.id) ? 'bg-primary-900/20 border-primary-500/50' : 'bg-gray-800/50 border-transparent hover:bg-gray-800'}`}
+                          >
+                              <div className={`p-2 rounded-lg bg-gray-900 ${opt.color}`}>
+                                  <opt.icon size={18} />
+                              </div>
+                              <span className={`flex-1 text-left font-medium ${selected.includes(opt.id) ? 'text-white' : 'text-gray-400'}`}>{opt.label}</span>
+                              {selected.includes(opt.id) && <Check size={16} className="text-primary-400" />}
+                          </button>
+                      ))}
+                  </div>
+              </div>
+              <div className="p-5 border-t border-gray-800 bg-gray-950/50">
+                  <button 
+                      onClick={() => onScan(selected)}
+                      disabled={selected.length === 0}
+                      className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-xl transition shadow-lg"
+                  >
+                      Start Scan
+                  </button>
+              </div>
+           </Dialog>
     );
 };
 
@@ -420,7 +417,7 @@ const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBa
                                 </div>
                             ))
                         ) : (
-                             <div className="text-center py-10 text-gray-500 bg-gray-900/50 rounded-xl border border-dashed border-gray-800">
+                             <div className="text-center py-10 text-gray-400 bg-gray-900/50 rounded-xl border border-dashed border-gray-800">
                                 <Check size={32} className="mx-auto mb-2 text-green-500" />
                                 <p>No items found requiring attention. Good job!</p>
                              </div>
@@ -446,16 +443,16 @@ const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBa
                                             </p>
                                         </div>
                                     </div>
-                                    <button 
+                                    <button aria-label="Open" 
                                         onClick={() => navigate(`/items/${item.id}`)}
-                                        className="text-gray-400 hover:text-white"
+                                        className="tap text-gray-400 hover:text-white"
                                     >
                                         <ChevronRight size={20} />
                                     </button>
                                 </div>
                             ))
                         ) : (
-                            <div className="text-center py-10 text-gray-500">No expiring items.</div>
+                            <div className="text-center py-10 text-gray-400">No expiring items.</div>
                         )}
                     </div>
                  );
@@ -466,24 +463,24 @@ const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBa
                             {Object.entries(data.fileTypeMap || {}).map(([type, count]: any) => (
                                 <div key={type} className="bg-gray-800 p-3 rounded-xl border border-gray-700 text-center">
                                     <div className="text-lg font-bold text-white uppercase">{type}</div>
-                                    <div className="text-xs text-gray-500">{count} files</div>
+                                    <div className="text-xs text-gray-400">{count} files</div>
                                 </div>
                             ))}
                         </div>
                         
-                        <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mt-6">Old / Unused Files</h4>
+                        <h4 className="text-sm font-bold text-gray-400 mt-6">Old / Unused Files</h4>
                         {data.oldFiles && data.oldFiles.length > 0 ? (
                              data.oldFiles.map((f: any) => (
                                 <div key={f.id} className="flex items-center justify-between p-3 border-b border-gray-800 last:border-0">
                                     <div className="flex items-center gap-3">
-                                        <FileText size={16} className="text-gray-500" />
+                                        <FileText size={16} className="text-gray-400" />
                                         <span className="text-gray-300 text-sm">{f.name}</span>
                                     </div>
-                                    <span className="text-xs text-gray-600">Stored in {f.parentItemName}</span>
+                                    <span className="text-xs text-gray-400">Stored in {f.parentItemName}</span>
                                 </div>
                              ))
                         ) : (
-                            <div className="text-sm text-gray-500">No old files detected.</div>
+                            <div className="text-sm text-gray-400">No old files detected.</div>
                         )}
                     </div>
                 );
@@ -537,7 +534,7 @@ const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBa
                      </div>
                  )
             default:
-                return <p className="text-gray-500">Details not available for this metric.</p>;
+                return <p className="text-gray-400">Details not available for this metric.</p>;
         }
     };
 
@@ -933,16 +930,16 @@ const Guardian: React.FC = () => {
     return (
       <div 
         onMouseDown={handleCardClick}
-        className={`bg-gray-900 border ${alert ? 'border-red-500/50 bg-red-900/10' : 'border-gray-800'} rounded-2xl p-5 flex flex-col justify-between relative group cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-all`}
+        className={`bg-gray-900 border ${alert ? 'border-red-500/50 bg-red-900/10' : 'border-gray-800'} rounded-2xl p-5 flex flex-col justify-between relative group cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition`}
       >
           <div className="flex justify-between items-start mb-4">
               <div className={`p-2.5 rounded-xl bg-gray-950/50 ${color} shadow-lg shadow-gray-950/50`}>
                   <Icon size={22} />
               </div>
-              <button 
+              <button aria-label="View Info" 
                 type="button"
                 onMouseDown={handleInfoClick}
-                className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
+                className="tap text-gray-400 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
                 title="View Info"
               >
                   <Info size={18} />
@@ -950,13 +947,13 @@ const Guardian: React.FC = () => {
           </div>
           <div>
               <div className="text-3xl font-bold text-white mb-1 tracking-tight">{value}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">{title}</div>
-              {subtext && <div className="text-xs text-gray-600 mt-2 font-medium">{subtext}</div>}
+              <div className="text-xs font-bold text-gray-400">{title}</div>
+              {subtext && <div className="text-xs text-gray-400 mt-2 font-medium">{subtext}</div>}
           </div>
-          {alert && <div className="absolute top-2 md:top-3 right-7 md:right-10 px-1 md:px-1.5 py-0.5 bg-red-500 text-white text-[7px] md:text-[8px] font-bold uppercase rounded-full animate-pulse shadow-lg shadow-red-900/50">Alert</div>}
+          {alert && <div className="absolute top-2 md:top-3 right-7 md:right-10 px-1 md:px-1.5 py-0.5 bg-red-500 text-white text-xs font-bold uppercase rounded-full animate-pulse shadow-lg">Alert</div>}
           
           {/* Arrow for Drill-down */}
-          <div className="absolute bottom-1.5 md:bottom-2 right-1.5 md:right-2 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
+          <div className="absolute bottom-1.5 md:bottom-2 right-1.5 md:right-2 text-gray-400 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition">
              <ChevronRight size={14} className="md:w-4 md:h-4" />
           </div>
       </div>
@@ -1058,15 +1055,15 @@ const Guardian: React.FC = () => {
             <div className="flex items-start justify-between">
                 <div>
                     <h2 className="text-3xl md:text-4xl font-bold text-white flex items-center gap-3">
-                        <ShieldCheck className="text-primary-500" size={36} />
+                        <ShieldCheck className="text-primary-400" size={36} />
                         Guardian Center
                     </h2>
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
                         <div className="flex items-center gap-2 text-gray-400">
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-lg shadow-green-500/50"></span>
+                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-lg"></span>
                             <span className="font-medium">System Online</span>
                         </div>
-                        <span className="text-gray-600">•</span>
+                        <span className="text-gray-400">•</span>
                         <span className="text-gray-400">Last scan: <span className="text-white font-medium">{lastScanTime || 'Never'}</span></span>
                         <button 
                             onClick={() => setShowHistory(true)}
@@ -1081,7 +1078,7 @@ const Guardian: React.FC = () => {
                 {/* Scan Button */}
                 <button 
                     onClick={() => setScanModalOpen(true)}
-                    className="group relative px-4 py-2 md:px-6 md:py-3 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white rounded-xl font-bold transition-all shadow-lg shadow-primary-900/30 hover:shadow-primary-900/50 active:scale-95 overflow-hidden text-sm md:text-base"
+                    className="group relative px-4 py-2 md:px-6 md:py-3 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white rounded-xl font-bold transition shadow-lg active:scale-95 overflow-hidden text-sm md:text-base"
                 >
                     <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
                     <div className="relative flex items-center gap-2">
@@ -1109,23 +1106,23 @@ const Guardian: React.FC = () => {
                 <div className="flex items-center gap-2 bg-gray-900/50 p-1.5 rounded-xl border border-gray-800">
                     <button 
                         onClick={() => setActiveTab('dashboard')}
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'dashboard' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'}`}
+                        className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeTab === 'dashboard' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-400 hover:text-gray-300'}`}
                     >
                         Overview
                     </button>
                     <button 
                         onClick={() => setActiveTab('generator')}
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'generator' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'}`}
+                        className={`px-4 py-2 rounded-lg text-sm font-bold transition ${activeTab === 'generator' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-400 hover:text-gray-300'}`}
                     >
                         Generator
                     </button>
                     {findings.length > 0 && (
                         <button 
                             onClick={() => setShowFindings(true)}
-                            className="relative px-4 py-2 rounded-lg text-sm font-bold bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 transition-all"
+                            className="relative px-4 py-2 rounded-lg text-sm font-bold bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 transition"
                         >
                             Findings
-                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center font-bold animate-pulse">
+                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center font-bold animate-pulse">
                                 {findings.length}
                             </span>
                         </button>
@@ -1186,10 +1183,10 @@ const Guardian: React.FC = () => {
                 {/* 5. Vault Distribution - Spans 2 cols */}
                 <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 col-span-1 md:col-span-2 flex flex-col justify-center relative group">
                     <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-gray-400 flex items-center gap-2">
                              <Database size={16} /> Vault Content
                         </h3>
-                        <span className="text-xs text-gray-500 font-mono">{stats.totalItems} Items</span>
+                        <span className="text-xs text-gray-400 font-mono">{stats.totalItems} Items</span>
                     </div>
                     <VaultContentBar distribution={stats.distribution} total={stats.totalItems} />
                 </div>
@@ -1200,16 +1197,16 @@ const Guardian: React.FC = () => {
                     className="bg-gray-900 border border-gray-800 rounded-2xl p-6 col-span-1 md:col-span-2 cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-colors group relative"
                 >
                     <div className="flex justify-between items-center mb-4">
-                         <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                         <h3 className="text-sm font-bold text-gray-400 flex items-center gap-2">
                              <Calendar size={16} /> Expiry Reminders
                         </h3>
-                         <button 
+                         <button aria-label="What does this mean?" 
                             type="button"
                             onMouseDown={(e) => { 
                               e.stopPropagation(); 
                               setInfoModalId('expiry'); 
                             }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
+                            className="tap text-gray-400 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
                          >
                              <Info size={16} />
                          </button>
@@ -1222,16 +1219,16 @@ const Guardian: React.FC = () => {
                                          {item.isExpired ? `Expired ${Math.abs(item.daysLeft)}d ago` : `${item.daysLeft} days left`}
                                      </div>
                                      <div className="font-bold text-white text-sm truncate">{item.name}</div>
-                                     <div className="text-[10px] text-gray-500 mt-1">{item.expiryType}</div>
+                                     <div className="text-xs text-gray-400 mt-1">{item.expiryType}</div>
                                  </div>
                              ))
                          ) : (
-                             <div className="w-full py-4 text-center text-gray-500 text-sm flex items-center justify-center gap-2">
+                             <div className="w-full py-4 text-center text-gray-400 text-sm flex items-center justify-center gap-2">
                                  <Check size={16} className="text-green-500" /> All items valid.
                              </div>
                          )}
                     </div>
-                     <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
+                     <div className="absolute bottom-4 right-4 text-gray-400 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition">
                         <ChevronRight size={20} />
                     </div>
                 </div>
@@ -1257,23 +1254,23 @@ const Guardian: React.FC = () => {
                         <div className="p-2.5 rounded-xl bg-gray-950/50 text-blue-400 shadow-lg">
                             <FileText size={22} />
                         </div>
-                         <button 
+                         <button aria-label="What does this mean?" 
                             type="button"
                             onMouseDown={(e) => { 
                               e.stopPropagation(); 
                               setInfoModalId('attachments'); 
                             }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
+                            className="tap text-gray-400 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
                          >
                              <Info size={18} />
                          </button>
                     </div>
                     <div>
-                        <div className="text-3xl font-bold text-white mb-1">{attachmentStats.totalAttachSize} <span className="text-lg text-gray-500 font-medium">MB</span></div>
-                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Attachments</div>
-                        <div className="text-xs text-gray-600 mt-2 font-medium">{attachmentStats.totalAttachments} Files Stored</div>
+                        <div className="text-3xl font-bold text-white mb-1">{attachmentStats.totalAttachSize} <span className="text-lg text-gray-400 font-medium">MB</span></div>
+                        <div className="text-xs font-bold text-gray-400">Attachments</div>
+                        <div className="text-xs text-gray-400 mt-2 font-medium">{attachmentStats.totalAttachments} Files Stored</div>
                     </div>
-                    <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
+                    <div className="absolute bottom-4 right-4 text-gray-400 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition">
                         <ChevronRight size={20} />
                     </div>
                 </div>
@@ -1307,13 +1304,13 @@ const Guardian: React.FC = () => {
                         }`}>
                             <HardDrive size={22} />
                         </div>
-                        <button 
+                        <button aria-label="What does this mean?" 
                             type="button"
                             onMouseDown={(e) => { 
                               e.stopPropagation(); 
                               setInfoModalId('backup'); 
                             }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
+                            className="tap text-gray-400 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
                          >
                              <Info size={18} />
                          </button>
@@ -1322,13 +1319,13 @@ const Guardian: React.FC = () => {
                         <div className="text-3xl font-bold text-white mb-1 flex items-center gap-2">
                             {mockData.backup.status}
                         </div>
-                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Backup Health</div>
-                         <div className="text-xs text-gray-600 mt-2 font-medium">Last: {mockData.backup.last}</div>
+                        <div className="text-xs font-bold text-gray-400">Backup Health</div>
+                         <div className="text-xs text-gray-400 mt-2 font-medium">Last: {mockData.backup.last}</div>
                     </div>
                     {(mockData.backup.status === 'Critical' || mockData.backup.status === 'Warning') && (
-                        <div className="absolute top-2 right-10 px-1.5 py-0.5 bg-red-500 text-white text-[8px] font-bold uppercase rounded-full animate-pulse shadow-lg shadow-red-900/50">Alert</div>
+                        <div className="absolute top-2 right-10 px-1.5 py-0.5 bg-red-500 text-white text-xs font-bold uppercase rounded-full animate-pulse shadow-lg">Alert</div>
                     )}
-                    <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
+                    <div className="absolute bottom-4 right-4 text-gray-400 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition">
                         <ChevronRight size={20} />
                     </div>
                 </div>
@@ -1341,7 +1338,7 @@ const Guardian: React.FC = () => {
                          </div>
                          <div>
                              <div className="font-bold text-white">Vault Hygiene Check</div>
-                             <div className="text-xs text-gray-500">0 orphaned items found. Your vault is clean.</div>
+                             <div className="text-xs text-gray-400">0 orphaned items found. Your vault is clean.</div>
                          </div>
                      </div>
                      <button className="text-sm font-bold text-primary-400 hover:text-white transition-colors">Run Cleanup</button>
@@ -1356,8 +1353,8 @@ const Guardian: React.FC = () => {
               <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 md:p-6 mb-8 flex items-center justify-between group">
                   <div className="text-xl md:text-3xl font-mono text-white break-all">{generatedPass}</div>
                   <div className="flex items-center gap-2 pl-4">
-                      <button onClick={handleGenerate} className="p-2 text-gray-400 hover:text-white transition-colors"><RefreshCw size={24}/></button>
-                      <button onClick={handleCopy} className={`p-2 transition-colors ${copied ? 'text-green-500' : 'text-gray-400 hover:text-white'}`}>
+                      <button aria-label="New password" onClick={handleGenerate} className="tap p-2 text-gray-400 hover:text-white transition-colors"><RefreshCw size={24}/></button>
+                      <button aria-label="Copy" onClick={handleCopy} className={`tap p-2 transition-colors ${copied ? 'text-green-500' : 'text-gray-400 hover:text-white'}`}>
                           {copied ? <Check size={24} /> : <Copy size={24}/>}
                       </button>
                   </div>
@@ -1369,13 +1366,13 @@ const Guardian: React.FC = () => {
                   <div className="grid grid-cols-2 gap-4">
                       <button 
                         onClick={() => {setGenType('random'); handleGenerate()}} 
-                        className={`p-3 rounded-xl border font-medium transition-all ${genType === 'random' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                        className={`p-3 rounded-xl border font-medium transition ${genType === 'random' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
                       >
                           Random
                       </button>
                       <button 
                          onClick={() => {setGenType('memorable'); handleGenerate()}} 
-                         className={`p-3 rounded-xl border font-medium transition-all ${genType === 'memorable' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
+                         className={`p-3 rounded-xl border font-medium transition ${genType === 'memorable' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
                        >
                           Memorable
                       </button>
@@ -1403,7 +1400,7 @@ const Guardian: React.FC = () => {
                                 <button 
                                     key={key}
                                     onClick={() => setOptions(o => ({...o, [key]: !val}))}
-                                    className={`px-4 py-2 rounded-lg text-sm border capitalize transition-all ${val ? 'bg-primary-900/30 border-primary-500 text-primary-200' : 'bg-gray-800 border-gray-700 text-gray-500'}`}
+                                    className={`px-4 py-2 rounded-lg text-sm border capitalize transition ${val ? 'bg-primary-900/30 border-primary-500 text-primary-200' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
                                 >
                                     {key}
                                 </button>

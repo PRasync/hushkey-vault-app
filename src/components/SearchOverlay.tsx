@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X, Globe, CreditCard, StickyNote, Wifi, User, Landmark, RectangleHorizontal, Database, Server, Terminal, IdCard, FileText, Folder, Star } from 'lucide-react';
 import { Item, Vault, ItemType } from '../../types';
 import { searchVault } from '../utils/searchUtils';
+import { ItemTypeIcon, typeLabel } from "./itemTypes";
 
 interface SearchOverlayProps {
   isOpen: boolean;
@@ -10,24 +11,6 @@ interface SearchOverlayProps {
   items: Item[];
   vaults: Vault[];
 }
-
-const ItemTypeIcon = ({ type, size = 16 }: { type: ItemType, size?: number }) => {
-  switch(type) {
-    case ItemType.LOGIN: return <Globe className="text-blue-400" size={size} />;
-    case ItemType.CARD: return <CreditCard className="text-green-400" size={size} />;
-    case ItemType.NOTE: return <StickyNote className="text-yellow-400" size={size} />;
-    case ItemType.WIFI: return <Wifi className="text-purple-400" size={size} />;
-    case ItemType.IDENTITY: return <User className="text-pink-400" size={size} />;
-    case ItemType.BANK: return <Landmark className="text-emerald-400" size={size} />;
-
-    case ItemType.DATABASE: return <Database className="text-cyan-400" size={size} />;
-    case ItemType.SERVER: return <Server className="text-indigo-400" size={size} />;
-    case ItemType.SSH_KEY: return <Terminal className="text-slate-400" size={size} />;
-    case ItemType.ID_CARD: return <IdCard className="text-teal-400" size={size} />;
-    case ItemType.FILE: return <FileText className="text-rose-400" size={size} />;
-    default: return <FileText className="text-gray-400" size={size} />;
-  }
-};
 
 const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, vaults }) => {
   const [query, setQuery] = useState('');
@@ -128,7 +111,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
       case ItemType.NOTE:
         return item.data.content?.slice(0, 50) || 'Secure Note';
       default:
-        return item.type.replace('_', ' ');
+        return typeLabel(item.type);
     }
   };
 
@@ -144,18 +127,18 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
         <div className="bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl overflow-hidden search-mobile-spacing md:mx-0">
           {/* Search input */}
           <div className="flex items-center gap-3 p-4 md:p-6 border-b border-gray-800 search-mobile-spacing">
-            <Search className="text-gray-500 shrink-0" size={20} />
+            <Search className="text-gray-400 shrink-0" size={20} />
             <input
               ref={inputRef}
               type="text"
               placeholder="Search items and vaults..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="flex-1 bg-transparent text-white placeholder-gray-500 text-lg outline-none"
+              className="flex-1 bg-transparent text-white placeholder-gray-400 text-lg outline-none"
             />
-            <button
+            <button aria-label="Close"
               onClick={() => { setQuery(''); onClose(); }}
-              className="p-1 text-gray-500 hover:text-white transition-colors"
+              className="tap p-1 text-gray-400 hover:text-white transition-colors"
             >
               <X size={20} />
             </button>
@@ -167,23 +150,23 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
             className="max-h-96 md:max-h-96 search-results-mobile overflow-y-auto custom-scrollbar"
           >
             {!query.trim() ? (
-              <div className="p-6 md:p-8 text-center text-gray-500">
+              <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
                 <p className="text-sm">Start typing to search your vault...</p>
-                <p className="text-xs mt-2 text-gray-600">Search items, vaults, usernames, and more</p>
+                <p className="text-xs mt-2 text-gray-400">Search items, vaults, usernames, and more</p>
               </div>
             ) : totalResults === 0 ? (
-              <div className="p-6 md:p-8 text-center text-gray-500">
+              <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
                 <p className="text-sm">No results found for "{query}"</p>
-                <p className="text-xs mt-2 text-gray-600">Try different keywords or check spelling</p>
+                <p className="text-xs mt-2 text-gray-400">Try different keywords or check spelling</p>
               </div>
             ) : (
               <div className="py-2">
                 {/* Vaults section */}
                 {searchResults.vaults.length > 0 && (
                   <>
-                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <div className="px-4 py-2 text-xs font-semibold text-gray-400">
                       Vaults ({searchResults.vaults.length})
                     </div>
                     {searchResults.vaults.map((vault, index) => (
@@ -203,12 +186,12 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                           <div className="flex items-center gap-2">
                             <span className="font-medium text-white truncate">{vault.name}</span>
                             {vault.isShared && (
-                              <span className="px-1.5 py-0.5 bg-primary-900/30 text-primary-300 text-[9px] uppercase font-bold rounded tracking-wider">
+                              <span className="px-1.5 py-0.5 bg-primary-900/30 text-primary-300 text-xs font-bold rounded">
                                 Shared
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-gray-500 truncate">
+                          <p className="text-xs text-gray-400 truncate">
                             {vault.itemCount} items • {vault.description || 'No description'}
                           </p>
                         </div>
@@ -220,7 +203,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                 {/* Items section */}
                 {searchResults.items.length > 0 && (
                   <>
-                    <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <div className="px-4 py-2 text-xs font-semibold text-gray-400">
                       Items ({searchResults.items.length})
                     </div>
                     {searchResults.items.map((item, index) => {
@@ -236,7 +219,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                           }`}
                         >
                           <div className="w-8 h-8 rounded-lg bg-gray-800 flex items-center justify-center shrink-0">
-                            <ItemTypeIcon type={item.type} />
+                            <ItemTypeIcon type={item.type} size={16} />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
@@ -245,7 +228,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                                 <Star size={12} className="text-yellow-500 fill-yellow-500 shrink-0" />
                               )}
                             </div>
-                            <p className="text-xs text-gray-500 truncate">
+                            <p className="text-xs text-gray-400 truncate">
                               {getItemSubtext(item)}
                               {item.folder && ` • ${item.folder}`}
                             </p>
@@ -262,18 +245,18 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
           {/* Footer with keyboard shortcuts */}
           {totalResults > 0 && (
             <div className="px-4 py-3 border-t border-gray-800 bg-gray-950/50">
-              <div className="flex items-center justify-between text-xs text-gray-500">
+              <div className="flex items-center justify-between text-xs text-gray-400">
                 <div className="flex items-center gap-4">
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[10px]">↑↓</kbd>
+                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-xs">↑↓</kbd>
                     Navigate
                   </span>
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[10px]">Enter</kbd>
+                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-xs">Enter</kbd>
                     Select
                   </span>
                   <span className="flex items-center gap-1">
-                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-[10px]">Esc</kbd>
+                    <kbd className="px-1.5 py-0.5 bg-gray-800 rounded text-xs">Esc</kbd>
                     Close
                   </span>
                 </div>

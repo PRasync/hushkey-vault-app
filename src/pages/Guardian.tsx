@@ -1,1443 +1,548 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  AlertTriangle, ArrowLeft, Calendar, Check, ChevronRight, Copy, FileText, HardDrive, History, Info,
+  Scan, ShieldAlert, ShieldCheck, Smartphone, X,
+} from "lucide-react";
+import { supabase } from "../supabaseClient";
+import DatabaseService from "../services/database";
+import EncryptionService from "../services/encryption";
+import { analyzePassword } from "../services/passwordAnalyzer";
+import { useAuthStore } from "../stores/auth";
+import { useBackupStore } from "../stores/backupStore";
+import { ask, toast, toastError } from "../stores/feedback";
+import { useGuardianStore } from "../stores/guardianStore";
+import { useItemStore } from "../stores/itemStore";
+import { formatRelativeDate } from "../utils/dateUtils";
+import { ItemTypeIcon, typeBar, typeLabel } from "../components/itemTypes";
+import { FindingsManager } from "../components/FindingsManager";
+import { PasswordGenerator } from "../components/guardian/PasswordGenerator";
+import { ScanDialog, ScanProgress, ScanType } from "../components/guardian/ScanDialogs";
+import { Topic, TOPICS } from "../components/guardian/topics";
+import { Dialog } from "../components/ui/Dialog";
+import { IconButton } from "../components/ui/IconButton";
+import type { Item } from "../../types";
 
-import React, { useState, useMemo, useEffect } from 'react';
-import { supabase } from '../supabaseClient';
-import { useData } from '../../App';
-import { useNavigate } from 'react-router-dom';
-import { useItemStore } from '../stores/itemStore';
-import { useAuthStore } from '../stores/auth';
-import { useGuardianStore } from '../stores/guardianStore';
-import { useBackupStore } from '../stores/backupStore';
-import { analyzePassword } from '../services/passwordAnalyzer';
-import { generatePassword, generateMemorablePassword } from '../services/passwordGenerator';
-import { 
-    RefreshCw, Copy, Check, ShieldAlert, ShieldCheck, Shield, 
-    AlertTriangle, History, HardDrive, Smartphone, Info, 
-    CreditCard, Calendar, FileWarning, Activity, Lock, Users,
-    Globe, Database, Wifi, Server, Key, ArrowLeft, Scan, X,
-    FileText, Image as ImageIcon, Film, Music, Box, Loader2,
-    ChevronRight, ExternalLink, Lightbulb, TrendingDown, TrendingUp,
-    CheckCircle, XCircle, Clock, Eye, Settings
-} from 'lucide-react';
-import { formatRelativeDate } from '../utils/dateUtils';
-import { FindingsManager } from '../components/FindingsManager';
-import { ScanHistory } from '../components/ScanHistory';
-
-// --- Types & Interfaces ---
-
-type KpiId = 'security_score' | 'weak_passwords' | 'reused_passwords' | 'compromised' | 'stale_passwords' | 'expiry' | 'attachments' | 'sessions' | 'backup' | 'vault_health';
-
-interface KpiInfoData {
-    title: string;
-    description: string;
-    bestPractices: string[];
-}
-
-const KPI_INFO: Record<string, KpiInfoData> = {
-    security_score: {
-        title: "Security Score",
-        description: "A calculated metric representing the overall health of your vault based on password complexity, age, and uniqueness.",
-        bestPractices: [
-            "Aim for a score above 85.",
-            "Replace all weak passwords with generated ones.",
-            "Enable 2FA on all supported accounts."
-        ]
-    },
-    weak_passwords: {
-        title: "Weak Passwords",
-        description: "Passwords that are too short (< 12 chars), lack complexity, or are common dictionary words.",
-        bestPractices: [
-            "Use passwords with at least 16 characters.",
-            "Include a mix of uppercase, lowercase, numbers, and symbols.",
-            "Use the built-in Password Generator."
-        ]
-    },
-    reused_passwords: {
-        title: "Reused Passwords",
-        description: "Passwords that are used across multiple different accounts. If one service is breached, all others are vulnerable.",
-        bestPractices: [
-            "Never use the same password twice.",
-            "Use the 'Duplicate' feature to create unique entries if needed, but change the password.",
-            "Prioritize changing banking and email passwords first."
-        ]
-    },
-    compromised: {
-        title: "Compromised Passwords",
-        description: "Credentials found in known data breaches (Dark Web monitoring).",
-        bestPractices: [
-            "Change these passwords IMMEDIATELY.",
-            "Check if the compromised account has 2FA enabled.",
-            "Verify no unauthorized transactions occurred."
-        ]
-    },
-    stale_passwords: {
-        title: "Stale Passwords",
-        description: "Passwords that haven't been changed in over 3-6 months. Regular rotation reduces risk of compromise.",
-        bestPractices: [
-            "Rotate critical passwords (email, banking) every 3 months.",
-            "Change less critical passwords every 6 months.",
-            "Review old accounts to see if you still need them."
-        ]
-    },
-    expiry: {
-        title: "Expiry Reminders",
-        description: "Tracks expiration dates for passwords, credit cards, and ID cards. Get notified 90 days before expiry.",
-        bestPractices: [
-            "Renew documents 3 months before expiry.",
-            "Update the vault entry immediately after receiving the new card/ID.",
-            "Set password expiry intervals for critical accounts."
-        ]
-    },
-    attachments: {
-        title: "Vault Attachments",
-        description: "Analysis of files stored within your secure vault. Shows total size, file count, types, and identifies old/unused files.",
-        bestPractices: [
-            "Delete files you no longer need to save space.",
-            "Review files older than 1 year for relevance.",
-            "Keep file sizes reasonable for faster sync."
-        ]
-    },
-    sessions: {
-        title: "Active Sessions",
-        description: "Devices currently logged into your HushKey Vault account. Monitor and terminate suspicious sessions.",
-        bestPractices: [
-            "Terminate sessions from devices you don't recognize.",
-            "Log out of public or shared computers immediately after use.",
-            "Set a shorter 'Auto-lock' timer in settings."
-        ]
-    },
-    backup: {
-        title: "Backup Health",
-        description: "Status of your vault backups. Regular backups protect against data loss.",
-        bestPractices: [
-            "Create backups every 30 days.",
-            "Use HushKey Backup (.hkb) format for best security.",
-            "Store backups in multiple secure locations.",
-            "Test restore process periodically."
-        ]
-    }
-};
-
-interface ScanOption {
-    id: string;
-    label: string;
-    icon: any;
-    color: string;
-}
-
-// --- Components ---
-
-// 1. Wizard Character (SVG) - Improved
-const GuardianWizard = () => (
-    <div className="fixed bottom-0 left-[-20px] z-0 pointer-events-none select-none opacity-10 md:opacity-25 mix-blend-screen transition-opacity hover:opacity-40 hidden md:block">
-        <svg width="400" height="400" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg" className="animate-float">
-            <style>
-                {`
-                    @keyframes float {
-                        0%, 100% { transform: translateY(0px); }
-                        50% { transform: translateY(-15px); }
-                    }
-                    @keyframes glow {
-                        0%, 100% { opacity: 0.6; filter: blur(20px); }
-                        50% { opacity: 1; filter: blur(25px); }
-                    }
-                    .animate-float { animation: float 6s ease-in-out infinite; }
-                    .wizard-glow { animation: glow 4s infinite alternate; }
-                `}
-            </style>
-            
-            {/* Background Glow */}
-            <circle cx="250" cy="250" r="180" fill="#7c3aed" className="wizard-glow" fillOpacity="0.2" />
-
-            {/* Wizard Robe */}
-            <path d="M150 480 C150 480 180 200 250 150 C320 200 350 480 350 480 Z" fill="#4c1d95" stroke="#6d28d9" strokeWidth="5"/>
-            <path d="M250 150 L200 480 H300 L250 150" fill="#312e81" opacity="0.5"/>
-            
-            {/* Shoulders/Collar */}
-            <path d="M180 220 C180 220 250 180 320 220" stroke="#a78bfa" strokeWidth="4" strokeLinecap="round"/>
-
-            {/* Hood */}
-            <path d="M250 80 C200 80 180 150 180 180 C180 240 220 260 250 280 C280 260 320 240 320 180 C320 150 300 80 250 80 Z" fill="#5b21b6" stroke="#7c3aed" strokeWidth="4"/>
-            
-            {/* Face (Dark Void) */}
-            <ellipse cx="250" cy="190" rx="40" ry="50" fill="#0f172a"/>
-            
-            {/* Eyes */}
-            <circle cx="235" cy="185" r="3" fill="#38bdf8" className="animate-pulse"/>
-            <circle cx="265" cy="185" r="3" fill="#38bdf8" className="animate-pulse"/>
-
-            {/* Staff */}
-            <path d="M380 100 L370 480" stroke="#475569" strokeWidth="6" strokeLinecap="round"/>
-            <path d="M380 100 L380 480" stroke="#94a3b8" strokeWidth="2" strokeOpacity="0.3"/>
-            
-            {/* Orb on Staff */}
-            <circle cx="380" cy="90" r="20" fill="url(#orbGradient)"/>
-            <defs>
-                <radialGradient id="orbGradient" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(380 90) rotate(90) scale(20)">
-                    <stop stopColor="#f0f9ff"/>
-                    <stop offset="0.5" stopColor="#0ea5e9"/>
-                    <stop offset="1" stopColor="#0369a1"/>
-                </radialGradient>
-            </defs>
-            
-            {/* Magical Particles around Orb */}
-            <circle cx="360" cy="70" r="2" fill="#bae6fd" className="animate-pulse" style={{animationDelay: '0.2s'}}/>
-            <circle cx="400" cy="80" r="3" fill="#bae6fd" className="animate-pulse" style={{animationDelay: '0.5s'}}/>
-            <circle cx="370" cy="120" r="2" fill="#bae6fd" className="animate-pulse" style={{animationDelay: '0.8s'}}/>
-
-        </svg>
-    </div>
+// Holds the chart library, which nothing else needs
+const ScanHistory = React.lazy(() =>
+  import("../components/ScanHistory").then((module) => ({ default: module.ScanHistory }))
 );
 
-// 2. Info Modal
-const InfoModal = ({ isOpen, onClose, kpiId }: { isOpen: boolean, onClose: () => void, kpiId: string | null }) => {
-    if (!isOpen || !kpiId) return null;
-    const info = KPI_INFO[kpiId] || { title: "Details", description: "No description available.", bestPractices: [] };
+const DAY = 24 * 60 * 60 * 1000;
+const panelClass = "bg-gray-900 border border-gray-800 rounded-2xl";
+const buttonClass =
+  "min-h-[44px] px-4 rounded-xl font-medium transition-colors bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white";
 
-    return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in" onClick={onClose}>
-            <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm md:max-w-md shadow-2xl overflow-hidden relative" onClick={e => e.stopPropagation()}>
-                {/* Header */}
-                <div className="p-5 border-b border-gray-800 flex justify-between items-start bg-gray-950">
-                    <div className="flex items-center gap-3">
-                        <div className="p-2 bg-primary-900/30 rounded-lg text-primary-400">
-                            <Info size={24} />
-                        </div>
-                        <h3 className="text-xl font-bold text-white">{info.title}</h3>
-                    </div>
-                    <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-                        <X size={20} />
-                    </button>
-                </div>
+const count = (number: number, one: string, many = `${one}s`) => `${number} ${number === 1 ? one : many}`;
 
-                {/* Content */}
-                <div className="p-6 space-y-6">
-                    <div>
-                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Description</h4>
-                        <p className="text-gray-300 text-sm leading-relaxed">
-                            {info.description}
-                        </p>
-                    </div>
+const fileSize = (bytes: number) =>
+  bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-                    <div>
-                        <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                             <Lightbulb size={14} className="text-yellow-500" /> Best Practices
-                        </h4>
-                        <ul className="space-y-3">
-                            {info.bestPractices.map((practice, idx) => (
-                                <li key={idx} className="flex items-start gap-3 text-sm text-gray-400">
-                                    <div className="min-w-[6px] h-[6px] rounded-full bg-primary-500 mt-1.5"></div>
-                                    <span>{practice}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </div>
+/** When a password was set. The item itself also changes for other reasons. */
+const passwordDate = (item: Item) => new Date(item.data.passwordLastModified || item.lastUpdated).getTime();
 
-                {/* Footer */}
-                <div className="p-4 bg-gray-950 border-t border-gray-800">
-                    <button 
-                        onClick={onClose}
-                        className="w-full py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-medium rounded-xl transition-colors"
-                    >
-                        Got it
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-};
+interface Expiring { item: Item; what: string; days: number }
 
-// 3. Linear Vault Content Visualization
-const VaultContentBar = ({ distribution, total }: { distribution: { name: string, value: number, color: string }[], total: number }) => {
-    return (
-        <div className="w-full space-y-3">
-            <div className="flex h-4 w-full rounded-full overflow-hidden bg-gray-800">
-                {distribution.map((item, idx) => (
-                    <div 
-                        key={idx}
-                        style={{ width: `${(item.value / total) * 100}%` }}
-                        className={`h-full ${item.color} transition-all duration-1000 ease-out hover:opacity-80 relative group`}
-                    >
-                         {/* Tooltip */}
-                         <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] py-1 px-2 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap pointer-events-none transition-opacity z-10 border border-gray-700">
-                            {item.name}: {item.value}
-                        </div>
-                    </div>
-                ))}
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {distribution.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5 text-xs text-gray-400">
-                        <div className={`w-2 h-2 rounded-full ${item.color}`}></div>
-                        <span>{item.name}</span>
-                        <span className="text-gray-600 font-mono">({Math.round((item.value/total)*100)}%)</span>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
-};
-
-// 4. Scan Modal
-const ScanModal = ({ isOpen, onClose, onScan }: { isOpen: boolean, onClose: () => void, onScan: (types: string[]) => void }) => {
-    const [selected, setSelected] = useState<string[]>(['security', 'darkweb', 'storage']);
-    
-    if (!isOpen) return null;
-
-    const options: ScanOption[] = [
-        { id: 'security', label: 'Password Security Analysis', icon: Shield, color: 'text-blue-400' },
-        { id: 'darkweb', label: 'Breach Detection (HIBP)', icon: Globe, color: 'text-red-400' },
-        { id: 'storage', label: 'Storage & File Cleanup', icon: HardDrive, color: 'text-green-400' },
-        { id: 'activity', label: 'Unusual Activity Scan', icon: Activity, color: 'text-orange-400' },
-    ];
-
-    const toggle = (id: string) => {
-        setSelected(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
-    };
-
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-             <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col">
-                <div className="p-5 border-b border-gray-800 flex justify-between items-center bg-gray-950/50">
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                        <Scan size={20} className="text-primary-500" /> System Scan
-                    </h3>
-                    <button onClick={onClose}><X size={20} className="text-gray-500 hover:text-white" /></button>
-                </div>
-                <div className="p-5 space-y-4">
-                    <p className="text-sm text-gray-400">Select security modules to scan. Breach detection requires internet connection and may take longer.</p>
-                    <div className="space-y-2">
-                        {options.map(opt => (
-                            <button 
-                                key={opt.id}
-                                onClick={() => toggle(opt.id)}
-                                className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all ${selected.includes(opt.id) ? 'bg-primary-900/20 border-primary-500/50' : 'bg-gray-800/50 border-transparent hover:bg-gray-800'}`}
-                            >
-                                <div className={`p-2 rounded-lg bg-gray-900 ${opt.color}`}>
-                                    <opt.icon size={18} />
-                                </div>
-                                <span className={`flex-1 text-left font-medium ${selected.includes(opt.id) ? 'text-white' : 'text-gray-400'}`}>{opt.label}</span>
-                                {selected.includes(opt.id) && <Check size={16} className="text-primary-500" />}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-                <div className="p-5 border-t border-gray-800 bg-gray-950/50">
-                    <button 
-                        onClick={() => onScan(selected)}
-                        disabled={selected.length === 0}
-                        className="w-full py-3 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-all shadow-lg shadow-primary-900/20"
-                    >
-                        Start Scan
-                    </button>
-                </div>
-             </div>
-        </div>
-    );
-};
-
-// 5. Scanning Overlay
-const ScanningOverlay = ({ progress, status }: { progress: number, status: string }) => (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-gray-950/90 backdrop-blur-md animate-fade-in">
-        <div className="w-24 h-24 relative mb-8">
-            <svg className="animate-spin text-primary-600 w-full h-full" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center font-bold text-white text-lg">
-                {Math.round(progress)}%
-            </div>
-        </div>
-        <h2 className="text-2xl font-bold text-white mb-2">{status}</h2>
-        <p className="text-gray-400">Please wait while we analyze your vault...</p>
-    </div>
-);
-
-
-
-
-
-// 8. KPI Detail View
-const KpiDetailView = ({ id, data, onBack, items }: { id: KpiId, data: any, onBack: () => void, items: any[] }) => {
-    const navigate = useNavigate();
-
-    const renderContent = () => {
-        switch(id) {
-            case 'security_score':
-                return (
-                    <div className="space-y-6">
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="bg-red-900/20 border border-red-500/30 p-4 rounded-xl text-center">
-                                <div className="text-3xl font-bold text-red-400">{data.breakdown.weakCount}</div>
-                                <div className="text-xs text-gray-400 mt-1">Weak</div>
-                            </div>
-                            <div className="bg-yellow-900/20 border border-yellow-500/30 p-4 rounded-xl text-center">
-                                <div className="text-3xl font-bold text-yellow-400">{data.breakdown.mediumCount}</div>
-                                <div className="text-xs text-gray-400 mt-1">Medium</div>
-                            </div>
-                            <div className="bg-green-900/20 border border-green-500/30 p-4 rounded-xl text-center">
-                                <div className="text-3xl font-bold text-green-400">{data.breakdown.strongCount}</div>
-                                <div className="text-xs text-gray-400 mt-1">Strong</div>
-                            </div>
-                        </div>
-                        <div className="bg-gray-800/50 p-4 rounded-xl">
-                            <h4 className="text-sm font-bold text-gray-400 mb-3">Score Breakdown</h4>
-                            <div className="space-y-2 text-sm">
-                                <div className="flex justify-between"><span className="text-gray-400">Total Passwords:</span><span className="text-white font-mono">{data.breakdown.totalPasswords}</span></div>
-                                <div className="flex justify-between"><span className="text-gray-400">Average Strength:</span><span className="text-white font-mono">{data.value}</span></div>
-                                <div className="flex justify-between"><span className="text-gray-400">Weak Passwords:</span><span className="text-red-400 font-mono">{data.breakdown.weakCount}</span></div>
-                                <div className="flex justify-between"><span className="text-gray-400">Reused Passwords:</span><span className="text-orange-400 font-mono">{data.reusedCount || 0}</span></div>
-                            </div>
-                        </div>
-                    </div>
-                );
-            case 'weak_passwords':
-            case 'reused_passwords':
-            case 'stale_passwords':
-            case 'compromised':
-                return (
-                    <div className="space-y-4">
-                        {data.affectedItems && data.affectedItems.length > 0 ? (
-                            data.affectedItems.map((item: any) => (
-                                <div key={item.id} className="bg-gray-800/50 border border-gray-700 p-4 rounded-xl flex items-center justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="p-2 bg-gray-700 rounded-lg text-gray-300">
-                                            {id === 'stale_passwords' ? <History size={20} /> : <Lock size={20} />}
-                                        </div>
-                                        <div>
-                                            <h4 className="font-bold text-white">{item.name}</h4>
-                                            <p className="text-xs text-gray-400">
-                                                {id === 'stale_passwords' && item.monthsOld ? `${item.monthsOld} months old` : item.data?.username || 'No username'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <button 
-                                        onClick={() => navigate(`/items/${item.id}`)}
-                                        className="text-primary-400 hover:text-white text-sm font-medium px-3 py-1.5 bg-gray-900 rounded-lg border border-gray-700 hover:border-primary-500 transition-colors"
-                                    >
-                                        Fix Now
-                                    </button>
-                                </div>
-                            ))
-                        ) : (
-                             <div className="text-center py-10 text-gray-500 bg-gray-900/50 rounded-xl border border-dashed border-gray-800">
-                                <Check size={32} className="mx-auto mb-2 text-green-500" />
-                                <p>No items found requiring attention. Good job!</p>
-                             </div>
-                        )}
-                    </div>
-                );
-            case 'expiry':
-                 return (
-                    <div className="space-y-4">
-                        {data.expiringItems && data.expiringItems.length > 0 ? (
-                            data.expiringItems.map((item: any) => (
-                                <div key={item.id} className="bg-gray-800/50 border border-gray-700 p-4 rounded-xl flex items-center justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="p-2 bg-gray-700 rounded-lg text-orange-400">
-                                            <Calendar size={20} />
-                                        </div>
-                                        <div>
-                                            <h4 className="font-bold text-white">{item.name}</h4>
-                                            <p className="text-xs font-bold">
-                                                <span className={item.isExpired ? 'text-red-500' : 'text-red-400'}>
-                                                    {item.expiryType}: {item.isExpired ? `Expired ${Math.abs(item.daysLeft)} days ago` : `${item.daysLeft} days remaining`}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <button 
-                                        onClick={() => navigate(`/items/${item.id}`)}
-                                        className="text-gray-400 hover:text-white"
-                                    >
-                                        <ChevronRight size={20} />
-                                    </button>
-                                </div>
-                            ))
-                        ) : (
-                            <div className="text-center py-10 text-gray-500">No expiring items.</div>
-                        )}
-                    </div>
-                 );
-            case 'attachments':
-                return (
-                    <div className="space-y-6">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                            {Object.entries(data.fileTypeMap || {}).map(([type, count]: any) => (
-                                <div key={type} className="bg-gray-800 p-3 rounded-xl border border-gray-700 text-center">
-                                    <div className="text-lg font-bold text-white uppercase">{type}</div>
-                                    <div className="text-xs text-gray-500">{count} files</div>
-                                </div>
-                            ))}
-                        </div>
-                        
-                        <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mt-6">Old / Unused Files</h4>
-                        {data.oldFiles && data.oldFiles.length > 0 ? (
-                             data.oldFiles.map((f: any) => (
-                                <div key={f.id} className="flex items-center justify-between p-3 border-b border-gray-800 last:border-0">
-                                    <div className="flex items-center gap-3">
-                                        <FileText size={16} className="text-gray-500" />
-                                        <span className="text-gray-300 text-sm">{f.name}</span>
-                                    </div>
-                                    <span className="text-xs text-gray-600">Stored in {f.parentItemName}</span>
-                                </div>
-                             ))
-                        ) : (
-                            <div className="text-sm text-gray-500">No old files detected.</div>
-                        )}
-                    </div>
-                );
-             case 'sessions':
-                 return (
-                     <div className="space-y-4">
-                         {data.sessions.map((s: any) => (
-                             <div key={s.id} className="flex items-center justify-between p-4 bg-gray-800 rounded-xl">
-                                 <div className="flex items-center gap-4">
-                                     <div className={`p-2 rounded-lg ${s.status.includes('Active') ? 'bg-green-500/10 text-green-500' : 'bg-gray-700 text-gray-400'}`}>
-                                         <Smartphone size={20} />
-                                     </div>
-                                     <div>
-                                         <div className="font-bold text-white">{s.device}</div>
-                                         <div className="text-xs text-gray-400">{s.location} • {s.status}</div>
-                                     </div>
-                                 </div>
-                                 <button 
-                                     onClick={() => data.onTerminate?.(s.id)}
-                                     className="text-red-400 hover:text-red-300 text-xs font-bold uppercase border border-red-500/30 px-3 py-1 rounded-lg transition-colors"
-                                 >
-                                     Revoke
-                                 </button>
-                             </div>
-                         ))}
-                     </div>
-                 )
-             case 'backup':
-                 return (
-                     <div className="space-y-6">
-                         <div className="grid grid-cols-2 gap-4">
-                             <div className="bg-gray-800/50 border border-gray-700 p-4 rounded-xl">
-                                 <div className="text-sm text-gray-400 mb-1">Last Backup</div>
-                                 <div className="text-2xl font-bold text-white">{data.lastBackup}</div>
-                             </div>
-                             <div className="bg-gray-800/50 border border-gray-700 p-4 rounded-xl">
-                                 <div className="text-sm text-gray-400 mb-1">Items Backed Up</div>
-                                 <div className="text-2xl font-bold text-white">{data.itemCount}</div>
-                             </div>
-                         </div>
-                         <div className="bg-gray-800/50 border border-gray-700 p-4 rounded-xl">
-                             <div className="text-sm text-gray-400 mb-1">Total Backups</div>
-                             <div className="text-2xl font-bold text-white">{data.totalBackups}</div>
-                         </div>
-                         <button 
-                             onClick={() => navigate('/settings/backup')}
-                             className="w-full bg-primary-600 hover:bg-primary-700 text-white py-3 rounded-lg font-semibold transition-colors"
-                         >
-                             Manage Backups
-                         </button>
-                     </div>
-                 )
-            default:
-                return <p className="text-gray-500">Details not available for this metric.</p>;
-        }
-    };
-
-    return (
-        <div className="animate-fade-in relative z-10">
-            <button onClick={onBack} className="flex items-center gap-2 text-gray-400 hover:text-white mb-4 md:mb-6 transition-colors group text-sm md:text-base">
-                <ArrowLeft size={18} className="md:w-5 md:h-5 group-hover:-translate-x-1 transition-transform" /> Back to Dashboard
-            </button>
-            
-            <div className="bg-gray-900 border border-gray-800 rounded-2xl p-4 md:p-8">
-                <div className="flex items-start justify-between mb-4 md:mb-8">
-                    <div>
-                        <h2 className="text-xl md:text-3xl font-bold text-white mb-1 md:mb-2">{data.title}</h2>
-                        <p className="text-gray-400 max-w-2xl text-xs md:text-base">{data.description}</p>
-                    </div>
-                    <div className={`text-2xl md:text-4xl font-bold ${data.color || 'text-white'}`}>
-                        {data.value}
-                    </div>
-                </div>
-                
-                <div className="bg-gray-950 rounded-xl border border-gray-800 p-1">
-                    <div className="p-3 md:p-6">
-                         {renderContent()}
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+function readExpiry(item: Item): Omit<Expiring, "item" | "days"> & { date: number } | null {
+  if (item.type === "CARD" && item.data?.expiry) {
+    const [month, year] = item.data.expiry.split("/").map(Number);
+    // Valid until the last day of the month
+    if (month && year) return { what: "Card", date: new Date(2000 + (year % 100), month, 1).getTime() - DAY };
+  }
+  if (item.type === "ID_CARD" && item.data?.validTill) {
+    const date = Date.parse(item.data.validTill);
+    if (!isNaN(date)) return { what: "ID", date };
+  }
+  if (item.data?.password && item.data.passwordExpiryInterval) {
+    return { what: "Password", date: passwordDate(item) + item.data.passwordExpiryInterval * DAY };
+  }
+  return null;
 }
 
+function analyse(items: Item[]) {
+  const withPassword = items.filter((item) => item.data?.password);
+  const results = withPassword.map((item) => ({ item, ...analyzePassword(item.data.password!) }));
+  const groups = new Map<string, Item[]>();
+  for (const item of withPassword) {
+    groups.set(item.data.password!, [...(groups.get(item.data.password!) ?? []), item]);
+  }
+  const types = new Map<string, number>();
+  for (const item of items) types.set(item.type, (types.get(item.type) ?? 0) + 1);
 
-// --- Main Page Component ---
+  return {
+    passwords: withPassword.length,
+    score: results.length ? Math.round(results.reduce((sum, { score }) => sum + score, 0) / results.length) : null,
+    strengths: {
+      weak: results.filter(({ strength }) => strength === "weak").length,
+      medium: results.filter(({ strength }) => strength === "medium").length,
+      strong: results.filter(({ strength }) => strength === "strong").length,
+    },
+    weak: results.filter(({ strength }) => strength === "weak"),
+    reused: [...groups.values()].filter((group) => group.length > 1),
+    old: withPassword.filter((item) => Date.now() - passwordDate(item) > 365 * DAY),
+    expiring: items
+      .flatMap((item): Expiring[] => {
+        const expiry = readExpiry(item);
+        const days = expiry ? Math.ceil((expiry.date - Date.now()) / DAY) : Infinity;
+        return expiry && days < 90 ? [{ item, what: expiry.what, days }] : [];
+      })
+      .sort((a, b) => a.days - b.days),
+    types: [...types].sort((a, b) => b[1] - a[1]),
+  };
+}
+
+const daysText = (days: number) =>
+  days < 0 ? `Ended ${count(-days, "day")} ago` : days === 0 ? "Ends today" : `${count(days, "day")} left`;
+
+// --- Parts ---
+
+type Tone = "bad" | "warn" | "good" | "plain";
+const TONES: Record<Tone, { card: string; icon: string }> = {
+  bad: { card: "border-red-500/60 bg-red-950/40", icon: "text-red-400" },
+  warn: { card: "border-amber-500/50 bg-amber-950/30", icon: "text-amber-400" },
+  good: { card: "border-gray-800 bg-gray-900", icon: "text-green-400" },
+  plain: { card: "border-gray-800 bg-gray-900", icon: "text-gray-300" },
+};
+
+const Card: React.FC<{
+  topic: Topic;
+  value: React.ReactNode;
+  note: string;
+  tone: Tone;
+  icon: React.ElementType;
+  onOpen: () => void;
+  onInfo: () => void;
+}> = ({ topic, value, note, tone, icon: Icon, onOpen, onInfo }) => (
+  <div className={`relative rounded-2xl border transition-colors hover:border-gray-600 ${TONES[tone].card}`}>
+    <button onClick={onOpen} className="w-full h-full p-4 md:p-5 text-left rounded-2xl flex flex-col">
+      <Icon size={22} className={TONES[tone].icon} />
+      <span className="mt-4 text-2xl md:text-3xl font-bold text-white tabular-nums">{value}</span>
+      <span className="text-sm font-medium text-gray-200">{TOPICS[topic].title}</span>
+      <span className="mt-1 text-sm text-gray-400">{note}</span>
+    </button>
+    <IconButton label={`About: ${TOPICS[topic].title}`} className="absolute top-2 right-2" onClick={onInfo}>
+      <Info size={18} />
+    </IconButton>
+  </div>
+);
+
+const ItemRow: React.FC<{ item: Item; note?: React.ReactNode }> = ({ item, note }) => (
+  <Link
+    to={`/items/${item.id}`}
+    className="flex items-center gap-3 p-4 hover:bg-gray-800 transition-colors"
+  >
+    <ItemTypeIcon type={item.type} />
+    <span className="flex-1 min-w-0">
+      <span className="block font-medium text-white break-words">{item.name}</span>
+      <span className="block text-sm text-gray-400 break-words">{note ?? item.data?.username}</span>
+    </span>
+    <ChevronRight size={18} className="text-gray-400 shrink-0" />
+  </Link>
+);
+
+const Rows: React.FC<{ children: React.ReactNode; empty: string }> = ({ children, empty }) =>
+  React.Children.count(children) === 0 ? (
+    <p className="flex items-center gap-2 py-6 text-gray-300">
+      <Check size={20} className="text-green-400 shrink-0" /> {empty}
+    </p>
+  ) : (
+    <div className="border border-gray-800 rounded-xl divide-y divide-gray-800 overflow-hidden">{children}</div>
+  );
+
+// --- Page ---
+
+interface Device { id: string; device_id: string; device_name?: string; last_active?: string }
+interface StoredFile { id: string; name: string; size: number; itemId: string; createdAt: string }
 
 const Guardian: React.FC = () => {
-  const { items: contextItems } = useData();
-  const { items: storeItems, loadItems } = useItemStore();
-  const { user } = useAuthStore();
-  const { isScanning, scanProgress, lastScan, findings, compromisedCount: storeCompromisedCount, breachCheck, error: scanError, startScan, startBreachCheck, fetchLatestScan, fetchFindings } = useGuardianStore();
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
+  const masterKey = useAuthStore((state) => state.masterKey);
+  const deviceId = useAuthStore((state) => state.deviceId);
+  const { items: allItems, loadItems, isLoading } = useItemStore();
+  const {
+    isScanning, scanProgress, lastScan, findings, breachCheck, error: scanError,
+    startScan, startBreachCheck, fetchLatestScan, fetchFindings,
+  } = useGuardianStore();
   const { backupHealth, loadBackupHealth } = useBackupStore();
-  
-  // Load items on mount
-  useEffect(() => {
-    if (user) {
-      loadItems();
-    }
-  }, [user, loadItems]);
-  
-  // Use only real user items from store (IndexedDB/Supabase), not mock data from context
-  const items = storeItems.filter(item => !item.deletedAt);
-  
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'generator'>('dashboard');
-  
-  // Scanning State
-  const [scanModalOpen, setScanModalOpen] = useState(false);
-  const [scanStatus, setScanStatus] = useState('');
-  
-  const lastScanTime = formatRelativeDate(lastScan?.scanDate);
 
-  // Detail View State
-  const [detailViewId, setDetailViewId] = useState<KpiId | null>(null);
-  
-  // Info Modal State
-  const [infoModalId, setInfoModalId] = useState<KpiId | null>(null);
-  
-  // Phase 2 State
-  const [showHistory, setShowHistory] = useState(false);
-  const [showFindings, setShowFindings] = useState(false);
-  const [currentScanId, setCurrentScanId] = useState<string | null>(null);
+  // In the address, so that the Back button of the phone works
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") as Topic | "generator" | null;
+  const open = (next: Topic | "generator") => setParams({ view: next });
 
-  // Generator State
-  const [genType, setGenType] = useState<'random' | 'memorable'>('random');
-  const [length, setLength] = useState(16);
-  const [options, setOptions] = useState({ uppercase: true, numbers: true, symbols: true });
-  const [generatedPass, setGeneratedPass] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [info, setInfo] = useState<Topic | null>(null);
+  const [dialog, setDialog] = useState<"scan" | "history" | "findings" | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [files, setFiles] = useState<StoredFile[]>([]);
 
-  // --- STATS CALCULATION LOGIC ---
-
-  const stats = useMemo(() => {
-      const passwordItems = items.filter(i => i.data?.password && !i.deletedAt);
-      
-      // 1. Password Strength
-      let totalScore = 0;
-      const affectedWeak: any[] = [];
-      const passMap: Record<string, any[]> = {};
-
-      passwordItems.forEach(item => {
-          const pass = item.data.password || '';
-          const analysis = analyzePassword(pass);
-
-          if (analysis.strength === 'weak') {
-              affectedWeak.push(item);
-          }
-          totalScore += analysis.score;
-
-          if (!passMap[pass]) passMap[pass] = [];
-          passMap[pass].push(item);
-      });
-
-      const avgScore = passwordItems.length ? Math.round(totalScore / passwordItems.length) : 100;
-      const reusedGroups = Object.values(passMap).filter(g => g.length > 1);
-      const reusedCount = reusedGroups.length;
-      const reusedItems = reusedGroups.flat();
-
-      // 2. Age Analysis (Stale Passwords)
-      const now = new Date();
-      const threeMonthsAgo = new Date(); threeMonthsAgo.setMonth(now.getMonth() - 3);
-      const sixMonthsAgo = new Date(); sixMonthsAgo.setMonth(now.getMonth() - 6);
-      
-      const staleItems: any[] = [];
-      items.forEach(i => {
-          if (i.data?.password) {
-              const lastModified = i.data.passwordLastModified ? new Date(i.data.passwordLastModified) : new Date(i.lastUpdated);
-              if (lastModified < threeMonthsAgo) {
-                  staleItems.push({ ...i, monthsOld: Math.floor((now.getTime() - lastModified.getTime()) / (1000 * 60 * 60 * 24 * 30)) });
-              }
-          }
-      });
-
-      // 3. Expiry Reminders (Passwords, Cards, ID Card)
-      const expiringItems: any[] = [];
-      items.forEach(i => {
-          let expiryDate: Date | null = null;
-          let expiryType = '';
-          
-          if (i.data?.password && i.data.passwordExpiryInterval && i.data.passwordExpiryInterval > 0) {
-              const lastModified = i.data.passwordLastModified ? new Date(i.data.passwordLastModified) : new Date(i.lastUpdated);
-              expiryDate = new Date(lastModified.getTime() + i.data.passwordExpiryInterval * 24 * 60 * 60 * 1000);
-              expiryType = 'Password';
-          }
-          
-          if (i.type === 'CARD' && i.data.expiry) {
-              const [m, y] = i.data.expiry.split('/');
-              if (m && y) {
-                  expiryDate = new Date(2000 + parseInt(y), parseInt(m) - 1);
-                  expiryType = 'Card';
-              }
-          }
-          
-
-          
-          if (i.type === 'ID_CARD' && i.data.validTill) {
-              if (!isNaN(Date.parse(i.data.validTill))) {
-                  expiryDate = new Date(i.data.validTill);
-                  expiryType = 'ID Card';
-              }
-          }
-          
-          if (expiryDate) {
-              const diffTime = expiryDate.getTime() - now.getTime();
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              if (diffDays < 90) {
-                  expiringItems.push({ ...i, daysLeft: diffDays, expiryType, isExpired: diffDays < 0 });
-              }
-          }
-      });
-
-
-
-      // 5. Distribution - Group by item type
-      const distributionRaw = items.reduce((acc: any, curr) => {
-          const typeName = curr.type || 'Other';
-          acc[typeName] = (acc[typeName] || 0) + 1;
-          return acc;
-      }, {});
-      
-      const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-yellow-500', 'bg-pink-500', 'bg-red-500', 'bg-indigo-500', 'bg-orange-500'];
-      const distData = Object.keys(distributionRaw)
-          .sort((a, b) => distributionRaw[b] - distributionRaw[a]) // Sort by count descending
-          .map((key, idx) => ({ 
-              name: key, 
-              value: distributionRaw[key],
-              color: colors[idx % colors.length]
-          }));
-
-      return {
-          securityScore: avgScore,
-          weakCount: affectedWeak.length,
-          weakItems: affectedWeak,
-          reusedCount,
-          reusedItems,
-          staleItems,
-          staleCount: staleItems.length,
-          expiringItems,
-          distribution: distData,
-          totalItems: items.length,
-          totalPasswordItems: passwordItems.length
-      };
-  }, [items]);
-
-  const [activeSessions, setActiveSessions] = useState<any[]>([]);
-  const [attachmentStats, setAttachmentStats] = useState<any>({
-    totalAttachments: 0,
-    totalAttachSize: 0,
-    fileTypeMap: {},
-    oldFiles: []
-  });
+  const items = useMemo(() => allItems.filter((item) => !item.deletedAt), [allItems]);
+  const stats = useMemo(() => analyse(items), [items]);
+  const leaked = useMemo(
+    () =>
+      findings
+        .filter((finding) => finding.findingType === "compromised" && !finding.resolved)
+        .flatMap((finding) => {
+          const item = items.find(({ id }) => id === finding.itemId);
+          return item ? [{ item, times: finding.details?.breach_count as number | undefined }] : [];
+        }),
+    [findings, items]
+  );
 
   useEffect(() => {
-    const fetchSessions = async () => {
-      if (!user) return;
-      try {
-        const { data, error } = await supabase
-          .from('devices')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('last_seen', { ascending: false });
-        
-        if (error) throw error;
-        
-        const sessions = (data || []).map(d => ({
-          id: d.id,
-          device: d.device_name || 'Unknown Device',
-          location: d.location || 'Unknown',
-          status: getSessionStatus(d.last_seen),
-          lastActive: new Date(d.last_seen)
-        }));
-        
-        setActiveSessions(sessions);
-      } catch (error) {
-        console.error('Failed to fetch sessions:', error);
-      }
-    };
-    
-    fetchSessions();
-  }, [user]);
+    if (!user || !masterKey) return;
+    void loadItems();
+    void fetchLatestScan(user.id);
+    void fetchFindings(user.id);
+    void loadBackupHealth();
+    DatabaseService.getDevices(user.id).then(setDevices, (error) => console.error("Devices:", error));
 
-  useEffect(() => {
-    const fetchAttachments = async () => {
-      if (!user || items.length === 0) return;
-      try {
-        const { data, error } = await supabase
-          .from('file_attachments')
-          .select('id, name_encrypted, size_bytes, mime_type, created_at, item_id')
-          .in('item_id', items.map(i => i.id));
-        
-        if (error) throw error;
-        
-        const attachments = data || [];
-        const totalSize = attachments.reduce((sum, a) => sum + a.size_bytes, 0);
-        const typeMap: Record<string, number> = {};
-        const oneYearAgo = new Date(); oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-        const old: any[] = [];
-        
-        attachments.forEach(a => {
-          const type = a.mime_type.split('/')[0].toUpperCase() || 'OTHER';
-          typeMap[type] = (typeMap[type] || 0) + 1;
-          
-          if (new Date(a.created_at) < oneYearAgo) {
-            const item = items.find(i => i.id === a.item_id);
-            old.push({ id: a.id, name: a.name_encrypted, parentItemName: item?.name || 'Unknown' });
-          }
-        });
-        
-        setAttachmentStats({
-          totalAttachments: attachments.length,
-          totalAttachSize: (totalSize / (1024 * 1024)).toFixed(2),
-          fileTypeMap: typeMap,
-          oldFiles: old
-        });
-      } catch (error) {
-        console.error('Failed to fetch attachments:', error);
-      }
-    };
-    
-    if (items.length > 0) fetchAttachments();
-  }, [user]);
-
-  const getSessionStatus = (lastSeen: string) => formatRelativeDate(lastSeen);
-
-  const handleTerminateSession = async (sessionId: string) => {
-    try {
-      const { error } = await supabase
-        .from('devices')
-        .delete()
-        .eq('id', sessionId);
-      
+    const loadFiles = async () => {
+      // The server returns only the files of this account
+      const { data, error } = await supabase
+        .from("file_attachments")
+        .select("id, item_id, name_encrypted, size_bytes, created_at");
       if (error) throw error;
-      
-      setActiveSessions(prev => prev.filter(s => s.id !== sessionId));
+      setFiles(
+        await Promise.all(
+          (data ?? []).map(async (file) => ({
+            id: file.id,
+            name: await EncryptionService.decrypt(file.name_encrypted, masterKey).catch(() => "Unknown file"),
+            size: file.size_bytes ?? 0,
+            itemId: file.item_id,
+            createdAt: file.created_at,
+          }))
+        )
+      );
+    };
+    loadFiles().catch((error) => console.error("Files:", error));
+  }, [user?.id]);
+
+  const scan = async (types: ScanType[]) => {
+    setDialog(null);
+    if (!user) return;
+    if (types.includes("passwords")) await startScan(user.id, items);
+    if (types.includes("breaches")) await startBreachCheck(user.id, items);
+    if (!useGuardianStore.getState().error) toast("Scan finished");
+  };
+
+  const signOutOthers = async () => {
+    const sure = await ask({
+      title: "Sign out all other devices?",
+      message: "They then need your password and your passphrase again. It can take up to an hour until every device notices.",
+      confirmText: "Sign out others",
+      type: "warning",
+    });
+    if (!sure || !user) return;
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "others" });
+      if (error) throw error;
+      const others = devices.filter((device) => device.device_id !== deviceId);
+      if (others.length > 0) {
+        const removed = await supabase.from("devices").delete().in("id", others.map(({ id }) => id));
+        if (removed.error) throw removed.error;
+      }
+      setDevices(devices.filter((device) => device.device_id === deviceId));
+      toast("The other devices are signed out");
     } catch (error) {
-      console.error('Failed to terminate session:', error);
+      console.error("Sign out others:", error);
+      toastError("That did not work. Check your connection and try again.");
     }
   };
 
-  // Use compromised count from store
-  const compromisedCount = storeCompromisedCount;
-  
-  // Mock External Data
-  const mockData = {
-      compromisedCount,
-      sessions: activeSessions,
-      backup: backupHealth ? {
-          score: backupHealth.status === 'healthy' ? 100 : backupHealth.status === 'warning' ? 70 : 30,
-          last: backupHealth.daysSinceLastBackup === 999 ? 'Never' : `${backupHealth.daysSinceLastBackup}d ago`,
-          status: backupHealth.status === 'healthy' ? 'Healthy' : backupHealth.status === 'warning' ? 'Warning' : 'Critical',
-          itemCount: backupHealth.lastBackupItemCount,
-          totalBackups: backupHealth.totalBackups,
-          recommendation: backupHealth.recommendation
-      } : { score: 0, last: 'Never', status: 'Unknown', itemCount: 0, totalBackups: 0, recommendation: 'Loading...' }
-  };
+  const lastBackup =
+    !backupHealth ? "…"
+    : backupHealth.daysSinceLastBackup === null ? "None"
+    : backupHealth.daysSinceLastBackup === 0 ? "Today"
+    : `${count(backupHealth.daysSinceLastBackup, "day")} old`;
+  const breachText =
+    leaked.length > 0 ? "Change them today"
+    : !breachCheck ? "Not checked yet"
+    : breachCheck.unchecked > 0 ? "Some were not checked"
+    : "None found";
+  const scoreText =
+    stats.score === null ? "Add a password to get a score"
+    : stats.score >= 80 ? "Strong"
+    : stats.score >= 50 ? "Can be better"
+    : "Needs work";
 
-  // --- Handlers ---
+  const dialogs = (
+    <>
+      {isScanning && <ScanProgress percent={scanProgress} />}
+      {dialog === "scan" && <ScanDialog onClose={() => setDialog(null)} onScan={scan} />}
+      {dialog === "history" && user && (
+        <React.Suspense fallback={null}>
+          <ScanHistory userId={user.id} onClose={() => setDialog(null)} />
+        </React.Suspense>
+      )}
+      {dialog === "findings" && user && (
+        <FindingsManager userId={user.id} onClose={() => setDialog(null)} />
+      )}
+      {info && (
+        <Dialog label={TOPICS[info].title} onClose={() => setInfo(null)}>
+          <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex justify-between items-center">
+            <h2 className="text-lg font-bold text-white">{TOPICS[info].title}</h2>
+            <IconButton label="Close" onClick={() => setInfo(null)}><X size={20} /></IconButton>
+          </div>
+          <div className="p-5 space-y-4 text-gray-300">
+            <p>{TOPICS[info].about}</p>
+            <ul className="list-disc pl-5 space-y-2">
+              {TOPICS[info].tips.map((tip) => <li key={tip}>{tip}</li>)}
+            </ul>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
 
-  const handleStartScan = async (types: string[]) => {
-      setScanModalOpen(false);
-      if (!user) return;
-      
-      try {
-          if (types.some(type => type !== 'darkweb')) await startScan(user.id, items);
-          if (types.includes('darkweb')) await startBreachCheck(user.id, items);
-          // lastScanTime is now computed from lastScan
-      } catch (error) {
-          console.error('Scan failed:', error);
-      }
-  };
+  // --- One topic ---
 
-  // Load latest scan on mount
-  useEffect(() => {
-      if (user) {
-          fetchLatestScan(user.id);
-          fetchFindings(user.id);
-          loadBackupHealth();
-      }
-  }, [user, fetchLatestScan, fetchFindings, loadBackupHealth]);
-  
-  // Set current scan ID when lastScan changes
-  useEffect(() => {
-      if (lastScan?.scanId) {
-          setCurrentScanId(lastScan.scanId);
-      }
-  }, [lastScan]);
-
-  // Update scan status based on progress
-  useEffect(() => {
-      if (!isScanning) return;
-
-      const steps = [
-          { pct: 10, text: 'Initializing secure environment...' },
-          { pct: 30, text: 'Analyzing vault items...' },
-          { pct: 60, text: 'Checking against breach databases...' },
-          { pct: 85, text: 'Verifying encryption integrity...' },
-          { pct: 100, text: 'Finalizing report...' }
-      ];
-
-      const currentStep = steps.find(s => s.pct >= scanProgress) || steps[steps.length - 1];
-      setScanStatus(currentStep.text);
-  }, [isScanning, scanProgress]);
-
-  const handleGenerate = () => {
-    if (genType === 'memorable') {
-        setGeneratedPass(generateMemorablePassword());
-    } else {
-        setGeneratedPass(generatePassword(length, options));
-    }
-    setCopied(false);
-  };
-
-  const handleCopy = async () => {
-      if(generatedPass) {
-          try {
-              await navigator.clipboard.writeText(generatedPass);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-          } catch (error) {
-              console.error('Failed to copy to clipboard:', error);
-          }
-      }
-  }
-
-  React.useEffect(() => {
-      try {
-          if(!generatedPass) handleGenerate();
-      } catch (error) {
-          console.error('Failed to generate initial password:', error);
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // --- Render Helpers ---
-
-  const KpiCard = ({ id, title, value, icon: Icon, color, subtext, alert }: any) => {
-    const handleCardClick = (e: React.MouseEvent) => {
-      setDetailViewId(id);
-    };
-    
-    const handleInfoClick = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      setInfoModalId(id as KpiId);
-    };
-    
-    return (
-      <div 
-        onMouseDown={handleCardClick}
-        className={`bg-gray-900 border ${alert ? 'border-red-500/50 bg-red-900/10' : 'border-gray-800'} rounded-2xl p-5 flex flex-col justify-between relative group cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-all`}
-      >
-          <div className="flex justify-between items-start mb-4">
-              <div className={`p-2.5 rounded-xl bg-gray-950/50 ${color} shadow-lg shadow-gray-950/50`}>
-                  <Icon size={22} />
+  if (view && view !== "generator" && view in TOPICS) {
+    const contents: Record<Topic, () => React.ReactNode> = {
+      score: () => (
+        <dl className="border border-gray-800 rounded-xl divide-y divide-gray-800">
+          {[["Strong", stats.strengths.strong], ["Medium", stats.strengths.medium], ["Weak", stats.strengths.weak], ["All passwords", stats.passwords]].map(
+            ([name, number]) => (
+              <div key={name} className="flex justify-between p-4">
+                <dt className="text-gray-300">{name}</dt>
+                <dd className="font-bold text-white tabular-nums">{number}</dd>
               </div>
-              <button 
-                type="button"
-                onMouseDown={handleInfoClick}
-                className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
-                title="View Info"
-              >
-                  <Info size={18} />
-              </button>
+            )
+          )}
+        </dl>
+      ),
+      weak: () => (
+        <Rows empty="No weak passwords.">
+          {stats.weak.map(({ item, issues }) => (
+            <ItemRow key={item.id} item={item} note={issues[0] ?? "Too short or too simple"} />
+          ))}
+        </Rows>
+      ),
+      reused: () =>
+        stats.reused.length === 0 ? <Rows empty="Every password is used once.">{[]}</Rows> : (
+          <div className="space-y-6">
+            {stats.reused.map((group) => (
+              <section key={group[0].id}>
+                <h3 className="mb-2 text-sm font-medium text-gray-300">{count(group.length, "item")} with the same password</h3>
+                <Rows empty="">{group.map((item) => <ItemRow key={item.id} item={item} />)}</Rows>
+              </section>
+            ))}
           </div>
-          <div>
-              <div className="text-3xl font-bold text-white mb-1 tracking-tight">{value}</div>
-              <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">{title}</div>
-              {subtext && <div className="text-xs text-gray-600 mt-2 font-medium">{subtext}</div>}
+        ),
+      leaked: () =>
+        !breachCheck ? (
+          <div className="space-y-4">
+            <p className="text-gray-300">Your passwords were not checked yet.</p>
+            <button className={buttonClass} onClick={() => scan(["breaches"])}>Check now</button>
           </div>
-          {alert && <div className="absolute top-2 md:top-3 right-7 md:right-10 px-1 md:px-1.5 py-0.5 bg-red-500 text-white text-[7px] md:text-[8px] font-bold uppercase rounded-full animate-pulse shadow-lg shadow-red-900/50">Alert</div>}
-          
-          {/* Arrow for Drill-down */}
-          <div className="absolute bottom-1.5 md:bottom-2 right-1.5 md:right-2 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
-             <ChevronRight size={14} className="md:w-4 md:h-4" />
-          </div>
+        ) : (
+          <Rows empty={breachCheck.unchecked > 0 ? "None found so far. Some passwords were not checked." : "None of your passwords was found in a leak."}>
+            {leaked.map(({ item, times }) => (
+              <ItemRow key={item.id} item={item} note={times ? `Seen ${times.toLocaleString()} times in leaks` : "Seen in a leak"} />
+            ))}
+          </Rows>
+        ),
+      old: () => (
+        <Rows empty="All passwords are newer than a year.">
+          {stats.old.map((item) => (
+            <ItemRow key={item.id} item={item} note={`Set ${new Date(passwordDate(item)).toLocaleDateString()}`} />
+          ))}
+        </Rows>
+      ),
+      expiry: () => (
+        <Rows empty="Nothing ends in the next 90 days.">
+          {stats.expiring.map(({ item, what, days }) => (
+            <ItemRow key={item.id} item={item} note={`${what}: ${daysText(days)}`} />
+          ))}
+        </Rows>
+      ),
+      files: () => (
+        <Rows empty="No files yet.">
+          {files.map((file) => {
+            const item = items.find(({ id }) => id === file.itemId);
+            return (
+              <Link key={file.id} to={`/items/${file.itemId}`} className="flex items-center gap-3 p-4 hover:bg-gray-800">
+                <FileText size={20} className="text-blue-400 shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-medium text-white break-words">{file.name}</span>
+                  <span className="block text-sm text-gray-400">
+                    {fileSize(file.size)}{item && `, in ${item.name}`}, added {new Date(file.createdAt).toLocaleDateString()}
+                  </span>
+                </span>
+                <ChevronRight size={18} className="text-gray-400 shrink-0" />
+              </Link>
+            );
+          })}
+        </Rows>
+      ),
+      devices: () => (
+        <div className="space-y-4">
+          <Rows empty="No devices yet.">
+            {devices.map((device) => (
+              <div key={device.id} className="flex items-center gap-3 p-4">
+                <Smartphone size={20} className="text-gray-300 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block font-medium text-white break-words">{device.device_name || "Unknown device"}</span>
+                  <span className="block text-sm text-gray-400">
+                    {device.device_id === deviceId ? "This device" : `Last used: ${formatRelativeDate(device.last_active)}`}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </Rows>
+          <button className={buttonClass} onClick={signOutOthers}>Sign out all other devices</button>
+        </div>
+      ),
+      backup: () => (
+        <div className="space-y-4">
+          <p className="text-gray-300">{backupHealth?.recommendation ?? "Loading…"}</p>
+          {!!backupHealth?.totalBackups && (
+            <p className="text-gray-300">
+              {count(backupHealth.totalBackups, "backup")} so far. The last one has {count(backupHealth.lastBackupItemCount, "item")}.
+            </p>
+          )}
+          <button className={buttonClass} onClick={() => navigate("/settings/backup")}>Open backups</button>
+        </div>
+      ),
+    };
+
+    return (
+      <div className="max-w-3xl mx-auto pb-4">
+        {dialogs}
+        <button onClick={() => navigate(-1)} className="min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
+          <ArrowLeft size={18} /> Guardian
+        </button>
+        <h1 className="mt-2 text-2xl md:text-3xl font-bold text-white">{TOPICS[view].title}</h1>
+        <p className="mt-1 mb-6 text-gray-400">{TOPICS[view].about}</p>
+        {contents[view]()}
       </div>
     );
-  };
-
-  // --- Main Render ---
-
-  if (isScanning) return <ScanningOverlay progress={scanProgress} status={scanStatus} />;
-
-  if (detailViewId) {
-      // Mapping ID to Data
-      let detailData: any = { title: 'Unknown', description: '', value: '' };
-      switch(detailViewId) {
-          case 'security_score':
-              detailData = { 
-                  title: 'Security Score', 
-                  value: `${stats.securityScore}/100`, 
-                  description: 'A weighted score based on password complexity and uniqueness across your vault.', 
-                  color: stats.securityScore > 70 ? 'text-green-500' : 'text-yellow-500', 
-                  affectedItems: [],
-                  reusedCount: stats.reusedCount,
-                  breakdown: {
-                      totalPasswords: stats.totalPasswordItems,
-                      weakCount: stats.weakCount,
-                      mediumCount: stats.totalPasswordItems - stats.weakCount - items.filter(i => {
-                          if (!i.data?.password || i.deletedAt) return false;
-                          const analysis = analyzePassword(i.data.password);
-                          return analysis.strength === 'strong';
-                      }).length,
-                      strongCount: items.filter(i => {
-                          if (!i.data?.password || i.deletedAt) return false;
-                          const analysis = analyzePassword(i.data.password);
-                          return analysis.strength === 'strong';
-                      }).length
-                  }
-              };
-              break;
-          case 'weak_passwords':
-              detailData = { title: 'Weak Passwords', value: stats.weakCount, description: 'Passwords that are short, simple, or lack complexity. Vulnerable to brute-force attacks.', color: 'text-red-500', affectedItems: stats.weakItems };
-              break;
-          case 'reused_passwords':
-              detailData = { title: 'Reused Passwords', value: stats.reusedCount, description: 'Passwords used on multiple accounts. If one site is breached, all these accounts are at risk.', color: 'text-orange-500', affectedItems: stats.reusedItems };
-              break;
-          case 'stale_passwords':
-              detailData = { title: 'Stale Passwords', value: stats.staleCount, description: 'Passwords not updated in over 6 months. Regular rotation reduces risk.', color: 'text-gray-300', affectedItems: stats.staleItems };
-              break;
-          case 'compromised':
-              const compromisedItems = findings.filter(f => f.findingType === 'compromised' && !f.resolved);
-              detailData = { 
-                  title: 'Compromised Passwords', 
-                  value: compromisedItems.length, 
-                  description: 'Passwords found in known data breaches. Change these immediately.', 
-                  color: 'text-red-500', 
-                  affectedItems: compromisedItems.map(f => ({
-                      id: f.itemId,
-                      name: items.find(i => i.id === f.itemId)?.name || `Item ${f.itemId.slice(0, 8)}...`,
-                      breachCount: f.details?.breach_count || 1
-                  }))
-              };
-              break;
-          case 'expiry':
-              detailData = { title: 'Expiring Items', value: stats.expiringItems.length, description: 'Cards and IDs expiring within the next 90 days.', color: 'text-yellow-500', expiringItems: stats.expiringItems };
-              break;
-          case 'attachments':
-              detailData = { title: 'Vault Attachments', value: attachmentStats.totalAttachments, description: 'Overview of stored files and document health.', color: 'text-blue-500', fileTypeMap: attachmentStats.fileTypeMap, oldFiles: attachmentStats.oldFiles };
-              break;
-          case 'sessions':
-              detailData = { title: 'Active Sessions', value: mockData.sessions.length, description: 'Devices currently authorized to access your vault.', color: 'text-green-500', sessions: mockData.sessions, onTerminate: handleTerminateSession };
-              break;
-           case 'backup':
-              detailData = { 
-                  title: 'Backup Health', 
-                  value: mockData.backup.status, 
-                  description: mockData.backup.recommendation,
-                  color: mockData.backup.status === 'Healthy' ? 'text-green-500' : mockData.backup.status === 'Warning' ? 'text-yellow-500' : 'text-red-500',
-                  lastBackup: mockData.backup.last,
-                  itemCount: mockData.backup.itemCount,
-                  totalBackups: mockData.backup.totalBackups
-              };
-              break;
-          default:
-              break;
-      }
-      return <KpiDetailView id={detailViewId} data={detailData} onBack={() => setDetailViewId(null)} items={items} />;
   }
 
+  // --- Overview ---
+
+  const card = (topic: Topic) => ({ topic, onOpen: () => open(topic), onInfo: () => setInfo(topic) });
+  const tab = (chosen: boolean) =>
+    `min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
+
   return (
-    <div className="relative min-h-full pb-20 overflow-x-hidden">
-      <GuardianWizard />
-      <ScanModal isOpen={scanModalOpen} onClose={() => setScanModalOpen(false)} onScan={handleStartScan} />
-      <InfoModal isOpen={!!infoModalId} onClose={() => setInfoModalId(null)} kpiId={infoModalId} />
+    <div className="max-w-7xl mx-auto space-y-6 pb-4">
+      {dialogs}
 
-      <div className="max-w-7xl mx-auto space-y-8 relative z-10">
-        
-        {/* Header */}
-        <div className="space-y-6">
-            {/* Title & Status */}
-            <div className="flex items-start justify-between">
-                <div>
-                    <h2 className="text-3xl md:text-4xl font-bold text-white flex items-center gap-3">
-                        <ShieldCheck className="text-primary-500" size={36} />
-                        Guardian Center
-                    </h2>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                        <div className="flex items-center gap-2 text-gray-400">
-                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-lg shadow-green-500/50"></span>
-                            <span className="font-medium">System Online</span>
-                        </div>
-                        <span className="text-gray-600">•</span>
-                        <span className="text-gray-400">Last scan: <span className="text-white font-medium">{lastScanTime || 'Never'}</span></span>
-                        <button 
-                            onClick={() => setShowHistory(true)}
-                            className="flex items-center gap-1.5 text-primary-400 hover:text-primary-300 transition-colors"
-                        >
-                            <History size={14} />
-                            <span className="text-xs font-medium">View History</span>
-                        </button>
-                    </div>
-                </div>
-                
-                {/* Scan Button */}
-                <button 
-                    onClick={() => setScanModalOpen(true)}
-                    className="group relative px-4 py-2 md:px-6 md:py-3 bg-gradient-to-r from-primary-600 to-primary-500 hover:from-primary-500 hover:to-primary-400 text-white rounded-xl font-bold transition-all shadow-lg shadow-primary-900/30 hover:shadow-primary-900/50 active:scale-95 overflow-hidden text-sm md:text-base"
-                >
-                    <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
-                    <div className="relative flex items-center gap-2">
-                        <Scan size={16} className="md:w-[18px] md:h-[18px] animate-pulse" />
-                        <span className="hidden sm:inline">Scan Vault</span>
-                        <span className="sm:hidden">Scan</span>
-                    </div>
-                </button>
-            </div>
-            
-            {(scanError || (breachCheck && breachCheck.unchecked > 0)) && !isScanning && (
-                <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-yellow-900/20 border border-yellow-900/50 text-yellow-200 text-sm" role="alert">
-                    <span>{scanError || "Some passwords could not be checked for breaches. They may not be safe."}</span>
-                    <button
-                        onClick={() => user && startBreachCheck(user.id, items)}
-                        className="px-3 py-1.5 rounded-lg bg-yellow-600/30 hover:bg-yellow-600/40 font-medium"
-                    >
-                        Check for breaches again
-                    </button>
-                </div>
-            )}
-
-            {/* Tabs & Actions */}
-            <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2 bg-gray-900/50 p-1.5 rounded-xl border border-gray-800">
-                    <button 
-                        onClick={() => setActiveTab('dashboard')}
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'dashboard' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'}`}
-                    >
-                        Overview
-                    </button>
-                    <button 
-                        onClick={() => setActiveTab('generator')}
-                        className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'generator' ? 'bg-gray-800 text-white shadow-lg' : 'text-gray-500 hover:text-gray-300'}`}
-                    >
-                        Generator
-                    </button>
-                    {findings.length > 0 && (
-                        <button 
-                            onClick={() => setShowFindings(true)}
-                            className="relative px-4 py-2 rounded-lg text-sm font-bold bg-orange-600/20 text-orange-400 hover:bg-orange-600/30 transition-all"
-                        >
-                            Findings
-                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center font-bold animate-pulse">
-                                {findings.length}
-                            </span>
-                        </button>
-                    )}
-                </div>
-            </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-white">Guardian</h1>
+          <p className="mt-1 text-sm text-gray-400">
+            {lastScan ? `Last scan: ${formatRelativeDate(lastScan.scanDate)}` : "No scan yet"}
+          </p>
         </div>
-
-        {activeTab === 'dashboard' && (
-            <div className="animate-fade-in grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 auto-rows-fr">
-                
-                {/* 1. Security Score */}
-                <KpiCard 
-                    id="security_score"
-                    title="Security Score"
-                    value={`${stats.securityScore}/100`}
-                    icon={ShieldCheck}
-                    color={stats.securityScore > 70 ? "text-green-500" : "text-yellow-500"}
-                    subtext="Vault health status"
-                />
-
-                {/* 2. Weak Passwords */}
-                <KpiCard 
-                    id="weak_passwords"
-                    title="Weak Passwords"
-                    value={stats.weakCount}
-                    icon={ShieldAlert}
-                    color="text-red-400"
-                    alert={stats.weakCount > 0}
-                    subtext="Action required"
-                />
-
-                {/* 3. Reused Passwords */}
-                <KpiCard 
-                    id="reused_passwords"
-                    title="Reused Passwords"
-                    value={stats.reusedCount}
-                    icon={Copy}
-                    color="text-orange-400"
-                    alert={stats.reusedCount > 0}
-                    subtext={`${stats.reusedItems.length} accounts at risk`}
-                />
-
-                {/* 4. Compromised */}
-                <KpiCard 
-                    id="compromised"
-                    title="Compromised"
-                    value={compromisedCount}
-                    icon={AlertTriangle}
-                    color="text-red-500"
-                    alert={compromisedCount > 0}
-                    subtext={compromisedCount > 0 ? "Immediate action required"
-                        : !breachCheck ? "Not checked yet"
-                        : breachCheck.unchecked > 0 ? "Some passwords were not checked"
-                        : "No breaches detected"}
-                />
-
-                {/* 5. Vault Distribution - Spans 2 cols */}
-                <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 col-span-1 md:col-span-2 flex flex-col justify-center relative group">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                             <Database size={16} /> Vault Content
-                        </h3>
-                        <span className="text-xs text-gray-500 font-mono">{stats.totalItems} Items</span>
-                    </div>
-                    <VaultContentBar distribution={stats.distribution} total={stats.totalItems} />
-                </div>
-
-                {/* 6. Expiry Reminders - Spans 2 cols */}
-                <div 
-                    onMouseDown={() => setDetailViewId('expiry')}
-                    className="bg-gray-900 border border-gray-800 rounded-2xl p-6 col-span-1 md:col-span-2 cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-colors group relative"
-                >
-                    <div className="flex justify-between items-center mb-4">
-                         <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                             <Calendar size={16} /> Expiry Reminders
-                        </h3>
-                         <button 
-                            type="button"
-                            onMouseDown={(e) => { 
-                              e.stopPropagation(); 
-                              setInfoModalId('expiry'); 
-                            }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
-                         >
-                             <Info size={16} />
-                         </button>
-                    </div>
-                    <div className="flex gap-4 overflow-x-auto pb-2 custom-scrollbar">
-                         {stats.expiringItems.length > 0 ? (
-                             stats.expiringItems.map(item => (
-                                 <div key={item.id} className="min-w-[160px] bg-gray-800/50 p-3 rounded-xl border border-gray-800">
-                                     <div className={`text-xs font-bold mb-1 ${item.isExpired ? 'text-red-500' : 'text-orange-400'}`}>
-                                         {item.isExpired ? `Expired ${Math.abs(item.daysLeft)}d ago` : `${item.daysLeft} days left`}
-                                     </div>
-                                     <div className="font-bold text-white text-sm truncate">{item.name}</div>
-                                     <div className="text-[10px] text-gray-500 mt-1">{item.expiryType}</div>
-                                 </div>
-                             ))
-                         ) : (
-                             <div className="w-full py-4 text-center text-gray-500 text-sm flex items-center justify-center gap-2">
-                                 <Check size={16} className="text-green-500" /> All items valid.
-                             </div>
-                         )}
-                    </div>
-                     <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
-                        <ChevronRight size={20} />
-                    </div>
-                </div>
-
-                 {/* 7. Stale Passwords */}
-                 <KpiCard 
-                    id="stale_passwords"
-                    title="Stale Passwords"
-                    value={stats.staleCount}
-                    icon={History}
-                    color="text-gray-400"
-                    subtext="Unchanged > 6 months"
-                />
-
-                {/* 8. Attachments */}
-                 <div 
-                    onMouseDown={() => {
-                      setDetailViewId('attachments');
-                    }}
-                    className="bg-gray-900 border border-gray-800 rounded-2xl p-5 cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-colors group relative"
-                >
-                     <div className="flex justify-between items-start mb-4">
-                        <div className="p-2.5 rounded-xl bg-gray-950/50 text-blue-400 shadow-lg">
-                            <FileText size={22} />
-                        </div>
-                         <button 
-                            type="button"
-                            onMouseDown={(e) => { 
-                              e.stopPropagation(); 
-                              setInfoModalId('attachments'); 
-                            }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
-                         >
-                             <Info size={18} />
-                         </button>
-                    </div>
-                    <div>
-                        <div className="text-3xl font-bold text-white mb-1">{attachmentStats.totalAttachSize} <span className="text-lg text-gray-500 font-medium">MB</span></div>
-                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Attachments</div>
-                        <div className="text-xs text-gray-600 mt-2 font-medium">{attachmentStats.totalAttachments} Files Stored</div>
-                    </div>
-                    <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
-                        <ChevronRight size={20} />
-                    </div>
-                </div>
-
-                {/* 9. Active Sessions - Spans 1 col */}
-                 <KpiCard 
-                    id="sessions"
-                    title="Active Sessions"
-                    value={mockData.sessions.length}
-                    icon={Smartphone}
-                    color="text-indigo-400"
-                    subtext={mockData.sessions[0]?.device || 'No active sessions'}
-                />
-
-                 {/* 10. Backup - Spans 1 col */}
-                 <div 
-                    onMouseDown={() => {
-                      setDetailViewId('backup');
-                    }}
-                    className={`bg-gray-900 border rounded-2xl p-5 cursor-pointer hover:border-gray-700 hover:bg-gray-850 transition-colors group relative ${
-                        mockData.backup.status === 'Critical' ? 'border-red-500/50 bg-red-900/10' : 
-                        mockData.backup.status === 'Warning' ? 'border-yellow-500/50 bg-yellow-900/10' : 
-                        'border-gray-800'
-                    }`}
-                >
-                     <div className="flex justify-between items-start mb-4">
-                        <div className={`p-2.5 rounded-xl bg-gray-950/50 shadow-lg ${
-                            mockData.backup.status === 'Healthy' ? 'text-green-400' :
-                            mockData.backup.status === 'Warning' ? 'text-yellow-400' :
-                            'text-red-400'
-                        }`}>
-                            <HardDrive size={22} />
-                        </div>
-                        <button 
-                            type="button"
-                            onMouseDown={(e) => { 
-                              e.stopPropagation(); 
-                              setInfoModalId('backup'); 
-                            }}
-                            className="text-gray-600 hover:text-white transition-colors p-1 z-[20] relative cursor-pointer"
-                         >
-                             <Info size={18} />
-                         </button>
-                    </div>
-                     <div>
-                        <div className="text-3xl font-bold text-white mb-1 flex items-center gap-2">
-                            {mockData.backup.status}
-                        </div>
-                        <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">Backup Health</div>
-                         <div className="text-xs text-gray-600 mt-2 font-medium">Last: {mockData.backup.last}</div>
-                    </div>
-                    {(mockData.backup.status === 'Critical' || mockData.backup.status === 'Warning') && (
-                        <div className="absolute top-2 right-10 px-1.5 py-0.5 bg-red-500 text-white text-[8px] font-bold uppercase rounded-full animate-pulse shadow-lg shadow-red-900/50">Alert</div>
-                    )}
-                    <div className="absolute bottom-4 right-4 text-gray-700 group-hover:text-primary-400 opacity-50 group-hover:opacity-100 transition-all">
-                        <ChevronRight size={20} />
-                    </div>
-                </div>
-
-                 {/* 11. Orphaned / Unused Items (Mock) */}
-                 <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5 col-span-1 md:col-span-2 lg:col-span-4 flex items-center justify-between relative z-10">
-                     <div className="flex items-center gap-4">
-                         <div className="p-3 bg-gray-800 rounded-xl text-gray-400">
-                             <Box size={24} />
-                         </div>
-                         <div>
-                             <div className="font-bold text-white">Vault Hygiene Check</div>
-                             <div className="text-xs text-gray-500">0 orphaned items found. Your vault is clean.</div>
-                         </div>
-                     </div>
-                     <button className="text-sm font-bold text-primary-400 hover:text-white transition-colors">Run Cleanup</button>
-                 </div>
-
-            </div>
-        )}
-
-        {activeTab === 'generator' && (
-          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 md:p-10 max-w-2xl mx-auto animate-fade-in mt-10 relative z-10">
-              {/* Output Display */}
-              <div className="bg-gray-950 border border-gray-800 rounded-xl p-4 md:p-6 mb-8 flex items-center justify-between group">
-                  <div className="text-xl md:text-3xl font-mono text-white break-all">{generatedPass}</div>
-                  <div className="flex items-center gap-2 pl-4">
-                      <button onClick={handleGenerate} className="p-2 text-gray-400 hover:text-white transition-colors"><RefreshCw size={24}/></button>
-                      <button onClick={handleCopy} className={`p-2 transition-colors ${copied ? 'text-green-500' : 'text-gray-400 hover:text-white'}`}>
-                          {copied ? <Check size={24} /> : <Copy size={24}/>}
-                      </button>
-                  </div>
-              </div>
-
-              {/* Controls */}
-              <div className="space-y-6">
-                  {/* Type Toggle */}
-                  <div className="grid grid-cols-2 gap-4">
-                      <button 
-                        onClick={() => {setGenType('random'); handleGenerate()}} 
-                        className={`p-3 rounded-xl border font-medium transition-all ${genType === 'random' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
-                      >
-                          Random
-                      </button>
-                      <button 
-                         onClick={() => {setGenType('memorable'); handleGenerate()}} 
-                         className={`p-3 rounded-xl border font-medium transition-all ${genType === 'memorable' ? 'bg-primary-600 border-primary-500 text-white' : 'bg-gray-800 border-gray-700 text-gray-400'}`}
-                       >
-                          Memorable
-                      </button>
-                  </div>
-
-                  {genType === 'random' && (
-                      <>
-                        <div>
-                            <div className="flex justify-between mb-2">
-                                <label className="text-gray-400 text-sm">Length</label>
-                                <span className="text-white font-mono">{length}</span>
-                            </div>
-                            <input 
-                                type="range" 
-                                min="8" 
-                                max="64" 
-                                value={length} 
-                                onChange={(e) => setLength(parseInt(e.target.value))}
-                                className="w-full h-2 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-primary-500"
-                            />
-                        </div>
-
-                        <div className="flex flex-wrap gap-3">
-                            {Object.entries(options).map(([key, val]) => (
-                                <button 
-                                    key={key}
-                                    onClick={() => setOptions(o => ({...o, [key]: !val}))}
-                                    className={`px-4 py-2 rounded-lg text-sm border capitalize transition-all ${val ? 'bg-primary-900/30 border-primary-500 text-primary-200' : 'bg-gray-800 border-gray-700 text-gray-500'}`}
-                                >
-                                    {key}
-                                </button>
-                            ))}
-                        </div>
-                      </>
-                  )}
-              </div>
-              
-              <button 
-                onClick={handleGenerate}
-                className="w-full mt-8 bg-gray-800 hover:bg-gray-700 text-white font-medium py-3 rounded-xl transition-colors"
-              >
-                  Regenerate
-              </button>
-          </div>
-      )}
-
+        <button
+          onClick={() => setDialog("scan")}
+          className="min-h-[44px] px-5 rounded-xl font-medium inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white transition-colors"
+        >
+          <Scan size={18} /> Scan
+        </button>
       </div>
-      
-      {/* Phase 2 Modals */}
-      {showHistory && (
-        <ScanHistory 
-          userId={user?.id || ''}
-          onClose={() => setShowHistory(false)}
-        />
+
+      {(scanError || (breachCheck && breachCheck.unchecked > 0)) && !isScanning && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-amber-950/40 border border-amber-500/50 text-amber-200 text-sm">
+          <span>{scanError || "Some passwords could not be checked for leaks. They may not be safe."}</span>
+          <button onClick={() => scan(["breaches"])} className={buttonClass}>Check again</button>
+        </div>
       )}
-      
-      {showFindings && (
-        <FindingsManager 
-          userId={user?.id || ''}
-          scanId={currentScanId || undefined}
-          onClose={() => setShowFindings(false)}
-        />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex gap-1 p-1 rounded-xl bg-gray-900 border border-gray-800" role="group" aria-label="Guardian">
+          <button aria-pressed={!view} onClick={() => setParams({})} className={tab(!view)}>Overview</button>
+          <button aria-pressed={view === "generator"} onClick={() => open("generator")} className={tab(view === "generator")}>Generator</button>
+        </div>
+        {lastScan && !view && (
+          <>
+            <button onClick={() => setDialog("history")} className={tab(false)}>Scan history</button>
+            {findings.length > 0 && (
+              <button onClick={() => setDialog("findings")} className={tab(false)}>Findings ({findings.length})</button>
+            )}
+          </>
+        )}
+      </div>
+
+      {view === "generator" ? (
+        <PasswordGenerator />
+      ) : isLoading && items.length === 0 ? (
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4" aria-label="Loading">
+          {Array.from({ length: 4 }, (_, i) => <div key={i} className={`h-40 animate-pulse ${panelClass}`} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+          <Card {...card("score")} icon={ShieldCheck} note={scoreText}
+            value={stats.score === null ? "–" : <>{stats.score}<span className="text-base font-medium text-gray-400"> / 100</span></>}
+            tone={stats.score === null ? "plain" : stats.score >= 80 ? "good" : "warn"} />
+          <Card {...card("weak")} icon={ShieldAlert} value={stats.weak.length}
+            note={stats.weak.length ? "Open to fix them" : "None"} tone={stats.weak.length ? "bad" : "good"} />
+          <Card {...card("reused")} icon={Copy} value={stats.reused.length}
+            note={stats.reused.length ? `On ${count(stats.reused.flat().length, "item")}` : "None"} tone={stats.reused.length ? "bad" : "good"} />
+          <Card {...card("leaked")} icon={AlertTriangle} value={breachCheck ? leaked.length : "–"}
+            note={breachText} tone={leaked.length ? "bad" : breachCheck?.unchecked === 0 ? "good" : "plain"} />
+
+          <section className={`col-span-2 p-4 md:p-5 ${panelClass}`}>
+            <h2 className="flex justify-between mb-4 text-sm font-medium text-gray-200">
+              In your vault <span className="text-gray-400">{count(items.length, "item")}</span>
+            </h2>
+            {items.length === 0 ? (
+              <p className="text-sm text-gray-400">Add your first item to see it here.</p>
+            ) : (
+              <>
+                <div className="flex gap-0.5 h-3 rounded-full overflow-hidden" aria-hidden="true">
+                  {stats.types.map(([type, number]) => (
+                    <div key={type} className={typeBar(type)} style={{ flexGrow: number }} />
+                  ))}
+                </div>
+                <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-gray-300">
+                  {stats.types.map(([type, number]) => (
+                    <li key={type} className="flex items-center gap-1.5">
+                      <span className={`w-2.5 h-2.5 rounded-sm ${typeBar(type)}`} aria-hidden="true" />
+                      {typeLabel(type)} <span className="text-gray-400 tabular-nums">{number}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <section className={`col-span-2 relative ${panelClass}`}>
+            <button onClick={() => open("expiry")} className="w-full h-full p-4 md:p-5 text-left rounded-2xl hover:bg-gray-850 transition-colors flex flex-col">
+              <span className="flex items-center gap-2 text-sm font-medium text-gray-200">
+                <Calendar size={18} className="text-gray-300" /> {TOPICS.expiry.title}
+              </span>
+              {stats.expiring.length === 0 ? (
+                <span className="mt-4 text-sm text-gray-400">Nothing ends in the next 90 days</span>
+              ) : (
+                <span className="mt-3 w-full space-y-1.5">
+                  {stats.expiring.slice(0, 3).map(({ item, days }) => (
+                    <span key={item.id} className="flex justify-between gap-4 text-sm">
+                      <span className="text-white truncate">{item.name}</span>
+                      <span className={`shrink-0 ${days < 0 ? "text-red-400" : "text-amber-400"}`}>{daysText(days)}</span>
+                    </span>
+                  ))}
+                  {stats.expiring.length > 3 && (
+                    <span className="block text-sm text-gray-400">and {stats.expiring.length - 3} more</span>
+                  )}
+                </span>
+              )}
+            </button>
+            <IconButton label={`About: ${TOPICS.expiry.title}`} className="absolute top-2 right-2" onClick={() => setInfo("expiry")}>
+              <Info size={18} />
+            </IconButton>
+          </section>
+
+          <Card {...card("backup")} icon={HardDrive} value={lastBackup}
+            note={backupHealth?.status === "healthy" ? "Up to date" : backupHealth ? "Make a new backup" : "Loading"}
+            tone={!backupHealth ? "plain" : backupHealth.status === "healthy" ? "good" : backupHealth.status === "warning" ? "warn" : "bad"} />
+          <Card {...card("devices")} icon={Smartphone} value={devices.length} note="Opened your vault" tone="plain" />
+          <Card {...card("files")} icon={FileText} value={files.length}
+            note={files.length ? fileSize(files.reduce((sum, file) => sum + file.size, 0)) : "No files"} tone="plain" />
+          <Card {...card("old")} icon={History} value={stats.old.length} note={stats.old.length ? "Only worth a look" : "None"} tone="plain" />
+        </div>
       )}
     </div>
   );

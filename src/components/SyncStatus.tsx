@@ -5,16 +5,12 @@ import { useVaultStore } from '../stores/vaultStore';
 const SyncStatus: React.FC = () => {
   const { isOnline } = useVaultStore();
   const [syncStatus, setSyncStatus] = useState({ pending: 0, failed: 0, syncing: false });
-  const [lastSync, setLastSync] = useState<Date | null>(null);
 
   useEffect(() => {
     const updateStatus = async () => {
       const { default: SyncService } = await import('../services/syncService');
       const status = await SyncService.getSyncStatus();
       setSyncStatus(status);
-      if (status.pending === 0 && !status.syncing && isOnline) {
-        setLastSync(new Date());
-      }
     };
 
     updateStatus();
@@ -28,26 +24,26 @@ const SyncStatus: React.FC = () => {
       // Import vault store to trigger full sync
       const { useVaultStore } = await import('../stores/vaultStore');
       await useVaultStore.getState().syncWithServer();
-      setLastSync(new Date());
     } catch (error) {
       console.error('Force sync failed:', error);
     }
   };
 
+  const boxClass = "flex items-center gap-2 px-3 h-9 border rounded-lg text-xs whitespace-nowrap";
+
   if (!isOnline) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 bg-yellow-900/20 border border-yellow-500/30 rounded-lg text-yellow-400 text-xs">
-        <CloudOff size={14} />
-        <span>Offline{syncStatus.pending > 0 && ` (${syncStatus.pending} queued)`}</span>
+      <div role="status" className={`${boxClass} bg-yellow-900/20 border-yellow-500/30 text-yellow-400`}>
+        <CloudOff size={16} />
+        Offline{syncStatus.pending > 0 && `, ${syncStatus.pending} waiting`}
       </div>
     );
   }
 
   if (syncStatus.syncing) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-900/20 border border-blue-500/30 rounded-lg text-blue-400 text-xs">
-        <RefreshCw size={14} className="animate-spin" />
-        <span>Syncing{syncStatus.pending > 0 && ` (${syncStatus.pending})`}...</span>
+      <div className={`${boxClass} bg-blue-900/20 border-blue-500/30 text-blue-400`}>
+        <RefreshCw size={16} className="animate-spin" /> Syncing
       </div>
     );
   }
@@ -56,22 +52,18 @@ const SyncStatus: React.FC = () => {
     return (
       <button
         onClick={handleForceSync}
-        className="flex items-center gap-2 px-3 py-1.5 bg-orange-900/20 border border-orange-500/30 rounded-lg text-orange-400 text-xs hover:bg-orange-900/30 transition-colors"
+        className={`tap ${boxClass} bg-orange-900/20 border-orange-500/30 text-orange-400 hover:bg-orange-900/40 transition-colors`}
       >
-        <AlertCircle size={14} />
-        <span>
-          {syncStatus.failed > 0
-            ? `${syncStatus.pending} not synced · Retry`
-            : `${syncStatus.pending} pending`}
-        </span>
+        <AlertCircle size={16} />
+        {syncStatus.failed > 0 ? `${syncStatus.pending} not synced. Retry` : `${syncStatus.pending} waiting`}
       </button>
     );
   }
 
+  // All is well: on a phone the icon is enough
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 bg-green-900/20 border border-green-500/30 rounded-lg text-green-400 text-xs">
-      <Cloud size={14} />
-      <span>Synced</span>
+    <div className="flex items-center gap-2 text-xs text-green-400" title="Synced">
+      <Cloud size={18} /> <span className="sr-only md:not-sr-only">Synced</span>
     </div>
   );
 };

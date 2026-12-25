@@ -57,12 +57,12 @@ export const PinPad: React.FC<PinPadProps> = ({
     <div className="flex flex-col items-center gap-6 w-full">
       <div className={`flex gap-3 h-8 items-center ${error ? "animate-shake" : ""}`}>
         {busy ? (
-          <Loader2 size={22} className="animate-spin text-primary-500" />
+          <Loader2 size={22} className="animate-spin text-primary-400" />
         ) : (
           Array.from({ length: PIN_LENGTH }, (_, i) => (
             <div
               key={i}
-              className={`w-3 h-3 rounded-full transition-all duration-200 ${
+              className={`w-3 h-3 rounded-full transition duration-200 ${
                 error ? "bg-red-500" : i < pin.length ? "bg-primary-500 scale-110" : "bg-gray-700"
               }`}
             />

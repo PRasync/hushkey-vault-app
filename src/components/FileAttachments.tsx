@@ -6,7 +6,6 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import {
-  Upload,
   Download,
   Eye,
   Trash2,
@@ -22,6 +21,7 @@ import AttachmentsService, {
 } from "../services/attachmentsService";
 import { useAuthStore } from "../stores/auth";
 import { ItemType } from "../../types";
+import { Dialog } from "./ui/Dialog";
 
 interface FileAttachmentsProps {
   itemId: string;
@@ -50,6 +50,11 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
     null
   );
   const [viewingFile, setViewingFile] = useState<string | null>(null);
+  const closePreview = () => {
+    if (viewingFile) URL.revokeObjectURL(viewingFile);
+    setViewingFile(null);
+    setViewingMimeType(null);
+  };
   const [viewingMimeType, setViewingMimeType] = useState<string | null>(null);
   const [showDownloadWarning, setShowDownloadWarning] = useState<string | null>(
     null
@@ -80,7 +85,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       setError(null);
 
       if (!AttachmentsService.isFileTypeAllowed(file.type)) {
-        setError("File type not allowed");
+        setError("This type of file cannot be added");
         return;
       }
 
@@ -175,18 +180,19 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <h3 className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
-          ATTACHMENTS
-        </h3>
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-          className={`p-1.5 hover:bg-gray-800 rounded text-primary-400 disabled:opacity-50  ${isEditing ? "" : "hidden"
-            }`}
-          title="Add files"
-        >
-          <Plus className={`w-4 h-4`} />
-        </button>
+        <h2 className="font-bold text-white">Attachments</h2>
+        {isEditing && (
+          <button
+            type="button"
+            aria-label="Add files"
+            title="Add files"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="tap p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 disabled:opacity-50"
+          >
+            <Plus size={20} />
+          </button>
+        )}
       </div>
       <input
         ref={fileInputRef}
@@ -212,7 +218,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
           </div>
           <div className="w-full bg-gray-700 rounded-full h-2">
             <div
-              className="bg-violet-600 h-2 rounded-full transition-all"
+              className="bg-primary-500 h-2 rounded-full"
               style={{ width: `${uploadProgress.percentage}%` }}
             />
           </div>
@@ -229,7 +235,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
               <File className="w-5 h-5 text-gray-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-gray-200 truncate">{file.name}</p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-400">
                   {(file.size / 1024).toFixed(1)} KB
                 </p>
               </div>
@@ -239,27 +245,27 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 (file.mimeType.startsWith("image/") ||
                   file.mimeType === "application/pdf" ||
                   file.mimeType === "text/plain") && (
-                  <button
+                  <button type="button" aria-label={`View ${file.name}`}
                     onClick={() => handleView(file.id, file.mimeType)}
-                    className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+                    className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                     title="View"
                   >
                     <Eye className="w-4 h-4 text-gray-400" />
                   </button>
                 )}
               {!isEditing && (
-                <button
+                <button type="button" aria-label={`Download ${file.name}`}
                   onClick={() => handleDownload(file.id, file.name)}
-                  className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+                  className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                   title="Download"
                 >
                   <Download className="w-4 h-4 text-gray-400" />
                 </button>
               )}
               {isEditing && (
-                <button
+                <button type="button" aria-label={`Delete ${file.name}`}
                   onClick={() => stageDelete(file.id)}
-                  className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+                  className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
                   title="Delete"
                 >
                   <Trash2 className="w-4 h-4 text-red-400" />
@@ -282,9 +288,9 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 <p className="text-xs text-red-400/60">Will be deleted on save</p>
               </div>
             </div>
-            <button
+            <button type="button" aria-label={`Keep ${file.name}`}
               onClick={() => unstageDelete(file.id)}
-              className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
+              className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
               title="Undo delete"
             >
               <Undo2 className="w-4 h-4 text-gray-400" />
@@ -293,90 +299,82 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
         ))}
 
         {attachments.length === 0 && !isEditing && (
-          <div className="text-center py-2 text-gray-500 text-sm">
-            No attachments
+          <div className="text-center py-2 text-gray-400 text-sm">
+            No files
           </div>
         )}
       </div>
 
       {viewingFile && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-auto">
-            <div className="flex items-center justify-between p-4 border-b border-gray-800">
-              <h3 className="text-lg font-medium text-white">File Preview</h3>
-              <button
-                onClick={() => {
-                  URL.revokeObjectURL(viewingFile);
-                  setViewingFile(null);
-                  setViewingMimeType(null);
-                }}
-                className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
-              >
-                <X className="w-5 h-5 text-gray-400" />
-              </button>
-            </div>
-            <div className="p-4">
-              {viewingMimeType?.startsWith("image/") ? (
-                <img
-                  src={viewingFile}
-                  alt="File preview"
-                  className="w-full h-auto max-h-[70vh] object-contain rounded-lg"
-                />
-              ) : viewingMimeType === "text/plain" ? (
-                <iframe
-                  src={viewingFile}
-                  className="w-full h-[70vh] rounded-lg bg-white"
-                  sandbox="allow-same-origin"
-                  title="File preview"
-                />
-              ) : viewingMimeType === "application/pdf" ? (
-                <iframe
-                  src={viewingFile}
-                  className="w-full h-[70vh] rounded-lg bg-white"
-                  sandbox="allow-same-origin"
-                  title="PDF preview"
-                />
-              ) : (
-                <div className="flex items-center justify-center h-[70vh] text-gray-400">
-                  <p>Cannot render this file type</p>
-                </div>
-              )}
-            </div>
+        <Dialog label="File Preview" onClose={closePreview} className="max-w-4xl">
+          <div className="flex items-center justify-between p-4 border-b border-gray-800">
+            <h3 className="text-lg font-medium text-white">File Preview</h3>
+            <button type="button" aria-label="Close"
+              onClick={closePreview}
+              className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
+            >
+              <X className="w-5 h-5 text-gray-400" />
+            </button>
           </div>
-        </div>
+          <div className="p-4">
+            {viewingMimeType?.startsWith("image/") ? (
+              <img
+                src={viewingFile}
+                alt="File preview"
+                className="w-full h-auto max-h-[70vh] object-contain rounded-lg"
+              />
+            ) : viewingMimeType === "text/plain" ? (
+              <iframe
+                src={viewingFile}
+                className="w-full h-[70vh] rounded-lg bg-white"
+                sandbox="allow-same-origin"
+                title="File preview"
+              />
+            ) : viewingMimeType === "application/pdf" ? (
+              <iframe
+                src={viewingFile}
+                className="w-full h-[70vh] rounded-lg bg-white"
+                sandbox="allow-same-origin"
+                title="PDF preview"
+              />
+            ) : (
+              <div className="flex items-center justify-center h-[70vh] text-gray-400">
+                <p>Cannot render this file type</p>
+              </div>
+            )}
+          </div>
+        </Dialog>
       )}
 
       {showDownloadWarning && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-900 rounded-lg max-w-md w-full p-6">
-            <div className="flex items-start gap-4">
-              <AlertTriangle className="w-6 h-6 text-amber-500 flex-shrink-0 mt-1" />
-              <div className="flex-1">
-                <h3 className="text-lg font-medium text-white mb-2">
-                  Security Warning
-                </h3>
-                <p className="text-sm text-gray-400 mb-4">
-                  Downloading this file will save it unprotected on your device.
-                  Make sure you're in a secure location.
-                </p>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => performDownload(showDownloadWarning)}
-                    className="flex-1 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors"
-                  >
-                    Download Anyway
-                  </button>
-                  <button
-                    onClick={() => setShowDownloadWarning(null)}
-                    className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
+        <Dialog label="Security Warning" onClose={() => setShowDownloadWarning(null)} className="max-w-md p-6">
+          <div className="flex items-start gap-4">
+            <AlertTriangle className="w-6 h-6 text-amber-500 flex-shrink-0 mt-1" />
+            <div className="flex-1">
+              <h3 className="text-lg font-medium text-white mb-2">
+                Security Warning
+              </h3>
+              <p className="text-sm text-gray-400 mb-4">
+                Downloading this file will save it unprotected on your device.
+                Make sure you're in a secure location.
+              </p>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => performDownload(showDownloadWarning)}
+                  className="flex-1 px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-lg transition-colors"
+                >
+                  Download Anyway
+                </button>
+                <button
+                  onClick={() => setShowDownloadWarning(null)}
+                  className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

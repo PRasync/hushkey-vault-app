@@ -1,331 +1,97 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuthStore } from "../stores/auth";
+import React, { useEffect, useState } from "react";
+import { Bell, HardDrive, Mail, ShieldAlert, Smartphone } from "lucide-react";
 import { useData } from "../../App";
 import DatabaseService from "../services/database";
 import { sendTestAlert } from "../services/securityAlerts";
+import { useAuthStore } from "../stores/auth";
+import { toast, toastError } from "../stores/feedback";
 import { NOTIFICATION_COLUMNS, readNotificationSettings } from "../utils/notificationSettings";
-import { ChevronLeft, Bell, Mail, Shield, Lock } from "lucide-react";
+import type { NotificationSettings } from "../../types";
+import { PageHeader } from "../components/ui/PageHeader";
+import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
+import { Switch } from "../components/ui/Switch";
 
-const ToggleSwitch = ({
-  checked,
-  onChange,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) => (
-  <button
-    onClick={() => !disabled && onChange(!checked)}
-    disabled={disabled}
-    className={`w-12 h-6 rounded-full relative transition-colors duration-300 focus:outline-none ${
-      disabled ? "opacity-40 cursor-not-allowed" : ""
-    } ${checked ? "bg-primary-600" : "bg-gray-700"}`}
-  >
-    <div
-      className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-all duration-300 shadow-md ${
-        checked ? "left-7" : "left-1"
-      }`}
-    />
-  </button>
-);
+// Only what the app really sends. The other columns in the database wait for their feature.
+const HOW = [
+  { key: "pushNotifications", icon: Bell, title: "On this device", text: "Shows a message of the browser or phone" },
+  { key: "emailNotifications", icon: Mail, title: "By email", text: "" },
+] as const;
+const WHAT = [
+  { key: "newDeviceLogin", icon: Smartphone, title: "New device", text: "Your account was opened on another device" },
+  { key: "failedLoginAttempts", icon: ShieldAlert, title: "Failed unlock tries", text: "Someone entered a wrong PIN or passphrase" },
+  { key: "backupHealth", icon: HardDrive, title: "Backup reminder", text: "Your backup is old, or you have none" },
+] as const;
 
 const NotificationsSettings: React.FC = () => {
-  const navigate = useNavigate();
-  const { user: authUser } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
   const { settings, updateSettings } = useData();
-  const [userSettings, setUserSettings] = React.useState<any>(null);
+  const [row, setRow] = useState<Record<string, any> | null>(null);
+  const [isTesting, setIsTesting] = useState(false);
 
-  React.useEffect(() => {
-    const loadSettings = async () => {
-      if (!authUser) return;
-      try {
-        const dbSettings = await DatabaseService.getUserSettings(authUser.id);
-        setUserSettings(dbSettings);
+  useEffect(() => {
+    if (!user) return;
+    DatabaseService.getUserSettings(user.id).then(
+      (saved) => {
+        setRow(saved);
         // Another device may have changed them
-        updateSettings({ ...settings, notifications: readNotificationSettings(dbSettings) });
-      } catch (err) {
-        console.error("Error loading settings:", err);
-      }
-    };
-    loadSettings();
-  }, [authUser]);
+        updateSettings({ ...settings, notifications: readNotificationSettings(saved) });
+      },
+      (error) => console.error("Error loading settings:", error)
+    );
+  }, [user?.id]);
 
-  const saveSettingsToDB = async (newSettings: any) => {
-    if (!authUser) return;
+  const change = async (key: keyof NotificationSettings, value: boolean) => {
+    if (!user) return;
+    const before = settings.notifications;
+    const next = { ...row, [NOTIFICATION_COLUMNS[key]]: value };
+    updateSettings({ ...settings, notifications: { ...before, [key]: value } });
     try {
-      await DatabaseService.saveUserSettings(authUser.id, newSettings);
-      setUserSettings(newSettings);
-    } catch (err: any) {
-      alert("Error saving settings: " + err.message);
+      await DatabaseService.saveUserSettings(user.id, next as any);
+      setRow(next);
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      updateSettings({ ...settings, notifications: before });
+      toastError("This was not saved. Check your connection and try again.");
     }
   };
 
-  const handleNotificationChange = async (key: string, value: boolean) => {
-    const dbKey = NOTIFICATION_COLUMNS[key as keyof typeof NOTIFICATION_COLUMNS];
-    const newSettings = { ...userSettings, [dbKey]: value };
-    await saveSettingsToDB(newSettings);
-    updateSettings({
-      ...settings,
-      notifications: { ...settings.notifications, [key]: value },
-    });
-  };
-
-  const [isTesting, setIsTesting] = React.useState(false);
-  const [testResult, setTestResult] = React.useState<{ ok: boolean; text: string } | null>(null);
   const sendTest = async () => {
-    if (!authUser) return;
+    if (!user) return;
     setIsTesting(true);
-    setTestResult(null);
     try {
-      const result = await sendTestAlert(authUser.id);
-      setTestResult({
-        ok: true,
-        text: result === "sent"
-          ? `Email sent to ${authUser.email}. Look in your spam folder too.`
-          : "Look at the bell. Email is turned off.",
-      });
-    } catch (err: any) {
-      setTestResult({ ok: false, text: err.message });
+      const result = await sendTestAlert(user.id);
+      toast(result === "sent" ? `Email sent to ${user.email}. Look in your spam folder too.` : "Look at the bell. Email is turned off.");
+    } catch (error: any) {
+      toastError(error.message);
     } finally {
       setIsTesting(false);
     }
   };
 
-  const pushEnabled = settings.notifications.pushNotifications;
-  const emailEnabled = settings.notifications.emailNotifications;
+  const rows = (list: typeof HOW | typeof WHAT) =>
+    list.map(({ key, icon, title, text }) => (
+      <SettingRow key={key} icon={icon} title={title} text={text || `To ${user?.email}`}>
+        <Switch label={title} checked={settings.notifications[key]} onChange={(value) => change(key, value)} />
+      </SettingRow>
+    ));
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20">
-      <div className="flex items-center gap-4 mb-6">
-        <button
-          onClick={() => navigate("/settings")}
-          className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
-        >
-          <ChevronLeft size={24} className="text-gray-400" />
-        </button>
-        <h1 className="text-3xl font-bold text-white">Notifications</h1>
-      </div>
-
-      {/* Push & Email Toggles */}
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
-        <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-              <Bell size={18} />
-            </div>
-            <div>
-              <span className="text-gray-200 font-medium block">
-                Push Notifications
-              </span>
-              <span className="text-xs text-gray-500">
-                Browser/Device alerts
-              </span>
-            </div>
-          </div>
-          <ToggleSwitch
-            checked={pushEnabled}
-            onChange={(val) =>
-              handleNotificationChange("pushNotifications", val)
-            }
-          />
-        </div>
-
-        <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-              <Mail size={18} />
-            </div>
-            <div>
-              <span className="text-gray-200 font-medium block">
-                Email Notifications
-              </span>
-              <span className="text-xs text-gray-500">
-                Send to {authUser?.email}
-              </span>
-            </div>
-          </div>
-          <ToggleSwitch
-            checked={emailEnabled}
-            onChange={(val) =>
-              handleNotificationChange("emailNotifications", val)
-            }
-          />
-        </div>
-      </div>
-
-      {testResult && (
-        <p
-          role="status"
-          className={`p-3 rounded-lg text-sm ${testResult.ok ? "bg-emerald-900/40 text-emerald-200" : "bg-red-900/40 text-red-200"}`}
-        >
-          {testResult.text}
+    <div className="max-w-2xl mx-auto space-y-6">
+      <PageHeader title="Notifications" backTo="/settings" backLabel="Settings" />
+      <SettingGroup title="How">{rows(HOW)}</SettingGroup>
+      <div>
+        <SettingGroup title="What">{rows(WHAT)}</SettingGroup>
+        <p className="mt-2 px-1 text-sm text-gray-400">
+          The bell in the app always shows them. You always hear about a changed passphrase and a used recovery code.
         </p>
-      )}
-      <div className="flex justify-end">
-        <button
-          onClick={sendTest}
-          disabled={isTesting}
-          className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors text-sm font-medium"
-        >
-          {isTesting ? "Sending..." : "Send Test Notification"}
-        </button>
       </div>
-
-      {/* Application Alerts */}
-      <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider px-2 flex items-center gap-2">
-          <Lock size={14} /> Application Alerts
-        </h3>
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Weak/Reused Passwords
-              </span>
-              <span className="text-xs text-gray-500">
-                Guardian analysis alerts for vulnerable credentials
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.weakPasswordAlerts}
-              onChange={(val) =>
-                handleNotificationChange("weakPasswordAlerts", val)
-              }
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Expiry Reminders
-              </span>
-              <span className="text-xs text-gray-500">
-                Notify before cards or IDs expire (30 days)
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.expiryReminders}
-              onChange={(val) =>
-                handleNotificationChange("expiryReminders", val)
-              }
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Backup Health
-              </span>
-              <span className="text-xs text-gray-500">
-                Alert if backup is outdated or fails
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.backupHealth}
-              onChange={(val) => handleNotificationChange("backupHealth", val)}
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Shared Vault Updates
-              </span>
-              <span className="text-xs text-gray-500">
-                Notify when items are changed in shared vaults
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.sharedVaultUpdates}
-              onChange={(val) =>
-                handleNotificationChange("sharedVaultUpdates", val)
-              }
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Monthly Security Report
-              </span>
-              <span className="text-xs text-gray-500">
-                Regular summary of your vault health
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.monthlyReport}
-              onChange={(val) => handleNotificationChange("monthlyReport", val)}
-              disabled={!pushEnabled}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Security Alerts */}
-      <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider px-2 flex items-center gap-2">
-          <Shield size={14} /> Security Alerts
-        </h3>
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                New Device Login Alert
-              </span>
-              <span className="text-xs text-gray-500">
-                When your account is accessed from a new browser
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.newDeviceLogin}
-              onChange={(val) =>
-                handleNotificationChange("newDeviceLogin", val)
-              }
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Failed Login Attempts
-              </span>
-              <span className="text-xs text-gray-500">
-                Notify on incorrect PIN or biometric failures
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.failedLoginAttempts}
-              onChange={(val) =>
-                handleNotificationChange("failedLoginAttempts", val)
-              }
-              disabled={!pushEnabled}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex-1 pr-4">
-              <span className="text-gray-200 font-medium text-sm block mb-1">
-                Session Monitoring
-              </span>
-              <span className="text-xs text-gray-500">
-                Alerts for unusual session activity
-              </span>
-            </div>
-            <ToggleSwitch
-              checked={settings.notifications.sessionAlerts}
-              onChange={(val) => handleNotificationChange("sessionAlerts", val)}
-              disabled={!pushEnabled}
-            />
-          </div>
-        </div>
-      </div>
+      <button
+        onClick={sendTest}
+        disabled={isTesting}
+        className="h-11 px-5 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors disabled:opacity-50"
+      >
+        {isTesting ? "Sending…" : "Send a test"}
+      </button>
     </div>
   );
 };

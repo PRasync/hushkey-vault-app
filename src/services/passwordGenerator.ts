@@ -1,47 +1,37 @@
-export const generatePassword = (
+import { randomBelow, suggestPassphrase } from "./vaultKey";
+
+const LOWERCASE = "abcdefghijklmnopqrstuvwxyz";
+const SETS = {
+  uppercase: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  numbers: "0123456789",
+  symbols: "!@#$%^&*()_+~`|}{[]:;?><,./-=",
+};
+
+const pick = (characters: string) => characters[randomBelow(characters.length)];
+
+/** A random password with at least one character of every chosen kind */
+export function generatePassword(
   length: number,
   options: { uppercase: boolean; numbers: boolean; symbols: boolean }
-): string => {
-  const lowercase = 'abcdefghijklmnopqrstuvwxyz';
-  const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const numbers = '0123456789';
-  const symbols = '!@#$%^&*()_+~`|}{[]:;?><,./-=';
+): string {
+  const sets = [LOWERCASE, ...(["uppercase", "numbers", "symbols"] as const)
+    .filter((kind) => options[kind])
+    .map((kind) => SETS[kind])];
+  if (length < sets.length) throw new Error(`Use at least ${sets.length} characters`);
 
-  let charset = lowercase;
-  if (options.uppercase) charset += uppercase;
-  if (options.numbers) charset += numbers;
-  if (options.symbols) charset += symbols;
-
-  if (length < 1) throw new Error('Password length must be at least 1');
-  if (!charset) throw new Error('At least one character type must be selected');
-
-  let retVal = '';
-  // Ensure at least one of each selected type
-  if (options.uppercase) retVal += uppercase.charAt(Math.floor(Math.random() * uppercase.length));
-  if (options.numbers) retVal += numbers.charAt(Math.floor(Math.random() * numbers.length));
-  if (options.symbols) retVal += symbols.charAt(Math.floor(Math.random() * symbols.length));
-
-  for (let i = retVal.length; i < length; i++) {
-    retVal += charset.charAt(Math.floor(Math.random() * charset.length));
+  const all = sets.join("");
+  const result = [...sets.map(pick), ...Array.from({ length: length - sets.length }, () => pick(all))];
+  // Mix, so that the first characters do not always have the same kind
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomBelow(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
   }
+  return result.join("");
+}
 
-  // Shuffle
-  return retVal.split('').sort(() => 0.5 - Math.random()).join('');
-};
-
-export const generateMemorablePassword = (): string => {
-  const words = ['correct', 'horse', 'battery', 'staple', 'blue', 'sky', 'mountain', 'river', 'cosmic', 'nebula', 'coffee', 'jazz'];
-  if (words.length === 0) throw new Error('Word list cannot be empty');
-  const separator = '-';
-  let ret = '';
-  for (let i = 0; i < 4; i++) {
-    const index = Math.floor(Math.random() * words.length);
-    if (index < 0 || index >= words.length) throw new Error('Invalid word index');
-    ret += words[index];
-    if (i < 3) ret += separator;
-  }
-  return ret;
-};
+/** Five random words: "shanty-polka-sierra-dried-richness" */
+export const generateMemorablePassword = async () =>
+  (await suggestPassphrase()).replaceAll(" ", "-");
 
 export const generateTOTP = async (secret: string): Promise<string> => {
     if(!secret) return '';

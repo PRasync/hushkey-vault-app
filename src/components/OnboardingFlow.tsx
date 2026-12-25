@@ -32,7 +32,8 @@ const OnboardingFlow: React.FC = () => {
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
+            aria-label="Your name"
+            autoComplete="name"
             maxLength={100}
             className={inputClass}
             autoFocus

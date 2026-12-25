@@ -77,13 +77,12 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: "autoUpdate",
-        includeAssets: ["AppImages/**/*.png"],
         manifest: {
-          name: "HushKey Vault - Digital Safe",
+          name: "HushKey Vault",
           short_name: "HushKey Vault",
           description: "Secure password manager and digital vault",
-          theme_color: "#000000",
-          background_color: "#000000",
+          theme_color: "#030712",
+          background_color: "#030712",
           start_url: "/",
           display: "standalone",
           orientation: "portrait-primary",
@@ -143,22 +142,11 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          // The manifest adds the few icons that an installed app needs
+          globIgnores: ["AppImages/**"],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: "CacheFirst",
-              options: {
-                cacheName: "google-fonts-cache",
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: false,

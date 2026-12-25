@@ -15,7 +15,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  UserProfile,
   Item,
   Vault,
   LogEntry,
@@ -25,14 +24,14 @@ import {
   NotificationType,
 } from "./types";
 import { storageService } from "./src/services/storage";
-import { INITIAL_USER } from "./src/services/mockData";
+import { Feedback } from "./src/components/ui/Feedback";
 import { useAuthStore } from "./src/stores/auth";
 import DatabaseService from "./src/services/database";
 import {
   requestNotificationPermission,
   requestClipboardPermission,
 } from "./src/services/pwa";
-import { supabase } from "./src/supabaseClient";
+import { readNotificationSettings } from "./src/utils/notificationSettings";
 import { useAuthRedirect } from "./src/hooks/useAuthRedirect";
 import AppLayout from "./src/components/Layout";
 import PWAUpdater from "./src/components/PWAUpdater";
@@ -56,93 +55,25 @@ const ShareAccess = React.lazy(() => import("./src/pages/ShareAccess"));
 const Shares = React.lazy(() => import("./src/pages/Shares"));
 const ImportData = React.lazy(() => import("./src/pages/ImportData"));
 
-// --- Color Palettes ---
-const COLOR_PALETTES: Record<AccentColor, Record<string, string>> = {
-  violet: {
-    "50": "#f5f3ff",
-    "100": "#ede9fe",
-    "200": "#ddd6fe",
-    "300": "#c4b5fd",
-    "400": "#a78bfa",
-    "500": "#8b5cf6",
-    "600": "#7c3aed",
-    "700": "#6d28d9",
-    "800": "#5b21b6",
-    "900": "#4c1d95",
-  },
-  blue: {
-    "50": "#eff6ff",
-    "100": "#dbeafe",
-    "200": "#bfdbfe",
-    "300": "#93c5fd",
-    "400": "#60a5fa",
-    "500": "#3b82f6",
-    "600": "#2563eb",
-    "700": "#1d4ed8",
-    "800": "#1e40af",
-    "900": "#1e3a8a",
-  },
-  emerald: {
-    "50": "#ecfdf5",
-    "100": "#d1fae5",
-    "200": "#a7f3d0",
-    "300": "#6ee7b7",
-    "400": "#34d399",
-    "500": "#10b981",
-    "600": "#059669",
-    "700": "#047857",
-    "800": "#065f46",
-    "900": "#064e3b",
-  },
-  rose: {
-    "50": "#fff1f2",
-    "100": "#ffe4e6",
-    "200": "#fecdd3",
-    "300": "#fda4af",
-    "400": "#fb7185",
-    "500": "#f43f5e",
-    "600": "#e11d48",
-    "700": "#be123c",
-    "800": "#9f1239",
-    "900": "#881337",
-  },
-  amber: {
-    "50": "#fffbeb",
-    "100": "#fef3c7",
-    "200": "#fde68a",
-    "300": "#fcd34d",
-    "400": "#fbbf24",
-    "500": "#f59e0b",
-    "600": "#d97706",
-    "700": "#b45309",
-    "800": "#92400e",
-    "900": "#78350f",
-  },
-  cyan: {
-    "50": "#ecfeff",
-    "100": "#cffafe",
-    "200": "#a5f3fc",
-    "300": "#67e8f9",
-    "400": "#22d3ee",
-    "500": "#06b6d4",
-    "600": "#0891b2",
-    "700": "#0e7490",
-    "800": "#155e75",
-    "900": "#164e63",
-  },
+// --- Accent colours ---
+const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+// The Tailwind colours. White text sits on 600 and 700: emerald, amber and cyan
+// are too light for that, so from 600 on they use the next darker step.
+const ACCENTS: Record<AccentColor, string> = {
+  violet: "f5f3ff ede9fe ddd6fe c4b5fd a78bfa 8b5cf6 7c3aed 6d28d9 5b21b6 4c1d95",
+  blue: "eff6ff dbeafe bfdbfe 93c5fd 60a5fa 3b82f6 2563eb 1d4ed8 1e40af 1e3a8a",
+  emerald: "ecfdf5 d1fae5 a7f3d0 6ee7b7 34d399 10b981 047857 065f46 064e3b 022c22",
+  rose: "fff1f2 ffe4e6 fecdd3 fda4af fb7185 f43f5e e11d48 be123c 9f1239 881337",
+  amber: "fffbeb fef3c7 fde68a fcd34d fbbf24 f59e0b b45309 92400e 78350f 451a03",
+  cyan: "ecfeff cffafe a5f3fc 67e8f9 22d3ee 06b6d4 0e7490 155e75 164e63 083344",
 };
+
+/** "7c3aed" -> "124 58 237" */
+const channels = (hex: string) =>
+  [0, 2, 4].map((start) => parseInt(hex.slice(start, start + 2), 16)).join(" ");
 
 // --- Contexts ---
 
-interface AuthContextType {
-  user: UserProfile | null;
-  updateUserProfile: (user: Partial<UserProfile>) => void;
-  isAuthenticated: boolean;
-  login: (pin: string) => boolean;
-  loginWithBiometrics: () => Promise<boolean>;
-  logout: () => void;
-  reportFailedLogin: () => void;
-}
 
 interface DataContextType {
   items: Item[]; // Active items
@@ -176,14 +107,7 @@ interface DataContextType {
   clearNotifications: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const DataContext = createContext<DataContextType | undefined>(undefined);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider");
-  return context;
-};
 
 export const useData = () => {
   const context = useContext(DataContext);
@@ -242,87 +166,38 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, [isUnlocked]);
 
-  // Check system health on load (Expiry, Backup)
+  // Remind about backups, at most once a week
   useEffect(() => {
-    if (allItems.length === 0) return;
-
-    const checkHealth = () => {
-      const currentSettings = storageService.getSettings();
-
-      // 1. Expiry Check
-      if (currentSettings.notifications.expiryReminders) {
-        const now = new Date();
-        let expiringCount = 0;
-        allItems.forEach((i) => {
-          if (i.deletedAt) return;
-          let expiryDate: Date | null = null;
-          if (i.data.expiry) {
-            const [m, y] = i.data.expiry.split("/");
-            if (m && y)
-              expiryDate = new Date(2000 + parseInt(y), parseInt(m) - 1);
-          }
-          if (i.data.validTill && !isNaN(Date.parse(i.data.validTill))) {
-            expiryDate = new Date(i.data.validTill);
-          }
-          if (expiryDate) {
-            const diffTime = expiryDate.getTime() - now.getTime();
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            if (diffDays > 0 && diffDays < 30) {
-              expiringCount++;
-            }
-          }
-        });
-
-        if (expiringCount > 0) {
-          // Only notify if we haven't today (simple check omitted for brevity, in real app store 'lastCheck')
-          // For demo, we just trigger it once per session load
-        }
+    if (!isUnlocked) return;
+    const remind = async () => {
+      const { user } = useAuthStore.getState();
+      if (!user || !navigator.onLine) return;
+      const place = `hushkey_backup_reminder_${user.id}`;
+      const week = 7 * 24 * 60 * 60 * 1000;
+      const last = Number(localStorage.getItem(place));
+      if (!last) {
+        // Not on the first day: a new vault has nothing to back up yet
+        localStorage.setItem(place, String(Date.now()));
+        return;
       }
-
-      // 2. Backup Check
-      if (currentSettings.notifications.backupHealth) {
-        const lastSync = new Date(currentSettings.lastSync);
-        const daysSinceSync =
-          (new Date().getTime() - lastSync.getTime()) / (1000 * 3600 * 24);
-        if (daysSinceSync > 7) {
-          triggerNotification(
-            "Backup Overdue",
-            `Your last backup was ${Math.floor(
-              daysSinceSync
-            )} days ago. Please sync your vault.`,
-            NotificationType.ALERT,
-            "backupHealth"
-          );
-        }
-      }
-
-      // 3. Monthly Report (Simulated)
-      if (currentSettings.notifications.monthlyReport) {
-        // Mock check: if it's the 1st of the month
-        if (new Date().getDate() === 1) {
-          triggerNotification(
-            "Monthly Security Report",
-            "Your monthly vault security analysis is ready to view.",
-            NotificationType.INFO,
-            "monthlyReport"
-          );
-        }
-      }
+      if (Date.now() - last < week) return;
+      const saved = readNotificationSettings(await DatabaseService.getUserSettings(user.id) as any);
+      if (!saved.backupHealth) return;
+      const { default: BackupService } = await import("./src/services/backupService");
+      const { status, recommendation } = await BackupService.getBackupHealth();
+      if (status === "healthy") return;
+      localStorage.setItem(place, String(Date.now()));
+      triggerNotification("Backup", recommendation, NotificationType.ALERT, "backupHealth");
     };
-
-    // Delay check slightly to not block render
-    const timer = setTimeout(checkHealth, 2000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allItems.length]);
+    remind().catch((error) => console.error("Backup reminder:", error));
+  }, [isUnlocked]);
 
   // Apply Accent Color Effect
   useEffect(() => {
-    const palette =
-      COLOR_PALETTES[settings.accentColor] || COLOR_PALETTES.violet;
+    const palette = ACCENTS[settings.accentColor] || ACCENTS.violet;
     const root = document.documentElement;
-    Object.entries(palette).forEach(([shade, value]) => {
-      root.style.setProperty(`--color-primary-${shade}`, value as string);
+    palette.split(" ").forEach((hex, i) => {
+      root.style.setProperty(`--color-primary-${SHADES[i]}`, channels(hex));
     });
   }, [settings.accentColor]);
 
@@ -640,96 +515,6 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<UserProfile>(storageService.getUser());
-  const { triggerNotification } = useData() || {
-    triggerNotification: () => { },
-  }; // Handle context not ready initial render
-  const navigate = useNavigate();
-
-  const login = (pin: string) => {
-    if (pin === user.pinHash) {
-      setIsAuthenticated(true);
-      storageService.addLog({
-        id: String((window.crypto as any).randomUUID()),
-        timestamp: new Date().toISOString(),
-        action: "LOGIN",
-        details: "User logged in via PIN",
-      });
-      // Simulate New Device Login Check
-      // In reality, check local storage for a device UUID. If new, trigger.
-      const deviceId = localStorage.getItem("sentinel_device_id");
-      if (!deviceId) {
-        localStorage.setItem("sentinel_device_id", crypto.randomUUID());
-        // Need to defer this slightly as triggerNotification relies on DataContext which is parent/sibling
-        // Actually AuthProvider wraps DataProvider is WRONG order if Auth needs Data.
-        // FIX: DataProvider should be inside AuthProvider, OR they should be independent.
-        // Current structure: AuthProvider -> DataProvider.
-        // But useData() won't work inside AuthProvider component body because it's not a child of DataProvider.
-        // Refactoring: Move trigger logic for login OUT of here or restructure.
-        // Alternative: Pass trigger to login function from the component calling it?
-        // Simplest fix for this architecture: Handle the notification in the Login Component upon success.
-      }
-      return true;
-    }
-    return false;
-  };
-
-  const loginWithBiometrics = async () => {
-    // Simulation of biometric delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    const success = true;
-
-    if (success) {
-      setIsAuthenticated(true);
-      storageService.addLog({
-        id: String((window.crypto as any).randomUUID()),
-        timestamp: new Date().toISOString(),
-        action: "LOGIN",
-        details: "User logged in via Biometrics",
-      });
-    }
-    return success;
-  };
-
-  const reportFailedLogin = () => {
-    // Logic handled in Login component to access DataContext
-  };
-
-  const logout = () => {
-    setIsAuthenticated(false);
-    navigate("/", { replace: true });
-  };
-
-  const updateUserProfile = (updates: Partial<UserProfile>) => {
-    setUser((prev) => {
-      const newUser = { ...prev, ...updates };
-      storageService.saveUser(newUser);
-      return newUser;
-    });
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated,
-        login,
-        loginWithBiometrics,
-        logout,
-        updateUserProfile,
-        reportFailedLogin,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
 // --- Main App Logic ---
 
 export const AppRoutes = () => {
@@ -807,10 +592,6 @@ const App: React.FC = () => {
     requestNotificationPermission();
     requestClipboardPermission();
 
-    // Register service worker for offline support
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => { });
-    }
   }, [hydrate]);
 
   // Sync on app start and online events
@@ -863,43 +644,12 @@ const App: React.FC = () => {
     }
   }, [user, isUnlocked]);
 
+  // Same as in index.html, so that nothing jumps
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-gray-950 flex flex-col items-center justify-center z-[9999] transition-opacity duration-300">
-        <img
-          src="/hushkey-icon.png"
-          alt="HushKey"
-          className="w-20 h-20 mb-6 animate-[wiggle_2s_ease-in-out_infinite]"
-          style={{
-            animation: "wiggle 2s ease-in-out infinite",
-          }}
-        />
-        <div
-          className="text-gray-100 font-sans text-lg font-medium tracking-wide flex items-center gap-2 animate-[fadeIn_0.5s_ease-out_forwards_0.5s] opacity-0"
-          style={{
-            animation: "fadeIn 0.5s ease-out forwards 0.5s",
-          }}
-        >
-          Initializing
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite]"></span>
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite] delay-[0.2s]"></span>
-          <span className="w-1 h-1 bg-violet-500 rounded-full animate-[pulse_1.5s_infinite] delay-[0.4s]"></span>
-        </div>
-        <style>{`
-          @keyframes wiggle {
-            0%, 100% { transform: rotate(0deg); }
-            25% { transform: rotate(-10deg); }
-            75% { transform: rotate(10deg); }
-          }
-          @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-          }
-          @keyframes pulse {
-            0%, 100% { opacity: 0.5; transform: scale(1); }
-            50% { opacity: 1; transform: scale(1.5); }
-          }
-        `}</style>
+      <div className="loading-screen">
+        <img src="/hushkey-icon.png" alt="" className="loading-logo" />
+        <div className="loading-text">Opening HushKey</div>
       </div>
     );
   }
@@ -908,11 +658,10 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <DataProvider>
-        <AuthProvider>
-          <PWAUpdater />
-          <ScreenshotProtection />
-          <AppRoutes />
-        </AuthProvider>
+        <PWAUpdater />
+        <ScreenshotProtection />
+        <AppRoutes />
+        <Feedback />
       </DataProvider>
     </HashRouter>
   );

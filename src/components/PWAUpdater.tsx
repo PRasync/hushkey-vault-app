@@ -1,9 +1,8 @@
-import { useEffect } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 const PWAUpdater = () => {
   const {
-    offlineReady: [offlineReady, setOfflineReady],
+    offlineReady: [, setOfflineReady],
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
@@ -34,29 +33,18 @@ const PWAUpdater = () => {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 animate-fade-in-up">
-      <div className="bg-gray-800 border border-gray-700 rounded-lg shadow-xl p-4 flex items-center gap-4 max-w-sm">
-        <div className="flex-1">
-          <h3 className="text-sm font-medium text-white">App Updated</h3>
-          <p className="text-xs text-gray-400 mt-1">
-            A new version is available. Reload to update.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => updateServiceWorker(true)}
-            className="px-3 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors"
-          >
-            Reload
-          </button>
-          <button
-            onClick={close}
-            className="px-3 py-1.5 text-xs font-medium bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-md transition-colors"
-          >
-            Dismiss
-          </button>
-        </div>
-      </div>
+    <div
+      role="status"
+      className="fixed z-50 inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-8 md:bottom-8 md:w-96 flex items-center gap-3 p-4 bg-gray-800 border border-gray-600 rounded-xl shadow-xl animate-fade-in"
+    >
+      <p className="flex-1 text-sm text-white">A new version is ready.</p>
+      <button onClick={close} className="tap px-3 py-2 text-sm text-gray-300 hover:text-white">Later</button>
+      <button
+        onClick={() => updateServiceWorker(true)}
+        className="tap px-4 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+      >
+        Update
+      </button>
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ChevronRight, KeyRound, LifeBuoy, Lock, ScanFace, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, KeyRound, LifeBuoy, Lock, ScanFace, X } from "lucide-react";
 import { BiometricCancelledError, BiometricService } from "../services/biometric";
 import { newRecoveryCode } from "../services/vaultKey";
 import { useAuthStore } from "../stores/auth";
@@ -8,6 +8,8 @@ import { NewPassphrase } from "./auth/NewPassphrase";
 import { PinPad } from "./auth/PinPad";
 import { RecoveryCode } from "./auth/RecoveryCode";
 import { SetPin } from "./auth/SetPin";
+import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 type Task = "pin" | "passphrase" | "code";
 
@@ -81,9 +83,9 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       <span className="p-2 bg-gray-800 rounded-lg text-gray-400">{icon}</span>
       <span className="flex-1">
         <span className="text-gray-200 font-medium block">{title}</span>
-        <span className="text-xs text-gray-500 block">{text}</span>
+        <span className="text-sm text-gray-400 block">{text}</span>
       </span>
-      <ChevronRight size={18} className="text-gray-600" />
+      <ChevronRight size={18} className="text-gray-400" />
     </button>
   );
 
@@ -148,45 +150,39 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-4 border-b border-gray-800">
-          <h3 className="text-lg font-bold text-white">{task ? TITLES[task] : "Unlock methods"}</h3>
+    <Dialog label={task ? TITLES[task] : "Unlock methods"} onClose={onClose} closeOnBackdrop={false} className="max-w-md overflow-y-auto">
+      <div className="flex items-center justify-between p-4 border-b border-gray-800">
+        <h3 className="text-lg font-bold text-white">{task ? TITLES[task] : "Unlock methods"}</h3>
+        <IconButton label={task ? "Back" : "Close"} onClick={task ? () => { setTask(null); setMessage(null); } : onClose}>
+          {task ? <ArrowLeft size={20} /> : <X size={20} />}
+        </IconButton>
+      </div>
+      {message && (
+        <p role="status" className={`mx-4 mt-4 p-3 rounded-lg text-sm ${message.ok ? "bg-emerald-900/40 text-emerald-200" : "bg-red-900/40 text-red-200"}`}>
+          {message.text}
+        </p>
+      )}
+      {content}
+      {!task && (
+        <div className="p-4 border-t border-gray-800 flex items-center gap-3">
+          <span className="p-2 bg-gray-800 rounded-lg text-gray-400"><ScanFace size={18} /></span>
+          <span className="flex-1">
+            <span className="text-gray-200 font-medium block">Biometrics</span>
+            <span className="text-sm text-gray-400 block">
+              {canUseBiometric || auth.hasBiometric
+                ? "Fingerprint or face, on this device only"
+                : "Not available on this device or browser"}
+            </span>
+          </span>
           <button
-            onClick={task ? () => { setTask(null); setMessage(null); } : onClose}
-            aria-label={task ? "Back" : "Close"}
-            className="p-2 text-gray-400 hover:text-white rounded-lg"
+            onClick={toggleBiometric}
+            disabled={busy || (!canUseBiometric && !auth.hasBiometric)}
+            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-medium border border-gray-700 disabled:opacity-50"
           >
-            <X size={20} />
+            {auth.hasBiometric ? "Turn off" : "Turn on"}
           </button>
         </div>
-        {message && (
-          <p className={`mx-4 mt-4 p-3 rounded-lg text-sm ${message.ok ? "bg-emerald-900/40 text-emerald-200" : "bg-red-900/40 text-red-200"}`}>
-            {message.text}
-          </p>
-        )}
-        {content}
-        {!task && (
-          <div className="p-4 border-t border-gray-800 flex items-center gap-3">
-            <span className="p-2 bg-gray-800 rounded-lg text-gray-400"><ScanFace size={18} /></span>
-            <span className="flex-1">
-              <span className="text-gray-200 font-medium block">Biometrics</span>
-              <span className="text-xs text-gray-500 block">
-                {canUseBiometric || auth.hasBiometric
-                  ? "Fingerprint or face, on this device only"
-                  : "Not available on this device or browser"}
-              </span>
-            </span>
-            <button
-              onClick={toggleBiometric}
-              disabled={busy || (!canUseBiometric && !auth.hasBiometric)}
-              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-medium border border-gray-700 disabled:opacity-50"
-            >
-              {auth.hasBiometric ? "Turn off" : "Turn on"}
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 };

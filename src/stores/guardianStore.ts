@@ -23,7 +23,8 @@ interface GuardianFinding {
 
 interface GuardianState {
   isScanning: boolean;
-  scanProgress: number;
+  /** Percent. Null while the end is not known. */
+  scanProgress: number | null;
   lastScan: (ScanResult & { scanDate?: string }) | null;
   findings: GuardianFinding[];
   compromisedCount: number;
@@ -42,7 +43,7 @@ interface GuardianActions {
 
 export const useGuardianStore = create<GuardianState & GuardianActions>((set, get) => ({
   isScanning: false,
-  scanProgress: 0,
+  scanProgress: null,
   lastScan: null,
   findings: [],
   compromisedCount: 0,
@@ -50,36 +51,20 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
   error: null,
 
   async startScan(userId: string, items: Item[]) {
-    set({ isScanning: true, scanProgress: 0, error: null });
-    
+    set({ isScanning: true, scanProgress: null, error: null });
+
     try {
-      // Simulate progress updates
-      const progressInterval = setInterval(() => {
-        set(state => ({ 
-          scanProgress: Math.min(state.scanProgress + 10, 90) 
-        }));
-      }, 300);
-      
       const result = await runSecurityScan(userId, items);
-      
-      clearInterval(progressInterval);
-      set({ 
-        isScanning: false, 
-        scanProgress: 100, 
-        lastScan: result 
-      });
+      set({ isScanning: false, lastScan: { ...result, scanDate: new Date().toISOString() } });
       
       // Fetch updated findings
       await get().fetchFindings(userId);
-      
-      // Reset progress after a delay
-      setTimeout(() => set({ scanProgress: 0 }), 1000);
     } catch (error) {
       console.error('Failed to run security scan:', error);
       set({ 
         isScanning: false, 
-        scanProgress: 0, 
-        error: 'Failed to complete security scan' 
+        scanProgress: null,
+        error: 'The scan did not finish. Please try again.' 
       });
     }
   },
@@ -97,16 +82,14 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
       await get().fetchLatestScan(userId);
       set({
         isScanning: false,
-        scanProgress: 100,
+        scanProgress: null,
         breachCheck: { unchecked: result.unchecked },
       });
-      
-      setTimeout(() => set({ scanProgress: 0 }), 1000);
     } catch (error) {
       console.error('Failed to run breach check:', error);
       set({ 
         isScanning: false, 
-        scanProgress: 0, 
+        scanProgress: null,
         error: error instanceof Error ? error.message : 'Failed to complete breach check'
       });
     }

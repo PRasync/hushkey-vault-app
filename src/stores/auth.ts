@@ -32,6 +32,7 @@ import { BiometricService } from "../services/biometric";
 import { SoundService } from "../services/soundService";
 import { sendSecurityAlert } from "../services/securityAlerts";
 import { describeDevice } from "../utils/device";
+import { toast } from "./feedback";
 
 interface User {
   id: string;
@@ -321,7 +322,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         autoLockMinutes: 5,
 
         setAutoLockMinutes: (minutes) => set({ autoLockMinutes: minutes }),
-        updateActivity: () => set({ lastActivity: Date.now() }),
+        // Every press calls this. It changes the value without `set`: that would
+        // redraw the whole app in the middle of the press, and the press gets lost.
+        updateActivity: () => { get().lastActivity = Date.now(); },
         updateUserProfile: (updates) =>
           set((state) => ({
             user: state.user ? { ...state.user, ...updates } : null,
@@ -535,7 +538,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
               const account = accountOf(await fetchProfile(user.id));
               if (account === "ready") {
                 set({ account, protect: null });
-                alert(
+                toast(
                   "You already set a passphrase on another device. That one stays valid. The passphrase and code you just made are not used."
                 );
                 return;

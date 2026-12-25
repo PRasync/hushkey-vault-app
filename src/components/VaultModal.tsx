@@ -1,145 +1,125 @@
-import React, { useState, useEffect } from 'react';
-import { X, Folder, Briefcase, CreditCard, User, Shield } from 'lucide-react';
-import { Vault } from '../../types';
-import { useVaultStore } from '../stores/vaultStore';
+import React, { useEffect, useState } from "react";
+import { Briefcase, CreditCard, Folder, Shield, User, X } from "lucide-react";
+import { Vault } from "../../types";
+import { toastError } from "../stores/feedback";
+import { useVaultStore } from "../stores/vaultStore";
+import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 interface VaultModalProps {
   isOpen: boolean;
   onClose: () => void;
-  vault?: Vault | null; // If null, creating new
+  /** Without it, a new vault is made */
+  vault?: Vault | null;
 }
 
-const ICONS = [
-  { name: 'Folder', icon: Folder },
-  { name: 'Briefcase', icon: Briefcase },
-  { name: 'CreditCard', icon: CreditCard },
-  { name: 'User', icon: User },
-  { name: 'Shield', icon: Shield },
-];
+const ICONS = { Folder, Briefcase, CreditCard, User, Shield };
+const ICON_NAMES: Record<string, string> = { CreditCard: "Card", User: "Person" };
+
+const fieldClass =
+  "w-full mt-1.5 bg-gray-950 border border-gray-700 rounded-xl p-3 text-white placeholder-gray-400 focus:border-primary-500 outline-none";
 
 const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
   const { createVault, updateVault } = useVaultStore();
-  
-  // Form State
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('Folder');
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [icon, setIcon] = useState("Folder");
+  const [nameMissing, setNameMissing] = useState(false);
 
-  // Reset or Load data when modal opens
   useEffect(() => {
-    if (isOpen) {
-      if (vault) {
-        setName(vault.name);
-        setDescription(vault.description || '');
-        setIcon(vault.icon);
-      } else {
-        setName('');
-        setDescription('');
-        setIcon('Folder');
-      }
-    }
+    if (!isOpen) return;
+    setName(vault?.name ?? "");
+    setDescription(vault?.description ?? "");
+    setIcon(vault?.icon ?? "Folder");
+    setNameMissing(false);
   }, [isOpen, vault]);
-
-  const handleSave = async () => {
-    if (!name.trim()) return;
-
-    try {
-      if (vault) {
-        await updateVault(vault.id, { name, description, icon });
-      } else {
-        await createVault(name, icon, description);
-      }
-      onClose();
-    } catch (error) {
-      console.error('Failed to save vault:', error);
-      alert('Failed to save vault. Please try again.');
-    }
-  };
 
   if (!isOpen) return null;
 
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setNameMissing(true);
+      document.getElementById("vault-name")?.focus();
+      return;
+    }
+    try {
+      if (vault) await updateVault(vault.id, { name: name.trim(), description, icon });
+      else await createVault(name.trim(), icon, description);
+      onClose();
+    } catch (error) {
+      console.error("Failed to save vault:", error);
+      toastError("The vault was not saved. Please try again.");
+    }
+  };
+
+  const title = vault ? "Edit vault" : "New vault";
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        
-        {/* Header */}
-        <div className="p-4 border-b border-gray-800 flex items-center justify-between bg-gray-950/50">
-          <h3 className="text-lg font-bold text-white">
-            {vault ? 'Edit Vault' : 'Create Vault'}
-          </h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors">
-            <X size={20} />
-          </button>
+    <Dialog label={title} onClose={onClose} closeOnBackdrop={false}>
+      <form onSubmit={save} noValidate className="flex flex-col min-h-0">
+        <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex items-center justify-between">
+          <h2 className="text-lg font-bold text-white">{title}</h2>
+          <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-6 overflow-y-auto custom-scrollbar">
-          
-            {/* Icon Selector */}
-            <div>
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Icon</label>
+        <div className="p-5 space-y-5 overflow-y-auto">
+          <div>
+            <label htmlFor="vault-name" className="text-sm font-medium text-gray-200">Name</label>
+            <input
+              id="vault-name"
+              data-autofocus
+              value={name}
+              onChange={(event) => { setName(event.target.value); setNameMissing(false); }}
+              placeholder="Personal, Work, Family"
+              aria-invalid={nameMissing}
+              aria-describedby={nameMissing ? "vault-name-error" : undefined}
+              className={`${fieldClass} ${nameMissing ? "!border-red-500" : ""}`}
+            />
+            {nameMissing && <p id="vault-name-error" role="alert" className="mt-1.5 text-sm text-red-400">Give the vault a name</p>}
+          </div>
+
+          <div>
+            <label htmlFor="vault-description" className="text-sm font-medium text-gray-200">Description (optional)</label>
+            <textarea
+              id="vault-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={2}
+              className={`${fieldClass} resize-none`}
+            />
+          </div>
+
+          <fieldset>
+            <legend className="text-sm font-medium text-gray-200 mb-2">Icon</legend>
             <div className="flex gap-3">
-                {ICONS.map((item) => {
-                const IconComp = item.icon;
-                return (
-                    <button
-                    key={item.name}
-                    onClick={() => setIcon(item.name)}
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
-                        icon === item.name 
-                        ? 'bg-primary-600 text-white shadow-lg shadow-primary-900/50 scale-110' 
-                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
-                    }`}
-                    >
-                    <IconComp size={20} />
-                    </button>
-                );
-                })}
+              {Object.entries(ICONS).map(([key, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={ICON_NAMES[key] ?? key}
+                  aria-pressed={icon === key}
+                  onClick={() => setIcon(key)}
+                  className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
+                    icon === key ? "bg-primary-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                  }`}
+                >
+                  <Icon size={20} />
+                </button>
+              ))}
             </div>
-            </div>
-
-            {/* Name */}
-            <div className="space-y-1">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Vault Name</label>
-            <input 
-                type="text" 
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Personal, Work, Family"
-                className="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white focus:border-primary-500 outline-none transition-all"
-                autoFocus
-            />
-            </div>
-
-            {/* Description */}
-            <div className="space-y-1">
-            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Description</label>
-            <textarea 
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="What's in this vault?"
-                className="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white focus:border-primary-500 outline-none transition-all h-24 resize-none"
-            />
-            </div>
+          </fieldset>
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-gray-800 bg-gray-950/50 flex justify-end gap-3">
-          <button 
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-gray-400 hover:text-white transition-colors"
-          >
+        <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
+          <button type="button" onClick={onClose} className="h-11 px-5 rounded-xl font-medium text-gray-300 hover:text-white">
             Cancel
           </button>
-          <button 
-            onClick={handleSave}
-            className="px-6 py-2 bg-primary-600 hover:bg-primary-500 text-white rounded-lg text-sm font-medium shadow-lg shadow-primary-900/30 transition-all active:scale-95"
-          >
-            {vault ? 'Save Changes' : 'Create Vault'}
+          <button type="submit" className="h-11 px-6 rounded-xl font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+            Save
           </button>
         </div>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 };
 

@@ -58,7 +58,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
       {suggested && suggested === passphrase && (
         <div className="bg-gray-950 border border-gray-700 rounded-lg p-4 text-center">
           <p data-testid="suggested" className="text-lg text-white select-all">{suggested}</p>
-          <p className="text-xs text-amber-300 mt-2">
+          <p className="text-sm text-amber-300 mt-2">
             Write these words down on paper before you go on.
           </p>
         </div>
@@ -76,7 +76,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         wordHelp={!!suggested}
         disabled={busy}
       />
-      {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
       <button type="submit" disabled={busy || !passphrase || !again} className={buttonClass}>
         {busy && <Loader2 size={18} className="animate-spin" />}
         {button}

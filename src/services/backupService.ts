@@ -42,8 +42,8 @@ export interface RestoreResult {
 }
 
 export interface BackupHealth {
-  status: "healthy" | "warning" | "critical";
-  daysSinceLastBackup: number;
+  status: "healthy" | "warning" | "critical" | "never";
+  daysSinceLastBackup: number | null;
   totalBackups: number;
   lastBackupItemCount: number;
   recommendation: string;
@@ -522,21 +522,17 @@ class BackupService {
       : null;
     const daysSince = lastBackup
       ? Math.floor((Date.now() - lastBackup.getTime()) / (1000 * 60 * 60 * 24))
-      : 999;
+      : null;
     const frequency = settings?.backup_frequency_days || 30;
 
-    let status: "healthy" | "warning" | "critical" = "healthy";
-    let recommendation = "Your backups are up to date";
-
-    if (daysSince > frequency * 2) {
-      status = "critical";
-      recommendation = `Critical: Last backup was ${daysSince} days ago. Create a backup immediately!`;
+    let status: BackupHealth["status"] = "healthy";
+    let recommendation = "Your backup is up to date.";
+    if (daysSince === null) {
+      status = "never";
+      recommendation = "You have no backup yet. Make one, so that you never lose your vault.";
     } else if (daysSince > frequency) {
-      status = "warning";
-      recommendation = `Warning: Last backup was ${daysSince} days ago. Consider creating a backup soon.`;
-    } else if (!lastBackup) {
-      status = "critical";
-      recommendation = "No backups found. Create your first backup now!";
+      status = daysSince > frequency * 2 ? "critical" : "warning";
+      recommendation = `Your last backup is ${daysSince} days old. Make a new one.`;
     }
 
     return {

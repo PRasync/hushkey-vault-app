@@ -74,14 +74,14 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
           value={typed}
           onChange={(e) => { setTyped(e.target.value); setError(""); }}
           aria-label="Last 5 characters"
-          className={`${inputClass} mt-2 font-mono text-center uppercase tracking-widest`}
+          className={`${inputClass} mt-2 font-mono text-center tracking-widest`}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
           disabled={busy}
         />
       </label>
-      {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
       <button type="submit" disabled={busy || !typed} className={buttonClass}>
         {busy && <Loader2 size={18} className="animate-spin" />}
         {busy ? "Securing your vault…" : button}

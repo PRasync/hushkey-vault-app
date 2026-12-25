@@ -579,7 +579,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                   onChange={(e) => setDeleteConfirmText(e.target.value)}
                   placeholder="DELETE MY ACCOUNT"
                   className="w-full bg-gray-950 border border-gray-800 rounded-xl p-3 text-white text-sm focus:border-red-500 outline-none transition-colors text-center font-mono"
-                  autoFocus
+                  data-autofocus
                 />
                 <div className="flex gap-3 pt-2">
                   <button

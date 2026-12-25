@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, X, Globe, CreditCard, StickyNote, Wifi, User, Landmark, RectangleHorizontal, Database, Server, Terminal, IdCard, FileText, Folder, Star } from 'lucide-react';
-import { Item, Vault, ItemType } from '../../types';
+import { Search, X, Folder, Star } from 'lucide-react';
+import { Item, Vault } from '../../types';
 import { searchVault } from '../utils/searchUtils';
-import { ItemTypeIcon, typeLabel } from "./itemTypes";
+import { itemSummary } from '../utils/itemSummary';
+import { ItemTypeIcon } from "./itemTypes";
+import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 interface SearchOverlayProps {
   isOpen: boolean;
@@ -16,7 +19,6 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const navigate = useNavigate();
-  const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   // Filter and search logic using utility function
@@ -32,10 +34,6 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
       if (!isOpen) return;
 
       switch (e.key) {
-        case 'Escape':
-          setQuery('');
-          onClose();
-          break;
         case 'ArrowDown':
           e.preventDefault();
           setSelectedIndex(prev => Math.min(prev + 1, totalResults - 1));
@@ -46,6 +44,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
           break;
         case 'Enter':
           e.preventDefault();
+          if (totalResults === 0) break;
           handleSelectResult(selectedIndex);
           break;
       }
@@ -60,21 +59,9 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
     setSelectedIndex(0);
   }, [query]);
 
-  // Focus input when opened
-  useEffect(() => {
-    if (isOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isOpen]);
-
   // Auto-scroll selected item into view
   useEffect(() => {
-    if (resultsRef.current) {
-      const selectedElement = resultsRef.current.children[selectedIndex] as HTMLElement;
-      if (selectedElement) {
-        selectedElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    }
+    resultsRef.current?.querySelector('[data-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [selectedIndex]);
 
   const handleSelectResult = (index: number) => {
@@ -92,74 +79,39 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
     onClose();
   };
 
-  const getItemSubtext = (item: Item) => {
-    switch (item.type) {
-      case ItemType.LOGIN:
-        return item.data.username || item.data.url || 'Login';
-      case ItemType.WIFI:
-        return item.data.ssid || 'WiFi Network';
-      case ItemType.DATABASE:
-        return item.data.databaseName || item.data.host || 'Database';
-      case ItemType.SERVER:
-        return item.data.hostname || item.data.ip || 'Server';
-      case ItemType.SSH_KEY:
-        return item.data.host || 'SSH Key';
-      case ItemType.BANK:
-        return item.data.bankName || item.data.accountNumber || 'Bank Account';
-      case ItemType.FILE:
-        return item.data.fileName || 'File';
-      case ItemType.NOTE:
-        return item.data.content?.slice(0, 50) || 'Secure Note';
-      default:
-        return typeLabel(item.type);
-    }
-  };
-
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 search-blur-background animate-fade-in">
-      {/* Blur overlay for background */}
-      <div className="absolute inset-0" onClick={() => { setQuery(''); onClose(); }} />
-      
-      {/* Search container */}
-      <div className="relative max-w-2xl mx-auto mt-8 md:mt-24 px-4">
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl overflow-hidden search-mobile-spacing md:mx-0">
-          {/* Search input */}
-          <div className="flex items-center gap-3 p-4 md:p-6 border-b border-gray-800 search-mobile-spacing">
+    <Dialog label="Search" top onClose={() => { setQuery(''); onClose(); }} className="max-w-2xl">
+          <div className="flex items-center gap-3 pl-4 pr-2 py-2 border-b border-gray-800">
             <Search className="text-gray-400 shrink-0" size={20} />
             <input
-              ref={inputRef}
-              type="text"
-              placeholder="Search items and vaults..."
+              data-autofocus
+              type="search"
+              aria-label="Search items and vaults"
+              placeholder="Search items and vaults"
+              autoComplete="off"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="flex-1 bg-transparent text-white placeholder-gray-400 text-lg outline-none"
+              className="flex-1 min-w-0 h-11 bg-transparent text-white placeholder-gray-400 text-lg outline-none focus-visible:!shadow-none [&::-webkit-search-cancel-button]:hidden"
             />
-            <button aria-label="Close"
-              onClick={() => { setQuery(''); onClose(); }}
-              className="tap p-1 text-gray-400 hover:text-white transition-colors"
-            >
-              <X size={20} />
-            </button>
+            <IconButton label="Close" onClick={() => { setQuery(''); onClose(); }}><X size={20} /></IconButton>
           </div>
 
           {/* Results */}
           <div 
             ref={resultsRef}
-            className="max-h-96 md:max-h-96 search-results-mobile overflow-y-auto custom-scrollbar"
+            className="overflow-y-auto custom-scrollbar"
           >
             {!query.trim() ? (
               <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
-                <p className="text-sm">Start typing to search your vault...</p>
-                <p className="text-xs mt-2 text-gray-400">Search items, vaults, usernames, and more</p>
+                <p className="text-sm">Type a name, website or username</p>
               </div>
             ) : totalResults === 0 ? (
               <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
-                <p className="text-sm">No results found for "{query}"</p>
-                <p className="text-xs mt-2 text-gray-400">Try different keywords or check spelling</p>
+                <p className="text-sm" role="status">Nothing found for “{query}”</p>
               </div>
             ) : (
               <div className="py-2">
@@ -172,10 +124,11 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                     {searchResults.vaults.map((vault, index) => (
                       <button
                         key={vault.id}
+                        data-selected={selectedIndex === index}
                         onClick={() => handleSelectResult(index)}
                         className={`w-full flex items-center gap-3 px-4 md:px-4 py-3 text-left transition-colors ${
                           selectedIndex === index 
-                            ? 'bg-primary-600/20 border-l-2 border-primary-500' 
+                            ? 'bg-primary-600/30' 
                             : 'hover:bg-gray-800/50 active:bg-gray-800'
                         }`}
                       >
@@ -192,7 +145,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                             )}
                           </div>
                           <p className="text-xs text-gray-400 truncate">
-                            {vault.itemCount} items • {vault.description || 'No description'}
+                            {vault.itemCount === 1 ? '1 item' : `${vault.itemCount} items`}{vault.description && `, ${vault.description}`}
                           </p>
                         </div>
                       </button>
@@ -211,10 +164,11 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                       return (
                         <button
                           key={item.id}
+                          data-selected={selectedIndex === resultIndex}
                           onClick={() => handleSelectResult(resultIndex)}
                           className={`w-full flex items-center gap-3 px-4 md:px-4 py-3 text-left transition-colors ${
                             selectedIndex === resultIndex 
-                              ? 'bg-primary-600/20 border-l-2 border-primary-500' 
+                              ? 'bg-primary-600/30' 
                               : 'hover:bg-gray-800/50 active:bg-gray-800'
                           }`}
                         >
@@ -229,8 +183,8 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                               )}
                             </div>
                             <p className="text-xs text-gray-400 truncate">
-                              {getItemSubtext(item)}
-                              {item.folder && ` • ${item.folder}`}
+                              {itemSummary(item)}
+                              {item.folder && `, ${item.folder}`}
                             </p>
                           </div>
                         </button>
@@ -244,7 +198,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
 
           {/* Footer with keyboard shortcuts */}
           {totalResults > 0 && (
-            <div className="px-4 py-3 border-t border-gray-800 bg-gray-950/50">
+            <div className="hidden md:block px-4 py-3 border-t border-gray-800">
               <div className="flex items-center justify-between text-xs text-gray-400">
                 <div className="flex items-center gap-4">
                   <span className="flex items-center gap-1">
@@ -260,13 +214,11 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                     Close
                   </span>
                 </div>
-                <span>{totalResults} result{totalResults !== 1 ? 's' : ''}</span>
+                <span role="status">{totalResults} result{totalResults !== 1 ? 's' : ''}</span>
               </div>
             </div>
           )}
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
 

@@ -359,7 +359,7 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
                   setError("");
                 }}
                 placeholder="JBSWY3DPEHPK3PXP"
-                autoFocus
+                data-autofocus
               />
               <button aria-label="Show or hide"
                 onClick={() => setShowSecret(!showSecret)}

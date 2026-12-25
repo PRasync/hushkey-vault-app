@@ -1,150 +1,148 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Link2, Eye, Clock, Trash2, Copy, Check, AlertCircle, Lock, Calendar, ExternalLink, ArrowLeft, Filter } from 'lucide-react'
-import { formatDate } from '../utils/dateUtils'
-import { useShareStore } from '../stores/shareStore'
-import { useAuthStore } from '../stores/auth'
-import { toastError } from "../stores/feedback";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, Ban, Check, Copy, Link2, Lock } from "lucide-react";
+import { useAuthStore } from "../stores/auth";
+import { ask, toast, toastError } from "../stores/feedback";
+import { useItemStore } from "../stores/itemStore";
+import { useShareStore } from "../stores/shareStore";
+import { useVaultStore } from "../stores/vaultStore";
+import { formatDate } from "../utils/dateUtils";
+import { shareStatus, ShareStatus } from "../utils/shareStatus";
+import type { Share } from "../../types";
+
+const STATUS: Record<ShareStatus, { text: string; className: string }> = {
+  active: { text: "Open", className: "bg-green-900/40 text-green-300" },
+  expired: { text: "Expired", className: "bg-gray-800 text-gray-300" },
+  used: { text: "All views used", className: "bg-gray-800 text-gray-300" },
+  revoked: { text: "Stopped", className: "bg-red-900/40 text-red-300" },
+};
+
+const buttonClass =
+  "min-h-[44px] flex-1 px-3 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2";
 
 const Shares: React.FC = () => {
-  const navigate = useNavigate()
-  const { shares, fetchShares, revokeShare, isLoading } = useShareStore()
-  const { user } = useAuthStore()
-  const [copied, setCopied] = useState<string | null>(null)
-  const [filter, setFilter] = useState<'all' | 'active' | 'expired'>('all')
-  const [selectedShare, setSelectedShare] = useState<any>(null)
+  const { shares, fetchShares, revokeShare, getShareUrl, isLoading } = useShareStore();
+  const user = useAuthStore((state) => state.user);
+  const items = useItemStore((state) => state.items);
+  const vaults = useVaultStore((state) => state.vaults);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [onlyOpen, setOnlyOpen] = useState(false);
 
   useEffect(() => {
-    if (user) fetchShares(user.id)
-  }, [user])
+    if (user) void fetchShares(user.id);
+  }, [user?.id]);
 
-  const copyShareUrl = async (shareId: string) => {
+  const nameOf = (share: Share) =>
+    (share.shareType === "vault"
+      ? vaults.find(({ id }) => id === share.vaultId)?.name
+      : items.find(({ id }) => id === share.itemId)?.name) ??
+    (share.shareType === "vault" ? "Deleted vault" : "Deleted item");
+
+  const copy = async (share: Share) => {
     try {
-      const { getShareUrl } = useShareStore.getState()
-      const { masterKey } = useAuthStore.getState()
-      if (!masterKey) throw new Error('Master key not available')
-      
-      const url = await getShareUrl(shareId, masterKey)
-      await navigator.clipboard.writeText(url)
-      setCopied(shareId)
-      setTimeout(() => setCopied(null), 2000)
+      const { masterKey } = useAuthStore.getState();
+      if (!masterKey) throw new Error("The vault is locked");
+      await navigator.clipboard.writeText(await getShareUrl(share.id, masterKey));
+      setCopied(share.id);
+      setTimeout(() => setCopied(null), 2000);
     } catch (error) {
-      console.error('Failed to copy share URL:', error)
-      toastError('Failed to copy share URL')
+      console.error("Copy share link:", error);
+      toastError("The link was not copied. Please try again.");
     }
-  }
+  };
 
-  const handleRevoke = async (shareId: string) => {
-    if (confirm('Revoke this share? The link will stop working immediately.')) {
-      await revokeShare(shareId)
-      if (user) fetchShares(user.id)
-      setSelectedShare(null)
+  const stop = async (share: Share) => {
+    const sure = await ask({
+      title: "Stop sharing?",
+      message: `The link to “${nameOf(share)}” stops working at once. People who opened it may have a copy.`,
+      confirmText: "Stop sharing",
+      type: "warning",
+    });
+    if (!sure) return;
+    try {
+      await revokeShare(share.id);
+      toast("The link no longer works");
+      if (user) void fetchShares(user.id);
+    } catch (error) {
+      console.error("Stop share:", error);
+      toastError("The link still works. Check your connection and try again.");
     }
-  }
+  };
 
-  const getStatusBadge = (share: any) => {
-    if (share.revoked) return { text: 'Revoked', class: 'bg-red-900/30 text-red-400' }
-    if (share.expiresAt && new Date(share.expiresAt) < new Date()) return { text: 'Expired', class: 'bg-gray-700 text-gray-400' }
-    if (share.maxViews && share.viewCount >= share.maxViews) return { text: 'Max Views', class: 'bg-gray-700 text-gray-400' }
-    return { text: 'Active', class: 'bg-green-900/30 text-green-400' }
-  }
-
-  const filteredShares = shares.filter(s => {
-    if (filter === 'active') return !s.revoked && (!s.expiresAt || new Date(s.expiresAt) > new Date())
-    if (filter === 'expired') return s.revoked || (s.expiresAt && new Date(s.expiresAt) <= new Date())
-    return true
-  })
+  const shown = onlyOpen ? shares.filter((share) => shareStatus(share) === "active") : shares;
+  const tab = (chosen: boolean) =>
+    `min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <button aria-label="Back" onClick={() => navigate('/vaults')} className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white">
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h2 className="text-2xl font-bold text-white mb-1">My Shares</h2>
-            <p className="text-gray-400 text-sm">{shares.length} total shares</p>
+    <div>
+      <Link to="/vaults" className="min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
+        <ArrowLeft size={18} /> Vaults
+      </Link>
+      <div className="mt-1 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-white">Shared links</h1>
+        {shares.length > 0 && (
+          <div className="inline-flex gap-1 p-1 rounded-xl bg-gray-900 border border-gray-800" role="group" aria-label="Show">
+            <button aria-pressed={!onlyOpen} onClick={() => setOnlyOpen(false)} className={tab(!onlyOpen)}>All</button>
+            <button aria-pressed={onlyOpen} onClick={() => setOnlyOpen(true)} className={tab(onlyOpen)}>Open</button>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setFilter('all')} className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${filter === 'all' ? 'bg-primary-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-            All
-          </button>
-          <button onClick={() => setFilter('active')} className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${filter === 'active' ? 'bg-primary-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-            Active
-          </button>
-          <button onClick={() => setFilter('expired')} className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${filter === 'expired' ? 'bg-primary-600 text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>
-            Expired
-          </button>
-        </div>
+        )}
       </div>
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {[...Array(6)].map((_, i) => (
-            <div key={i} className="bg-gray-900 border border-gray-800 rounded-xl p-4 animate-pulse">
-              <div className="h-4 bg-gray-800 rounded w-3/4 mb-3"></div>
-              <div className="h-3 bg-gray-800 rounded w-1/2 mb-2"></div>
-              <div className="h-3 bg-gray-800 rounded w-2/3"></div>
-            </div>
+      {isLoading && shares.length === 0 ? (
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4" aria-label="Loading">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="h-40 bg-gray-900 border border-gray-800 rounded-2xl animate-pulse" />
           ))}
         </div>
-      ) : filteredShares.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-8">
-          <Link2 size={48} className="mb-4 opacity-20" />
-          <p className="text-lg font-medium text-gray-300">No shares found</p>
-          <p className="text-sm">Create shares from items or vaults</p>
+      ) : shown.length === 0 ? (
+        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+          <Link2 size={24} className="mb-3 text-primary-300" />
+          <p className="font-medium text-white">{onlyOpen ? "No open links" : "You have not shared anything"}</p>
+          <p className="mt-1 text-sm text-gray-400">To share something, choose Share in the menu of an item or a vault.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredShares.map(share => {
-            const status = getStatusBadge(share)
+        <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {shown.map((share) => {
+            const status = shareStatus(share);
+            const limit = share.oneTimeAccess ? 1 : share.maxViews;
             return (
-              <div key={share.id} className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-col">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-white font-medium">Share #{share.shareToken.substring(0, 12)}</h3>
-                      <span className={`px-2 py-0.5 text-xs rounded-full ${status.class}`}>{status.text}</span>
-                    </div>
-                    <p className="text-xs text-gray-400">Created {formatDate(share.createdAt)}</p>
-                  </div>
+              <li key={share.id} className="flex flex-col p-4 bg-gray-900 border border-gray-800 rounded-2xl">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-bold text-white break-words min-w-0">{nameOf(share)}</h2>
+                  <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${STATUS[status].className}`}>
+                    {STATUS[status].text}
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                  <div className="flex items-center gap-1.5 text-gray-400">
-                    <Eye size={14} />
-                    <span>{share.viewCount} / {share.maxViews || '∞'}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-gray-400">
-                    <Clock size={14} />
-                    <span>{share.expiresAt ? formatDate(share.expiresAt) : 'No expiry'}</span>
-                  </div>
-                </div>
-                <div className="flex gap-2 mt-auto pt-3 border-t border-gray-800">
-                  <button
-                    onClick={() => copyShareUrl(share.id)}
-                    className="flex-1 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
-                  >
-                    {copied === share.id ? <Check size={14} /> : <Copy size={14} />}
-                    Copy
-                  </button>
-                  {!share.revoked && (
-                    <button aria-label="Delete"
-                      onClick={() => handleRevoke(share.id)}
-                      className="tap px-3 py-2 border border-red-500/20 text-red-400 hover:bg-red-500/10 rounded-lg text-sm font-medium transition-colors"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                <dl className="mt-3 mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                  <dt className="text-gray-400">Opened</dt>
+                  <dd className="text-gray-200">{share.viewCount || 0}{limit ? ` of ${limit}` : ""} times</dd>
+                  <dt className="text-gray-400">Ends</dt>
+                  <dd className="text-gray-200">{share.expiresAt ? formatDate(share.expiresAt) : "Never"}</dd>
+                  {share.passwordProtected && (
+                    <>
+                      <dt className="text-gray-400">Password</dt>
+                      <dd className="text-gray-200 flex items-center gap-1.5"><Lock size={14} /> Needed</dd>
+                    </>
                   )}
-                </div>
-              </div>
-            )
+                </dl>
+                {status === "active" && (
+                  <div className="mt-auto flex gap-2">
+                    <button onClick={() => copy(share)} className={`${buttonClass} bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white`}>
+                      {copied === share.id ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
+                      {copied === share.id ? "Copied" : "Copy link"}
+                    </button>
+                    <button onClick={() => stop(share)} className={`${buttonClass} border border-red-500/40 text-red-300 hover:bg-red-950/60`}>
+                      <Ban size={16} /> Stop
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
           })}
-        </div>
+        </ul>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default Shares
+export default Shares;

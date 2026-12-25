@@ -19,6 +19,7 @@ import {
 import { checkPassphrase } from "../services/vaultKey";
 import BackupOptionCard from "../components/BackupOptionCard";
 import { Dialog } from "../components/ui/Dialog";
+import { PageHeader } from "../components/ui/PageHeader";
 
 const BackupSettings: React.FC = () => {
   const navigate = useNavigate();
@@ -138,7 +139,7 @@ const BackupSettings: React.FC = () => {
               type: "warning",
               message: `Backup created, but these attachments could not be read: ${missingFiles.join(", ")}`,
             }
-          : { type: "success", message: "Backup created successfully!" }
+          : { type: "success", message: "Your backup is ready. Keep it in a safe place." }
       );
       setZipPassword("");
       setHkbPin("");
@@ -146,7 +147,7 @@ const BackupSettings: React.FC = () => {
     } catch (error) {
       setAlert({
         type: "error",
-        message: "Operation failed: " + (error as Error).message,
+        message: "The backup was not made. " + (error as Error).message,
       });
     }
   };
@@ -165,19 +166,12 @@ const BackupSettings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-20">
-      <div className="flex items-center gap-4 mb-6">
-        <button aria-label="Back"
-          onClick={() => navigate("/settings")}
-          className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
-        >
-          <ChevronLeft size={24} className="text-gray-400" />
-        </button>
-        <h1 className="text-3xl font-bold text-white">Backup & Data</h1>
-      </div>
+    <div className="max-w-4xl mx-auto space-y-6">
+      <PageHeader title="Backup and import" backTo="/settings" backLabel="Settings" />
 
       {alert && (
         <div
+          role={alert.type === "success" ? "status" : "alert"}
           className={`p-4 rounded-lg flex items-center gap-3 ${
             alert.type === "error"
               ? "bg-red-900/50 text-red-200 border border-red-800"
@@ -198,7 +192,7 @@ const BackupSettings: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-800 mb-6">
+      <div className="flex border-b border-gray-800">
         <button
           onClick={() => setActiveTab("backup")}
           className={`pb-4 px-6 font-medium text-sm transition-colors relative ${
@@ -207,7 +201,7 @@ const BackupSettings: React.FC = () => {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Backup & Restore
+          Backup
           {activeTab === "backup" && (
             <div className="absolute bottom-0 left-0 w-full h-0.5 bg-primary-500" />
           )}
@@ -220,7 +214,7 @@ const BackupSettings: React.FC = () => {
               : "text-gray-400 hover:text-white"
           }`}
         >
-          Import & Export
+          Import and export
           {activeTab === "import" && (
             <div className="absolute bottom-0 left-0 w-full h-0.5 bg-primary-500" />
           )}
@@ -288,18 +282,15 @@ const BackupSettings: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Create Backup */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 bg-primary-600/20 rounded-lg text-primary-400">
-                  <Download size={24} />
-                </div>
-                <h2 className="text-xl font-bold text-white">Create Backup</h2>
+              <div className="mb-4">
+                <h2 className="text-xl font-bold text-white">Make a backup</h2>
               </div>
 
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Format">
                   <BackupOptionCard
                     id="hkb"
-                    title="HushKey Backup"
+                    title="HushKey backup"
                     description="Encrypted. Holds vaults, items, categories and attachments."
                     icon={<Shield size={24} />}
                     selected={selectedFormat === "hkb"}
@@ -309,7 +300,7 @@ const BackupSettings: React.FC = () => {
                   <BackupOptionCard
                     id="zip"
                     title="Encrypted ZIP"
-                    description="Password-protected. Same content, plus CSV files."
+                    description="With a password. The same content, and CSV files."
                     icon={<Archive size={24} />}
                     selected={selectedFormat === "zip"}
                     onSelect={(id) => setSelectedFormat(id as any)}
@@ -319,13 +310,13 @@ const BackupSettings: React.FC = () => {
                 {selectedFormat === "zip" && (
                   <div className="space-y-2 animate-fade-in">
                     <label htmlFor="archive-password" className="text-sm font-medium text-gray-400">
-                      Archive Password
+                      Password for the ZIP
                     </label>
                     <input id="archive-password"
                       type="password"
                       value={zipPassword}
                       onChange={(e) => setZipPassword(e.target.value)}
-                      placeholder="Enter password..."
+                      placeholder="At least 12 characters"
                       className="w-full bg-gray-950 border border-gray-700 rounded-lg p-3 text-white focus:border-primary-500 focus:outline-none"
                     />
                   </div>
@@ -334,7 +325,7 @@ const BackupSettings: React.FC = () => {
                 {selectedFormat === "hkb" && (
                   <div className="space-y-2 animate-fade-in">
                     <label htmlFor="set-backup-password" className="text-sm font-medium text-gray-400">
-                      Set Backup Password
+                      Password for the backup
                     </label>
                     <input id="set-backup-password"
                       type="password"
@@ -360,7 +351,7 @@ const BackupSettings: React.FC = () => {
                   className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
-                      : "bg-primary-600 hover:bg-primary-700 shadow-lg"
+                      : "bg-primary-600 hover:bg-primary-700"
                   }`}
                 >
                   {isBackingUp ? (
@@ -368,12 +359,12 @@ const BackupSettings: React.FC = () => {
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       {progress
                         ? `${progress.stage} ${Math.round(progress.progress)}%`
-                        : "Processing..."}
+                        : "Working…"}
                     </>
                   ) : (
                     <>
                       <Download size={18} />
-                      Download Backup
+                      Download backup
                     </>
                   )}
                 </button>
@@ -382,20 +373,12 @@ const BackupSettings: React.FC = () => {
 
             {/* Restore Section */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 bg-indigo-600/20 rounded-lg text-indigo-400">
-                  <Upload size={24} />
-                </div>
-                <h2 className="text-xl font-bold text-white">Restore Data</h2>
+              <div className="mb-4">
+                <h2 className="text-xl font-bold text-white">Restore a backup</h2>
               </div>
 
               <p className="text-gray-400 text-sm mb-8 leading-relaxed">
-                Restore vaults, items, categories and attachments from a HushKey
-                backup (.hkb) or a ZIP.
-                <br />
-                <br />
-                Restoring adds copies. It never changes what is already in your
-                account. App settings and the trash are not restored.
+                Brings back vaults, items, categories and files from a HushKey backup (.hkb) or a ZIP. It adds copies, and never changes what you have. Settings and the trash are not part of it.
               </p>
 
               <button
@@ -404,7 +387,7 @@ const BackupSettings: React.FC = () => {
                 className="w-full py-3 bg-gray-800 hover:bg-gray-700 text-white font-bold rounded-xl transition border border-gray-700 flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
-                Select Backup File
+                Choose a backup file
               </button>
             </div>
           </div>
@@ -414,46 +397,35 @@ const BackupSettings: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Import Section */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 bg-indigo-600/20 rounded-lg text-indigo-400">
-                  <Upload size={24} />
-                </div>
-                <h2 className="text-xl font-bold text-white">Import Data</h2>
+              <div className="mb-4">
+                <h2 className="text-xl font-bold text-white">Import</h2>
               </div>
 
               <p className="text-gray-400 text-sm mb-6 leading-relaxed">
-                Import data from HushKey exports (CSV/ZIP) or other password
-                managers.
-                <br />
-                <br />
-                Use the unified import tool to preview items, vaults, and
-                categories before importing.
+                Take over items from a HushKey export, as CSV or ZIP. You choose the items before anything is added.
               </p>
 
               <button
                 onClick={() => navigate("/import")}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition shadow-lg flex items-center justify-center gap-2"
+                className="w-full py-3 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
               >
                 <Upload size={18} />
-                Start Import Wizard
+                Choose a file
               </button>
             </div>
 
             {/* Export Section */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-2 bg-emerald-600/20 rounded-lg text-emerald-400">
-                  <Download size={24} />
-                </div>
-                <h2 className="text-xl font-bold text-white">Export Data</h2>
+              <div className="mb-4">
+                <h2 className="text-xl font-bold text-white">Export without protection</h2>
               </div>
 
               <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Format">
                   <BackupOptionCard
                     id="raw_csv"
-                    title="Raw CSV Export"
-                    description="Unencrypted ZIP containing CSVs for Vaults, Items, and Categories."
+                    title="CSV files"
+                    description="Vaults, items and categories, for a spreadsheet or another app."
                     icon={<Database size={24} />}
                     selected={exportFormat === "raw_csv"}
                     onSelect={(id) => setExportFormat(id as any)}
@@ -461,8 +433,8 @@ const BackupSettings: React.FC = () => {
                   />
                   <BackupOptionCard
                     id="raw_zip"
-                    title="Raw ZIP Export"
-                    description="Unencrypted ZIP containing all data + file attachments."
+                    title="Everything"
+                    description="All data and all files in one ZIP."
                     icon={<FileText size={24} />}
                     selected={exportFormat === "raw_zip"}
                     onSelect={(id) => setExportFormat(id as any)}
@@ -476,7 +448,7 @@ const BackupSettings: React.FC = () => {
                   className={`w-full py-3 rounded-xl font-bold text-white flex items-center justify-center gap-2 transition ${
                     isBackingUp
                       ? "bg-gray-700 cursor-wait"
-                      : "bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-900/20"
+                      : "bg-gray-800 hover:bg-gray-750 border border-gray-700"
                   }`}
                 >
                   {isBackingUp ? (
@@ -484,12 +456,12 @@ const BackupSettings: React.FC = () => {
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       {progress
                         ? `${progress.stage} ${Math.round(progress.progress)}%`
-                        : "Processing..."}
+                        : "Working…"}
                     </>
                   ) : (
                     <>
                       <Download size={18} />
-                      Export Data
+                      Export
                     </>
                   )}
                 </button>
@@ -501,20 +473,16 @@ const BackupSettings: React.FC = () => {
 
       {/* Security Warning Modal */}
       {showSecurityWarning && (
-        <Dialog label="Unencrypted Export" onClose={cancelSecurityWarning} className="border-red-900/50 max-w-md p-6">
+        <Dialog label="Export without protection?" onClose={cancelSecurityWarning} className="border-red-900/50 max-w-md p-6">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="w-16 h-16 bg-red-900/20 text-red-500 rounded-full flex items-center justify-center">
               <AlertTriangle size={32} />
             </div>
             <h3 className="text-xl font-bold text-white">
-              Unencrypted Export
+              Export without protection?
             </h3>
             <p className="text-gray-300">
-              WARNING: This export format is NOT encrypted! Your passwords
-              will be in plain text.
-              <br />
-              <br />
-              Are you sure you want to continue?
+              Everyone who gets this file can read all your passwords. Delete it as soon as you have used it.
             </p>
             <div className="flex gap-3 w-full mt-4">
               <button

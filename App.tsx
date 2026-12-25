@@ -34,6 +34,7 @@ import {
   requestClipboardPermission,
 } from "./src/services/pwa";
 import { supabase } from "./src/supabaseClient";
+import { readNotificationSettings } from "./src/utils/notificationSettings";
 import { useAuthRedirect } from "./src/hooks/useAuthRedirect";
 import AppLayout from "./src/components/Layout";
 import PWAUpdater from "./src/components/PWAUpdater";
@@ -184,79 +185,31 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, [isUnlocked]);
 
-  // Check system health on load (Expiry, Backup)
+  // Remind about backups, at most once a week
   useEffect(() => {
-    if (allItems.length === 0) return;
-
-    const checkHealth = () => {
-      const currentSettings = storageService.getSettings();
-
-      // 1. Expiry Check
-      if (currentSettings.notifications.expiryReminders) {
-        const now = new Date();
-        let expiringCount = 0;
-        allItems.forEach((i) => {
-          if (i.deletedAt) return;
-          let expiryDate: Date | null = null;
-          if (i.data.expiry) {
-            const [m, y] = i.data.expiry.split("/");
-            if (m && y)
-              expiryDate = new Date(2000 + parseInt(y), parseInt(m) - 1);
-          }
-          if (i.data.validTill && !isNaN(Date.parse(i.data.validTill))) {
-            expiryDate = new Date(i.data.validTill);
-          }
-          if (expiryDate) {
-            const diffTime = expiryDate.getTime() - now.getTime();
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-            if (diffDays > 0 && diffDays < 30) {
-              expiringCount++;
-            }
-          }
-        });
-
-        if (expiringCount > 0) {
-          // Only notify if we haven't today (simple check omitted for brevity, in real app store 'lastCheck')
-          // For demo, we just trigger it once per session load
-        }
+    if (!isUnlocked) return;
+    const remind = async () => {
+      const { user } = useAuthStore.getState();
+      if (!user || !navigator.onLine) return;
+      const place = `hushkey_backup_reminder_${user.id}`;
+      const week = 7 * 24 * 60 * 60 * 1000;
+      const last = Number(localStorage.getItem(place));
+      if (!last) {
+        // Not on the first day: a new vault has nothing to back up yet
+        localStorage.setItem(place, String(Date.now()));
+        return;
       }
-
-      // 2. Backup Check
-      if (currentSettings.notifications.backupHealth) {
-        const lastSync = new Date(currentSettings.lastSync);
-        const daysSinceSync =
-          (new Date().getTime() - lastSync.getTime()) / (1000 * 3600 * 24);
-        if (daysSinceSync > 7) {
-          triggerNotification(
-            "Backup Overdue",
-            `Your last backup was ${Math.floor(
-              daysSinceSync
-            )} days ago. Please sync your vault.`,
-            NotificationType.ALERT,
-            "backupHealth"
-          );
-        }
-      }
-
-      // 3. Monthly Report (Simulated)
-      if (currentSettings.notifications.monthlyReport) {
-        // Mock check: if it's the 1st of the month
-        if (new Date().getDate() === 1) {
-          triggerNotification(
-            "Monthly Security Report",
-            "Your monthly vault security analysis is ready to view.",
-            NotificationType.INFO,
-            "monthlyReport"
-          );
-        }
-      }
+      if (Date.now() - last < week) return;
+      const saved = readNotificationSettings(await DatabaseService.getUserSettings(user.id) as any);
+      if (!saved.backupHealth) return;
+      const { default: BackupService } = await import("./src/services/backupService");
+      const { status, recommendation } = await BackupService.getBackupHealth();
+      if (status === "healthy") return;
+      localStorage.setItem(place, String(Date.now()));
+      triggerNotification("Backup", recommendation, NotificationType.ALERT, "backupHealth");
     };
-
-    // Delay check slightly to not block render
-    const timer = setTimeout(checkHealth, 2000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allItems.length]);
+    remind().catch((error) => console.error("Backup reminder:", error));
+  }, [isUnlocked]);
 
   // Apply Accent Color Effect
   useEffect(() => {

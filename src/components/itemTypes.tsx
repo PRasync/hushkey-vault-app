@@ -29,6 +29,10 @@ export const typeBar = (type?: string) => find(type)?.bar ?? "bg-gray-400";
 /** "SSH key" for SSH_KEY */
 export const typeLabel = (type?: string) => find(type)?.label ?? "Item";
 
+/** The same inside a sentence: "login", but "SSH key" and "Wi-Fi" */
+export const typeInText = (type?: string) =>
+  typeLabel(type).replace(/^[A-Z](?=[a-z]+( |$))/, (letter) => letter.toLowerCase());
+
 export const ItemTypeIcon: React.FC<{ type?: string; size?: number }> = ({ type, size = 20 }) => {
   const { icon: Icon, color } = find(type) ?? { icon: FileText, color: "text-gray-400" };
   return <Icon size={size} className={color} />;

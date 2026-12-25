@@ -14,7 +14,7 @@ import { FileAttachments } from "../components/FileAttachments";
 import { FieldError, errorProps, inputClass, ItemForm, labelClass } from "../components/item/ItemForm";
 import { ItemView } from "../components/item/ItemView";
 import { fieldId, findErrors } from "../components/item/fields";
-import { ItemTypeIcon, typeLabel } from "../components/itemTypes";
+import { ItemTypeIcon, typeInText, typeLabel } from "../components/itemTypes";
 import MoveToVaultModal from "../components/MoveToVaultModal";
 import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
@@ -304,7 +304,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
         {/* Stays in view, so that Save is always one tap away */}
         <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 -mx-4 px-4 md:-mx-1 md:px-1 -mt-4 py-3 mb-3 flex items-center gap-2 bg-gray-950">
           <h1 className="mr-auto text-lg font-bold text-white truncate">
-            {isNew ? `New ${typeLabel(item.type).replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())}` : "Edit"}
+            {isNew ? `New ${typeInText(item.type)}` : "Edit"}
           </h1>
           <button type="button" onClick={cancel} disabled={isSaving} className="h-11 px-4 rounded-xl font-medium text-gray-300 hover:text-white">
             Cancel

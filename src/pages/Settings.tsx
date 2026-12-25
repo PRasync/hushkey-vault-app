@@ -1,167 +1,53 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth, useData } from "../../App";
-import { useAuthStore } from "../stores/auth";
-import { useCategoryStore } from "../stores/categoryStore";
-import { useVaultStore } from "../stores/vaultStore";
-import { useItemStore } from "../stores/itemStore";
-import DatabaseService from "../services/database";
-import { withNames } from "../utils/logNames";
-import EncryptionService from "../services/encryption";
-import { supabase } from "../supabaseClient";
-import { LogEntry, AppSettings, Category, AccentColor } from "../../types";
-import { storageService } from "../services/storage";
-import { VaultKeyModal } from "../components/VaultKeyModal";
-import { signOutWithWarning } from "../utils/signOut";
 import {
-  User,
-  Shield,
-  Clock,
-  Download,
-  LogOut,
-  ChevronRight,
-  Activity,
-  Lock,
-  Smartphone,
-  AlertTriangle,
-  FileText,
-  RefreshCw,
-  X,
-  Check,
-  ChevronDown,
-  Copy,
-  Eye,
-  EyeOff,
-  Search,
-  FileDown,
-  Trash2,
-  HardDrive,
-  ShieldAlert,
-  Monitor,
-  Palette,
-  Upload,
-  Layers,
-  Plus,
-  Edit2,
-  History,
-  ScanFace,
-  Loader2,
-  Bell,
-  Info,
+  Activity, AlertTriangle, Bell, Check, ChevronDown, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers,
+  List, Loader2, Lock, LogOut, Palette, RefreshCw, ShieldAlert, Trash2, X,
 } from "lucide-react";
-import { Dialog } from "../components/ui/Dialog";
+import { useData } from "../../App";
+import DatabaseService from "../services/database";
+import EncryptionService from "../services/encryption";
+import { storageService } from "../services/storage";
+import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
+import { useItemStore } from "../stores/itemStore";
+import { useVaultStore } from "../stores/vaultStore";
+import { supabase } from "../supabaseClient";
+import { readNotificationSettings } from "../utils/notificationSettings";
+import { signOutWithWarning } from "../utils/signOut";
+import type { AccentColor, AppSettings } from "../../types";
+import { VaultKeyModal } from "../components/VaultKeyModal";
+import { Dialog } from "../components/ui/Dialog";
+import { IconButton } from "../components/ui/IconButton";
+import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
 import { Switch } from "../components/ui/Switch";
 
-// --- UI Components ---
-
-const CustomDropdown = ({
-  options,
-  value,
-  onChange,
-}: {
-  options: { label: string; value: any; icon?: any }[];
-  value: any;
-  onChange: (val: any) => void;
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectedOpt = options.find((o) => o.value === value);
-  const SelectedIcon = selectedOpt?.icon;
-
-  return (
-    <div className="relative" ref={containerRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-lg px-4 py-2 text-sm font-medium text-gray-200 transition-colors min-w-[150px] justify-between shadow-sm"
-      >
-        <div className="flex items-center gap-2">
-          {SelectedIcon && <SelectedIcon size={14} className="text-gray-400" />}
-          <span>{selectedOpt?.label || value}</span>
-        </div>
-        <ChevronDown
-          size={14}
-          className={`text-gray-400 transition-transform ${
-            isOpen ? "rotate-180" : ""
-          }`}
-        />
-      </button>
-
-      {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-52 bg-gray-900 border border-gray-800 rounded-xl shadow-2xl z-50 overflow-hidden animate-fade-in origin-top-right ring-1 ring-black/5">
-          {options.map((opt) => {
-            const Icon = opt.icon;
-            return (
-              <button
-                key={String(opt.value)}
-                onClick={() => {
-                  onChange(opt.value);
-                  setIsOpen(false);
-                }}
-                className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-800 text-gray-300 hover:text-white flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2">
-                  {Icon && <Icon size={14} className="text-gray-400" />}
-                  {opt.label}
-                </div>
-                {value === opt.value && (
-                  <Check size={14} className="text-primary-400" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const ModalLayout = ({
-  title,
-  onClose,
-  children,
-  maxWidth = "max-w-md",
-}: any) => (
-  <Dialog label={title} onClose={onClose} className={`${maxWidth}`}>
-    <div className="p-5 border-b border-gray-800 flex items-center justify-between bg-gray-950/50">
-      <h3 className="text-lg font-bold text-white flex items-center gap-2">
-        {title}
-      </h3>
-      <button aria-label="Close"
-        onClick={onClose}
-        className="tap text-gray-400 hover:text-white transition-colors p-1 bg-gray-800/50 rounded-lg"
-      >
-        <X size={20} />
-      </button>
+const ModalLayout: React.FC<{
+  title: string;
+  onClose: () => void;
+  closeOnBackdrop?: boolean;
+  children: React.ReactNode;
+}> = ({ title, onClose, closeOnBackdrop, children }) => (
+  <Dialog label={title} onClose={onClose} closeOnBackdrop={closeOnBackdrop} className="max-w-lg">
+    <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex items-center justify-between">
+      <h2 className="text-lg font-bold text-white">{title}</h2>
+      <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
     </div>
     <div className="overflow-y-auto custom-scrollbar">{children}</div>
   </Dialog>
 );
 
+const fieldClass =
+  "w-full bg-gray-950 border border-gray-700 rounded-xl p-3 text-white placeholder-gray-400 focus:border-primary-500 outline-none";
+const labelClass = "block mb-1.5 text-sm font-medium text-gray-200";
+
 const ProfileModal = ({ onClose }: { onClose: () => void }) => {
   const { user: authUser } = useAuthStore();
-  const { items, vaults } = useData();
-  const { items: storeItems } = useItemStore();
-  const { vaults: storeVaults } = useVaultStore();
   const [name, setName] = useState(authUser?.name || authUser?.email || "");
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -260,7 +146,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
 
     const masterKey = useAuthStore.getState().masterKey;
     if (!masterKey) {
-      toastError("Master key not available");
+      toastError("Unlock your vault first");
       return;
     }
     setIsLoading(true);
@@ -295,13 +181,14 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
 
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
-      toastError("Passwords do not match");
+      setPasswordError("The two passwords are different");
       return;
     }
     if (newPassword.length < 8) {
-      toastError("Password must be at least 8 characters");
+      setPasswordError("Use at least 8 characters");
       return;
     }
+    setPasswordError("");
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({
@@ -310,57 +197,35 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
       if (error) throw error;
       // Someone who knew the old password must not stay signed in
       await supabase.auth.signOut({ scope: "others" });
-      toast("Password changed successfully");
+      toast("Your password is changed");
       setShowPasswordModal(false);
-      setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (err: any) {
-      toastError("Error changing password: " + err.message);
+      setPasswordError(err.message);
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <ModalLayout title="My Profile" onClose={onClose} maxWidth="max-w-lg">
+    <ModalLayout title="Your profile" onClose={onClose} closeOnBackdrop={false}>
       <div className="p-6 space-y-6">
-        {/* Header Stats */}
-        <div className="flex items-center gap-4 pb-6 border-b border-gray-800">
-          <div className="w-16 h-16 rounded-full bg-primary-600 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
-            {(authUser?.name || authUser?.email || "U").charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h4 className="text-xl font-bold text-white">
-              {authUser?.name || authUser?.email}
-            </h4>
-            <p className="text-gray-400 text-sm">{authUser?.email}</p>
-            <div className="flex gap-4 mt-2 text-xs font-medium text-gray-400">
-              <span className="px-2 py-0.5 bg-gray-800 rounded">
-                {storeItems.length} Items
-              </span>
-              <span className="px-2 py-0.5 bg-gray-800 rounded">
-                {storeVaults.length} Vaults
-              </span>
-            </div>
-          </div>
-        </div>
-
         <div className="space-y-4">
           <div>
-            <label htmlFor="display-name" className="block text-xs font-bold text-gray-400 mb-1.5">
-              Display Name
+            <label htmlFor="display-name" className={labelClass}>
+              Name
             </label>
             <input id="display-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={authUser?.name || authUser?.email}
-              className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none transition-colors"
+              className={fieldClass}
             />
           </div>
           <div>
-            <label htmlFor="email-read-only" className="block text-xs font-bold text-gray-400 mb-1.5">
-              Email (Read-only)
+            <label htmlFor="email-read-only" className={labelClass}>
+              Email
             </label>
             <input id="email-read-only"
               value={authUser?.email || ""}
@@ -369,8 +234,8 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
             />
           </div>
           <div>
-            <label htmlFor="recovery-email" className="block text-xs font-bold text-gray-400 mb-1.5">
-              Recovery Email
+            <label htmlFor="recovery-email" className={labelClass}>
+              Recovery email
             </label>
             <input id="recovery-email"
               type="email"
@@ -385,7 +250,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
               }`}
             />
             {emailError && (
-              <p className="text-red-400 text-xs mt-1">{emailError}</p>
+              <p className="mt-1.5 text-sm text-red-400">{emailError}</p>
             )}
           </div>
         </div>
@@ -395,35 +260,38 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
             className="py-2.5 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-xl text-sm font-medium transition-colors border border-gray-700"
             onClick={() => setShowPasswordModal(true)}
           >
-            Change Password
+            Change sign-in password
           </button>
         </div>
 
         {showPasswordModal && (
-          <Dialog label="Change Password" onClose={() => setShowPasswordModal(false)} className="max-w-md p-6 space-y-4">
-            <h4 className="text-lg font-bold text-white">Change Password</h4>
+          <Dialog label="Change your sign-in password" onClose={() => setShowPasswordModal(false)} className="max-w-md p-6 space-y-4">
+            <h4 className="text-lg font-bold text-white">Change your sign-in password</h4>
             <div>
-              <label htmlFor="new-password" className="block text-xs font-bold text-gray-400 mb-1.5">
-                New Password
+              <label htmlFor="new-password" className={labelClass}>
+                New password
               </label>
               <input id="new-password"
                 type="password"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none"
+                className={fieldClass}
               />
             </div>
             <div>
-              <label htmlFor="confirm-password" className="block text-xs font-bold text-gray-400 mb-1.5">
-                Confirm Password
+              <label htmlFor="confirm-password" className={labelClass}>
+                Repeat password
               </label>
               <input id="confirm-password"
                 type="password"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none"
+                className={fieldClass}
               />
             </div>
+            {passwordError && <p role="alert" className="text-sm text-red-400">{passwordError}</p>}
             <div className="flex gap-3">
               <button
                 onClick={() => setShowPasswordModal(false)}
@@ -436,29 +304,27 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading}
                 className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
               >
-                {isLoading ? "Saving..." : "Save"}
+                {isLoading ? "Saving…" : "Save"}
               </button>
             </div>
           </Dialog>
         )}
 
         {showClearDataModal && (
-          <Dialog label="Clear All Data" onClose={() => setShowClearDataModal(false)} className="max-w-md p-6 space-y-4">
+          <Dialog label="Delete all data" onClose={() => setShowClearDataModal(false)} className="max-w-md p-6 space-y-4">
             <div className="text-center">
               <div className="w-12 h-12 rounded-full bg-red-900/30 flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle size={24} className="text-red-500" />
               </div>
               <h4 className="text-lg font-bold text-white mb-2">
-                Clear All Data
+                Delete all data
               </h4>
               <p className="text-gray-400 text-sm mb-4">
-                This will permanently delete all vaults, items, categories,
-                file attachments, devices, and preferences. Auth and profile
-                will be preserved.
+                This deletes all vaults, items, categories, files and settings for good. Your account stays.
               </p>
             </div>
             <div>
-              <label htmlFor="type-yes-delete-to-confirm" className="block text-xs font-bold text-gray-400 mb-1.5">
+              <label htmlFor="type-yes-delete-to-confirm" className={labelClass}>
                 Type "YES, DELETE" to confirm
               </label>
               <input id="type-yes-delete-to-confirm"
@@ -466,7 +332,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 value={clearDataConfirmText}
                 onChange={(e) => setClearDataConfirmText(e.target.value)}
                 placeholder="YES, DELETE"
-                className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 text-white focus:border-primary-500 outline-none"
+                className={fieldClass}
               />
             </div>
             <div className="flex gap-3">
@@ -484,7 +350,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 disabled={isLoading || clearDataConfirmText !== "YES, DELETE"}
                 className="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-50"
               >
-                {isLoading ? "Clearing..." : "Clear Data"}
+                {isLoading ? "Deleting…" : "Delete"}
               </button>
             </div>
           </Dialog>
@@ -496,7 +362,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
             className="w-full flex items-center justify-between text-red-400 font-bold text-sm mb-3 hover:text-red-300 transition-colors"
           >
             <span className="flex items-center gap-2">
-              <AlertTriangle size={16} /> Danger Zone
+              <AlertTriangle size={16} /> Delete data or account
             </span>
             <ChevronDown
               size={16}
@@ -511,43 +377,41 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 onClick={() => setShowClearDataModal(true)}
                 className="w-full py-3 bg-red-900/10 hover:bg-red-900/20 border border-red-900/30 text-red-400 rounded-xl text-sm font-bold transition-colors"
               >
-                Clear All Data
+                Delete all data
               </button>
-              <p className="text-xs text-gray-400 text-center">
-                Deletes vaults, items, categories, file attachments, devices,
-                and preferences. Auth and profile preserved.
+              <p className="text-sm text-gray-400 text-center">
+                Your account stays, but it is empty.
               </p>
               <button
                 onClick={() => setShowDeleteAccountModal(true)}
                 className="w-full py-3 bg-red-600 hover:bg-red-700 border border-red-500 text-white rounded-xl text-sm font-bold transition-colors"
               >
-                Delete Account Permanently
+                Delete account
               </button>
-              <p className="text-xs text-gray-400 text-center">
-                Deletes your account and all data from the server. Cannot be
-                recovered.
+              <p className="text-sm text-gray-400 text-center">
+                Your account and everything in it are gone for good.
               </p>
             </div>
           )}
         </div>
 
         {showDeleteAccountModal && (
-          <Dialog label="Delete Account?" onClose={closeDeleteAccountModal} className="max-w-sm">
+          <Dialog label="Delete your account?" onClose={closeDeleteAccountModal} className="max-w-sm">
             {deleteAccountStep === 1 ? (
               <div className="p-6 text-center space-y-4">
                 <div className="w-14 h-14 rounded-full bg-red-900/30 flex items-center justify-center mx-auto">
                   <AlertTriangle size={28} className="text-red-500" />
                 </div>
-                <h3 className="text-lg font-bold text-white">Delete Account?</h3>
+                <h3 className="text-lg font-bold text-white">Delete your account?</h3>
                 <div className="text-left space-y-2 text-sm text-gray-400 bg-gray-950 border border-gray-800 rounded-xl p-4">
-                  <p className="font-semibold text-red-400">This action will permanently:</p>
+                  <p className="font-semibold text-red-400">This deletes for good:</p>
                   <ul className="space-y-1.5 ml-1">
-                    <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Delete all your vaults and stored items</li>
-                    <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Remove all categories and preferences</li>
-                    <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Erase your authentication account</li>
-                    <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Revoke all device sessions</li>
+                    <li className="flex items-start gap-2">All your vaults and items</li>
+                    <li className="flex items-start gap-2">All categories and settings</li>
+                    <li className="flex items-start gap-2">Your account</li>
+                    <li className="flex items-start gap-2">The sign-in on all your devices</li>
                   </ul>
-                  <p className="text-red-400 font-semibold pt-2 border-t border-gray-800">This cannot be undone. There is no recovery.</p>
+                  <p className="text-red-400 font-semibold pt-2 border-t border-gray-800">Nobody can bring it back.</p>
                 </div>
                 <div className="flex gap-3 pt-2">
                   <button
@@ -560,7 +424,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                     onClick={() => setDeleteAccountStep(2)}
                     className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-sm font-bold transition active:scale-95 shadow-lg"
                   >
-                    I Understand
+                    Go on
                   </button>
                 </div>
               </div>
@@ -569,7 +433,7 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                 <div className="w-14 h-14 rounded-full bg-red-900/30 flex items-center justify-center mx-auto">
                   <ShieldAlert size={28} className="text-red-500" />
                 </div>
-                <h3 className="text-lg font-bold text-white">Final Confirmation</h3>
+                <h3 className="text-lg font-bold text-white">Are you sure?</h3>
                 <p className="text-sm text-gray-400">
                   Type <span className="font-mono font-bold text-red-400">DELETE MY ACCOUNT</span> below to confirm.
                 </p>
@@ -594,9 +458,9 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
                     className="flex-1 py-3 bg-red-600 hover:bg-red-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold transition active:scale-95 shadow-lg flex items-center justify-center gap-2"
                   >
                     {isDeleting ? (
-                      <><Loader2 size={16} className="animate-spin" /> Deleting...</>
+                      <><Loader2 size={16} className="animate-spin" /> Deleting…</>
                     ) : (
-                      "Delete Forever"
+                      "Delete account"
                     )}
                   </button>
                 </div>
@@ -618,15 +482,15 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
             {isLoading ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="animate-spin" size={16} />
-                Saving...
+                Saving…
               </span>
             ) : saveSuccess ? (
               <span className="flex items-center justify-center gap-2">
                 <Check size={16} />
-                Changes Saved
+                Saved
               </span>
             ) : (
-              "Save Changes"
+              "Save"
             )}
           </button>
         </div>
@@ -635,584 +499,240 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-const TextModal = ({ title, onClose, content }: any) => (
-  <ModalLayout title={title} onClose={onClose} maxWidth="max-w-2xl">
-    <div className="p-6 text-gray-300 text-sm leading-relaxed whitespace-pre-wrap font-sans">
-      {content}
-    </div>
-    <div className="p-4 border-t border-gray-800 bg-gray-950/50">
-      <button
-        onClick={onClose}
-        className="w-full py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors border border-gray-700"
-      >
-        Close
-      </button>
-    </div>
-  </ModalLayout>
+const Dropdown: React.FC<{
+  label: string;
+  value: number;
+  options: [value: number, label: string][];
+  onChange: (value: number) => void;
+}> = ({ label, value, options, onChange }) => (
+  <select
+    aria-label={label}
+    value={value}
+    onChange={(event) => onChange(Number(event.target.value))}
+    className="h-11 max-w-[9.5rem] px-3 rounded-xl bg-gray-800 border border-gray-700 text-white text-sm font-medium"
+  >
+    {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
+  </select>
 );
 
+const ACCENT_NAMES: Record<AccentColor, string> = {
+  violet: "Violet", blue: "Blue", emerald: "Green", rose: "Rose", amber: "Amber", cyan: "Cyan",
+};
+const ACCENT_DOTS: Record<AccentColor, string> = {
+  violet: "bg-violet-500", blue: "bg-blue-500", emerald: "bg-emerald-500", rose: "bg-rose-500", amber: "bg-amber-500", cyan: "bg-cyan-500",
+};
+
 const Settings: React.FC = () => {
-  const { user: oldUser, logout: oldLogout } = useAuth();
-  const {
-    user: authUser,
-    lock,
-    autoLockMinutes,
-    setAutoLockMinutes,
-  } = useAuthStore();
   const navigate = useNavigate();
-  const { items, vaults, logs, settings, updateSettings, addLog } = useData();
-  const { items: storeItems } = useItemStore();
-  const { vaults: storeVaults } = useVaultStore();
-  const [userSettings, setUserSettings] = useState<any>(null);
-  const [isLoadingSettings, setIsLoadingSettings] = useState(true);
-
-  const truncateText = (text: string, maxLength: number = 12) => {
-    if (!text) return "";
-    return text.length > maxLength
-      ? text.substring(0, maxLength) + "..."
-      : text;
-  };
-
-  useEffect(() => {
-    const loadSettings = async () => {
-      if (!authUser) return;
-      try {
-        const dbSettings = await DatabaseService.getUserSettings(authUser.id);
-        setUserSettings(dbSettings);
-        // Map database settings to local settings format
-        if (dbSettings) {
-          updateSettings({
-            ...settings,
-            autoLockMinutes:
-              dbSettings.auto_lock_minutes ?? settings.autoLockMinutes,
-            clipboardClearSeconds:
-              dbSettings.clipboard_clear_seconds ??
-              settings.clipboardClearSeconds,
-            allowScreenshots:
-              dbSettings.allow_screenshots ?? settings.allowScreenshots,
-            unlockMethod: dbSettings.unlock_method ?? settings.unlockMethod,
-            groupItemsByCategory:
-              dbSettings.group_items_by_category ??
-              settings.groupItemsByCategory,
-            accentColor: dbSettings.accent_color ?? settings.accentColor,
-            notifications: {
-              ...settings.notifications,
-              newDeviceLogin:
-                dbSettings.notify_new_device_login ??
-                settings.notifications.newDeviceLogin,
-              failedLoginAttempts:
-                dbSettings.notify_failed_login_attempts ??
-                settings.notifications.failedLoginAttempts,
-              weakPasswordAlerts:
-                dbSettings.notify_weak_password_alerts ??
-                settings.notifications.weakPasswordAlerts,
-              expiryReminders:
-                dbSettings.notify_expiry_reminders ??
-                settings.notifications.expiryReminders,
-              backupHealth:
-                dbSettings.notify_backup_health ??
-                settings.notifications.backupHealth,
-              monthlyReport:
-                dbSettings.notify_monthly_report ??
-                settings.notifications.monthlyReport,
-              sessionAlerts:
-                dbSettings.notify_session_alerts ??
-                settings.notifications.sessionAlerts,
-              sharedVaultUpdates:
-                dbSettings.notify_shared_vault_updates ??
-                settings.notifications.sharedVaultUpdates,
-              pushNotifications:
-                dbSettings.notify_push_notifications ??
-                settings.notifications.pushNotifications,
-              emailNotifications:
-                dbSettings.notify_email_notifications ??
-                settings.notifications.emailNotifications,
-            },
-          });
-        }
-      } catch (err) {
-        console.error("Error loading settings:", err);
-      } finally {
-        setIsLoadingSettings(false);
-      }
-    };
-    loadSettings();
-  }, [authUser]);
-
-  const saveSettingsToDB = async (newSettings: any) => {
-    if (!authUser) return;
-    try {
-      await DatabaseService.saveUserSettings(authUser.id, newSettings);
-      setUserSettings(newSettings);
-    } catch (err: any) {
-      toastError("Error saving settings: " + err.message);
-    }
-  };
-
-  // Modals
-  const [activeModal, setActiveModal] = useState<
-    | "profile"
-    | "privacy"
-    | "terms"
-    | "vaultKey"
-    | null
-  >(null);
-
-  // Sync State
+  const { user, lock, autoLockMinutes, setAutoLockMinutes } = useAuthStore();
+  const { settings, updateSettings } = useData();
+  const [saved, setSaved] = useState<any>(null);
+  const [modal, setModal] = useState<"profile" | "vaultKey" | "privacy" | "terms" | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-  // Handlers
-  const handleSettingChange = async (key: string, value: any) => {
-    const keyMapping: Record<string, string> = {
-      groupItemsByCategory: "group_items_by_category",
-      accentColor: "accent_color",
-    };
-    const dbKey = keyMapping[key] || key;
-    const newSettings = { ...userSettings, [dbKey]: value };
-    await saveSettingsToDB(newSettings);
-    updateSettings({ ...settings, [key]: value });
+  useEffect(() => {
+    if (!user) return;
+    DatabaseService.getUserSettings(user.id).then(
+      (row) => {
+        setSaved(row);
+        if (!row) return;
+        updateSettings({
+          ...settings,
+          autoLockMinutes: row.auto_lock_minutes ?? settings.autoLockMinutes,
+          clipboardClearSeconds: row.clipboard_clear_seconds ?? settings.clipboardClearSeconds,
+          allowScreenshots: row.allow_screenshots ?? settings.allowScreenshots,
+          groupItemsByCategory: row.group_items_by_category ?? settings.groupItemsByCategory,
+          accentColor: row.accent_color ?? settings.accentColor,
+          notifications: readNotificationSettings(row),
+        });
+      },
+      (error) => console.error("Error loading settings:", error)
+    );
+  }, [user?.id]);
 
-    // Update authStore for auto lock setting to reflect immediately
-    if (key === "auto_lock_minutes") {
-      setAutoLockMinutes(value);
-    }
-
-    // Dispatch event for screenshot setting changes
-    if (key === "allow_screenshots") {
-      window.dispatchEvent(
-        new CustomEvent("screenshotSettingChanged", {
-          detail: { allow_screenshots: value },
-        })
-      );
+  /** Use a setting at once, and save it for all devices */
+  const change = async (column: string, value: unknown, local: Partial<AppSettings> = {}) => {
+    if (!user) return;
+    const before = { settings, saved };
+    const next = { ...saved, [column]: value };
+    setSaved(next);
+    updateSettings({ ...settings, ...local });
+    try {
+      await DatabaseService.saveUserSettings(user.id, next);
+      if (column === "auto_lock_minutes") setAutoLockMinutes(value as number);
+      if (column === "allow_screenshots") {
+        window.dispatchEvent(new CustomEvent("screenshotSettingChanged", { detail: { allow_screenshots: value } }));
+      }
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      setSaved(before.saved);
+      updateSettings(before.settings);
+      toastError("This was not saved. Check your connection and try again.");
     }
   };
 
-  const handleSync = () => {
+  const sync = async () => {
     setIsSyncing(true);
-    setTimeout(() => {
+    try {
+      if (!navigator.onLine) throw new Error("Offline");
+      await useVaultStore.getState().syncWithServer();
+      await useItemStore.getState().loadItems();
       updateSettings({ ...settings, lastSync: new Date().toISOString() });
-      addLog("SYNC", "Forced manual synchronization");
+      toast("Everything is up to date");
+    } catch (error) {
+      console.error("Sync:", error);
+      toastError("Nothing was synced. Check your connection and try again.");
+    } finally {
       setIsSyncing(false);
-    }, 1500);
+    }
   };
 
-  const colorOptions: { label: string; value: AccentColor; color: string }[] = [
-    { label: "Violet (Default)", value: "violet", color: "#8b5cf6" },
-    { label: "Blue", value: "blue", color: "#3b82f6" },
-    { label: "Emerald", value: "emerald", color: "#10b981" },
-    { label: "Rose", value: "rose", color: "#f43f5e" },
-    { label: "Amber", value: "amber", color: "#f59e0b" },
-    { label: "Cyan", value: "cyan", color: "#06b6d4" },
-  ];
+  const name = user?.name || user?.email || "";
+  const close = () => setModal(null);
+  const grouped = saved?.group_items_by_category ?? settings.groupItemsByCategory;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-20">
-      {/* Modals */}
-      {activeModal === "profile" && (
-        <ProfileModal onClose={() => setActiveModal(null)} />
+    <div className="max-w-2xl mx-auto space-y-8">
+      {modal === "profile" && <ProfileModal onClose={close} />}
+      {modal === "vaultKey" && <VaultKeyModal onClose={close} />}
+      {modal === "privacy" && (
+        <ModalLayout title="Privacy policy" onClose={close}>
+          <p className="p-5 text-gray-300">This text is not written yet.</p>
+        </ModalLayout>
       )}
-      {activeModal === "privacy" && (
-        <TextModal
-          title="Privacy Policy"
-          onClose={() => setActiveModal(null)}
-          content="Privacy Policy Placeholder..."
-        />
-      )}
-      {activeModal === "terms" && (
-        <TextModal
-          title="Terms of Service"
-          onClose={() => setActiveModal(null)}
-          content="Terms of Service Placeholder..."
-        />
-      )}
-      {activeModal === "vaultKey" && (
-        <VaultKeyModal onClose={() => setActiveModal(null)} />
+      {modal === "terms" && (
+        <ModalLayout title="Terms of service" onClose={close}>
+          <p className="p-5 text-gray-300">This text is not written yet.</p>
+        </ModalLayout>
       )}
 
-      <h1 className="text-3xl font-bold text-white mb-6">Settings</h1>
+      <h1 className="text-2xl md:text-3xl font-bold text-white">Settings</h1>
 
-      {/* 1. Profile Section */}
-      <div
-        onClick={() => setActiveModal("profile")}
-        className="bg-gray-900 border border-gray-800 hover:border-gray-700 rounded-2xl p-6 flex items-center justify-between cursor-pointer group transition shadow-lg hover:shadow-xl"
+      <button
+        onClick={() => setModal("profile")}
+        className="w-full p-5 flex items-center gap-4 text-left bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
       >
-        <div className="flex items-center gap-5">
-          <div className="w-16 h-16 rounded-full bg-primary-600 flex items-center justify-center text-2xl font-bold text-white shadow-lg group-hover:scale-105 transition-transform">
-            {(authUser?.name || authUser?.email || "U").charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-white group-hover:text-primary-400 transition-colors">
-              <span className="hidden md:inline">
-                {authUser?.name || authUser?.email}
-              </span>
-              <span className="md:hidden">
-                {truncateText(authUser?.name || authUser?.email || "", 12)}
-              </span>
-            </h2>
-            <p className="text-gray-400">
-              <span className="hidden md:inline">{authUser?.email}</span>
-              <span className="md:hidden">
-                {truncateText(authUser?.email || "", 12)}
-              </span>
-            </p>
-            <div className="flex gap-4 mt-2 text-xs font-medium text-gray-400">
-              <span className="bg-gray-800 px-2 py-0.5 rounded">
-                {storeItems.length} Items
-              </span>
-              <span className="bg-gray-800 px-2 py-0.5 rounded">
-                {storeVaults.length} Vaults
-              </span>
-            </div>
+        <span className="w-14 h-14 rounded-full bg-primary-600 flex items-center justify-center text-xl font-bold text-white shrink-0" aria-hidden="true">
+          {(name || "?").charAt(0).toUpperCase()}
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-lg font-bold text-white break-words">{name}</span>
+          <span className="block text-sm text-gray-400 truncate">{user?.name ? user.email : "Your profile"}</span>
+        </span>
+        <ChevronRight size={20} className="text-gray-400 shrink-0" />
+      </button>
+
+      <SettingGroup title="Security">
+        <SettingRow icon={KeyRound} title="Unlock methods" text="PIN, passphrase, recovery code and biometrics" onOpen={() => setModal("vaultKey")} />
+        <SettingRow icon={Clock} title="Lock" text="After no activity">
+          <Dropdown
+            label="Lock after no activity"
+            value={saved?.auto_lock_minutes ?? autoLockMinutes}
+            onChange={(value) => change("auto_lock_minutes", value, { autoLockMinutes: value })}
+            options={[[0, "When I leave"], [1, "1 minute"], [5, "5 minutes"], [15, "15 minutes"], [60, "1 hour"], [-1, "Never"]]}
+          />
+        </SettingRow>
+        <SettingRow icon={Copy} title="Empty the clipboard" text="After you copy something">
+          <Dropdown
+            label="Empty the clipboard"
+            value={saved?.clipboard_clear_seconds ?? settings.clipboardClearSeconds}
+            onChange={(value) => change("clipboard_clear_seconds", value, { clipboardClearSeconds: value })}
+            options={[[10, "10 seconds"], [30, "30 seconds"], [60, "60 seconds"], [0, "Never"]]}
+          />
+        </SettingRow>
+        <SettingRow icon={EyeOff} title="Privacy mode" text="Covers the app when you switch to another one">
+          <Switch
+            label="Privacy mode"
+            checked={!(saved?.allow_screenshots ?? settings.allowScreenshots)}
+            onChange={(on) => change("allow_screenshots", !on, { allowScreenshots: !on })}
+          />
+        </SettingRow>
+        <SettingRow icon={Trash2} title="Empty the trash" text="Items are gone for good after">
+          <Dropdown
+            label="Empty the trash after"
+            value={saved?.auto_delete_days ?? 30}
+            onChange={(value) => change("auto_delete_days", value)}
+            options={[[7, "7 days"], [14, "14 days"], [30, "30 days"], [60, "60 days"], [90, "90 days"], [0, "Never"]]}
+          />
+        </SettingRow>
+      </SettingGroup>
+
+      <SettingGroup title="App">
+        <SettingRow icon={Bell} title="Notifications" to="/settings/notifications" />
+        <SettingRow icon={Layers} title="Categories" to="/settings/categories" />
+        <SettingRow icon={List} title="Group items by category" text="In the list of items">
+          <Switch
+            label="Group items by category"
+            checked={grouped}
+            onChange={(on) => change("group_items_by_category", on, { groupItemsByCategory: on })}
+          />
+        </SettingRow>
+        <div className="px-4 py-4">
+          <p id="accent" className="flex items-center gap-4 font-medium text-white">
+            <Palette size={20} className="text-gray-300" /> Colour
+          </p>
+          <div role="group" aria-labelledby="accent" className="mt-3 sm:pl-9 flex flex-wrap gap-4">
+            {(Object.keys(ACCENT_NAMES) as AccentColor[]).map((color) => {
+              const chosen = settings.accentColor === color;
+              return (
+                <button
+                  key={color}
+                  aria-label={ACCENT_NAMES[color]}
+                  aria-pressed={chosen}
+                  title={ACCENT_NAMES[color]}
+                  onClick={() => change("accent_color", color, { accentColor: color })}
+                  className={`tap w-9 h-9 rounded-full flex items-center justify-center ${ACCENT_DOTS[color]} ${
+                    chosen ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""
+                  }`}
+                >
+                  {chosen && <Check size={18} className="text-gray-950" />}
+                </button>
+              );
+            })}
           </div>
         </div>
-        <div className="bg-gray-800 p-2 rounded-full text-gray-400 group-hover:bg-primary-600 group-hover:text-white transition">
-          <ChevronRight size={20} />
-        </div>
-      </div>
+      </SettingGroup>
 
-      {/* 2. Security Section */}
-      <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-400 px-2 flex items-center gap-2">
-          <Shield size={14} /> Security
-        </h3>
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-visible divide-y divide-gray-800">
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Lock size={18} />
-              </div>
-              <div>
-                <span className="text-gray-200 font-medium block">
-                  Unlock Methods
-                </span>
-                <span className="text-xs text-gray-400 mt-0.5 block">
-                  PIN, passphrase, recovery code and biometrics
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={() => setActiveModal("vaultKey")}
-              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-sm font-medium transition-colors border border-gray-700 flex items-center gap-2"
-            >
-              <ScanFace size={16} />
-              Manage
-            </button>
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Clock size={18} />
-              </div>
-              <span className="text-gray-200 font-medium">Auto Lock</span>
-            </div>
-            <CustomDropdown
-              value={userSettings?.auto_lock_minutes ?? autoLockMinutes}
-              onChange={(val) => handleSettingChange("auto_lock_minutes", val)}
-              options={[
-                { label: "Immediately", value: 0 },
-                { label: "1 Minute", value: 1 },
-                { label: "5 Minutes", value: 5 },
-                { label: "15 Minutes", value: 15 },
-                { label: "1 Hour", value: 60 },
-                { label: "Never", value: -1 },
-              ]}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Copy size={18} />
-              </div>
-              <span className="text-gray-200 font-medium">Clear Clipboard</span>
-            </div>
-            <CustomDropdown
-              value={
-                userSettings?.clipboard_clear_seconds ??
-                settings.clipboardClearSeconds
-              }
-              onChange={(val) =>
-                handleSettingChange("clipboard_clear_seconds", val)
-              }
-              options={[
-                { label: "10 Seconds", value: 10 },
-                { label: "30 Seconds", value: 30 },
-                { label: "60 Seconds", value: 60 },
-                { label: "Never", value: 0 },
-              ]}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Monitor size={18} />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-200 font-medium">Privacy Mode</span>
-                <span className="text-xs text-gray-400">
-                  Android/iOS only. Hides content when app loses focus.
-                </span>
-              </div>
-            </div>
-            <Switch
-              label="Privacy mode"
-              checked={
-                !(userSettings?.allow_screenshots ?? settings.allowScreenshots)
-              }
-              onChange={(val) => handleSettingChange("allow_screenshots", !val)}
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Trash2 size={18} />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-gray-200 font-medium">
-                  Auto-Delete Trash
-                </span>
-                <span className="text-xs text-gray-400">
-                  Permanently delete after
-                </span>
-              </div>
-            </div>
-            <CustomDropdown
-              value={userSettings?.auto_delete_days ?? 30}
-              onChange={(val) => handleSettingChange("auto_delete_days", val)}
-              options={[
-                { label: "7 Days", value: 7 },
-                { label: "14 Days", value: 14 },
-                { label: "30 Days", value: 30 },
-                { label: "60 Days", value: 60 },
-                { label: "90 Days", value: 90 },
-                { label: "Never", value: 0 },
-              ]}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Application Section */}
-      <div className="space-y-4">
-        <h3 className="text-xs font-bold text-gray-400 px-2 flex items-center gap-2">
-          <Smartphone size={14} /> Application
-        </h3>
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden divide-y divide-gray-800">
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Palette size={18} />
-              </div>
-              <span className="text-gray-200 font-medium">Appearance</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1 bg-gray-950 p-1 rounded-lg border border-gray-800">
-                {colorOptions.map((opt) => (
-                  <button
-                    key={opt.value}
-                    onClick={() =>
-                      handleSettingChange("accentColor", opt.value)
-                    }
-                    className={`w-5 h-5 rounded-md transition ${
-                      settings.accentColor === opt.value
-                        ? "ring-2 ring-white scale-110"
-                        : "opacity-60 hover:opacity-100"
-                    }`}
-                    style={{ backgroundColor: opt.color }}
-                    title={opt.label}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div
-            onClick={() => navigate("/settings/notifications")}
-            className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors cursor-pointer group"
+      <SettingGroup title="Data">
+        <SettingRow icon={HardDrive} title="Backup and import" to="/settings/backup" />
+        <SettingRow icon={Activity} title="Activity" text="What happened in your account" to="/settings/audit-logs" />
+        <SettingRow icon={RefreshCw} title="Sync" text="Happens by itself. Use this if something is missing.">
+          <button
+            onClick={sync}
+            disabled={isSyncing}
+            className="h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60 transition-colors"
           >
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Bell size={18} />
-              </div>
-              <div>
-                <span className="text-gray-200 font-medium block">
-                  Notifications
-                </span>
-                <span className="text-xs text-gray-400">
-                  Configure alert preferences
-                </span>
-              </div>
-            </div>
-            <ChevronRight
-              size={18}
-              className="text-gray-400 group-hover:text-white"
-            />
-          </div>
+            {isSyncing && <Loader2 size={16} className="animate-spin" />} {isSyncing ? "Syncing" : "Sync now"}
+          </button>
+        </SettingRow>
+      </SettingGroup>
 
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Layers size={18} />
-              </div>
-              <div>
-                <span className="text-gray-200 font-medium block">
-                  Category Grouping
-                </span>
-                <span className="text-xs text-gray-400">
-                  Group items by category in lists
-                </span>
-              </div>
-            </div>
-            <Switch
-              label="Category grouping"
-              checked={
-                userSettings?.group_items_by_category ??
-                settings.groupItemsByCategory
-              }
-              onChange={(val) =>
-                handleSettingChange("groupItemsByCategory", val)
-              }
-            />
-          </div>
-
-          <div
-            onClick={() => navigate("/settings/categories")}
-            className={`p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors cursor-pointer group ${
-              !(
-                userSettings?.group_items_by_category ??
-                settings.groupItemsByCategory
-              )
-                ? "opacity-50 cursor-not-allowed pointer-events-none"
-                : ""
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Edit2 size={18} />
-              </div>
-              <span className="text-gray-200 font-medium">
-                Manage Categories
-              </span>
-            </div>
-            <ChevronRight
-              size={18}
-              className="text-gray-400 group-hover:text-white"
-            />
-          </div>
-
-          <div className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <RefreshCw
-                  size={18}
-                  className={isSyncing ? "animate-spin" : ""}
-                />
-              </div>
-              <div>
-                <span className="text-gray-200 font-medium block">
-                  Sync Status
-                </span>
-                <span className="text-xs text-gray-400">
-                  Last sync: {new Date(settings.lastSync).toLocaleTimeString()}
-                </span>
-              </div>
-            </div>
-            <button
-              onClick={handleSync}
-              disabled={isSyncing}
-              className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 text-xs font-bold rounded-lg text-gray-300 transition-colors border border-gray-700"
-            >
-              {isSyncing ? "Syncing..." : "Force Sync"}
-            </button>
-          </div>
-
-          <div
-            onClick={() => navigate("/settings/backup")}
-            className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors cursor-pointer group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <HardDrive size={18} />
-              </div>
-              <div>
-                <span className="text-gray-200 font-medium block">
-                  Backup & Restore
-                </span>
-                <span className="text-xs text-gray-400">
-                  Create and manage backups
-                </span>
-              </div>
-            </div>
-            <ChevronRight
-              size={18}
-              className="text-gray-400 group-hover:text-white"
-            />
-          </div>
-
-          <div
-            onClick={() => navigate("/settings/audit-logs")}
-            className="p-4 flex items-center justify-between hover:bg-gray-850/50 transition-colors cursor-pointer group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gray-800 rounded-lg text-gray-400">
-                <Activity size={18} />
-              </div>
-              <span className="text-gray-200 font-medium">Audit Logs</span>
-            </div>
-            <ChevronRight
-              size={18}
-              className="text-gray-400 group-hover:text-white"
-            />
-          </div>
-
-          <div className="p-4 flex items-center gap-4">
-            <button
-              onClick={() => setActiveModal("privacy")}
-              className="text-xs text-gray-400 hover:text-white underline"
-            >
-              Privacy Policy
-            </button>
-            <button
-              onClick={() => setActiveModal("terms")}
-              className="text-xs text-gray-400 hover:text-white underline"
-            >
-              Terms of Service
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="space-y-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         <button
           onClick={() => {
-            lock();
+            void lock();
             navigate("/", { replace: true });
           }}
-          className="w-full flex items-center justify-center gap-2 py-4 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 rounded-xl transition-colors font-medium border border-transparent hover:border-amber-500/20"
+          className="h-12 flex items-center justify-center gap-2 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors"
         >
-          <Lock size={20} />
-          Lock Vault
+          <Lock size={18} /> Lock
         </button>
-
         <button
           onClick={async () => {
-            if (!(await signOutWithWarning())) return;
-            navigate("/", { replace: true });
+            if (await signOutWithWarning()) navigate("/", { replace: true });
           }}
-          className="w-full flex items-center justify-center gap-2 py-4 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors font-medium border border-transparent hover:border-red-500/20"
+          className="h-12 flex items-center justify-center gap-2 rounded-xl border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors"
         >
-          <LogOut size={20} />
-          Sign Out
+          <LogOut size={18} /> Sign out
         </button>
       </div>
 
-      <div className="text-center text-xs text-gray-400 pb-8 flex flex-col gap-1">
-        <span className="font-bold">HUSHKEY VAULT</span>
-        <span>Version {__APP_VERSION__}</span>
-        <span>© {new Date().getFullYear()} Hushkey Vault</span>
+      <div className="pb-4 text-center text-sm text-gray-400">
+        <p>HushKey Vault {__APP_VERSION__}</p>
+        <p className="mt-1 flex justify-center gap-6">
+          <button onClick={() => setModal("privacy")} className="tap hover:text-white underline">Privacy policy</button>
+          <button onClick={() => setModal("terms")} className="tap hover:text-white underline">Terms of service</button>
+        </p>
       </div>
     </div>
   );

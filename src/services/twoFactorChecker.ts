@@ -1,3 +1,5 @@
+import { websiteUrl } from '../utils/website';
+
 // Common domains that support 2FA
 const SUPPORTS_2FA = [
   'google.com', 'gmail.com', 'facebook.com', 'twitter.com', 'x.com',
@@ -11,12 +13,6 @@ const SUPPORTS_2FA = [
 //TODO: Implement real 2FA check APIs
 
 export const checkUrlSupports2FA = (url?: string): boolean => {
-  if (!url) return false;
-  
-  try {
-    const hostname = new URL(url.startsWith('http') ? url : `https://${url}`).hostname.toLowerCase();
-    return SUPPORTS_2FA.some(domain => hostname.includes(domain));
-  } catch {
-    return false;
-  }
+  const host = websiteUrl(url)?.hostname;
+  return !!host && SUPPORTS_2FA.some((domain) => host === domain || host.endsWith(`.${domain}`));
 };

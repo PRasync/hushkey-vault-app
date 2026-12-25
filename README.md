@@ -99,6 +99,19 @@ Follow these instructions to run the project locally.
 4. **Open in your browser**
    Navigate to `http://localhost:5173` to see the app running.
 
+## 🔍 What the server can see
+
+Names, passwords, notes, files and file names are encrypted on your device. The server can read:
+
+- your email address, and the names and last use of your devices
+- the type of an item (login, card, ...), its folder name, if it is a favourite, and its dates
+- vault icons, category colours, sizes and types of files
+- the activity log: what happened and when, with ids instead of names
+- results of a security scan: which entry (by id) has a weak, reused or breached password, never the password
+- shares: when they end and how often they were opened, not their content
+
+**Website icons** come through `api/icons.js`. It asks Google and DuckDuckGo, which see our server and not you. The names of the sites are not stored or logged there. Addresses in your own network are never asked for.
+
 ## 🐳 Self-Hosting
 
 HushKey Vault is a static web application and can be easily hosted on any static site provider.
@@ -112,7 +125,7 @@ HushKey Vault is a static web application and can be easily hosted on any static
 2. **Deploy**
    Upload the contents of the `dist` folder to your preferred hosting provider (e.g., Vercel, Netlify, GitHub Pages, or an S3 bucket).
 
-   The security headers are in `vercel.json`. Other hosts do not read it: set the same headers there.
+   The security headers are in `vercel.json`. Other hosts do not read it: set the same headers there. Website icons need the function in `api/`. Without it, the app shows its own icons.
 
 ## 🔮 Roadmap
 

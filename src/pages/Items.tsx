@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useItemStore } from '../stores/itemStore';
+import { SiteIcon } from '../components/SiteIcon';
 import { useVaultStore } from '../stores/vaultStore';
 import { useData } from '../../App';
 import { Plus, Search, Filter, Globe, CreditCard, StickyNote, Wifi, FileText, User, ArrowUpRight, Edit2, Share2, MoreVertical, Trash2, X, Landmark, RectangleHorizontal, Check, ChevronDown, Copy, Star, Files, FolderInput, Database, Server, Terminal, IdCard } from 'lucide-react';
@@ -29,25 +30,11 @@ const ItemIcon = ({ item }: { item: Item }) => {
         }
     };
 
-    // Use stored favicon if available
-    if (item.faviconData && [ItemType.LOGIN, ItemType.BANK, ItemType.DATABASE].includes(item.type)) {
-        return (
-            <div className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden p-1 shrink-0">
-                <img
-                    src={item.faviconData}
-                    alt=""
-                    className="w-full h-full object-contain rounded-full"
-                    onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                    }}
-                />
-            </div>
-        )
-    }
+    const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
 
     return (
-        <div className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center shrink-0">
-            <Icon type={item.type} />
+        <div className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden p-1 shrink-0">
+            <SiteIcon url={site} fallback={<Icon type={item.type} />} />
         </div>
     );
 }

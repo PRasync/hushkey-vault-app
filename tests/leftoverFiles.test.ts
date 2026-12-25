@@ -152,6 +152,13 @@ it("finds exactly the leftover files in a real database", async () => {
   expect(await leftovers(ANN)).toEqual([gone, failed].sort());
   expect(await leftovers(BOB)).toEqual([bobs]);
 
+  // Users see and remove only files in their own folder
+  const names = async (user: string) => (await sql.as(user, "SELECT name FROM storage.objects")).length;
+  expect([await names(ANN), await names(BOB)]).toEqual([6, 2]);
+  expect(await sql.as(BOB, "DELETE FROM storage.objects WHERE name = $1 RETURNING id", [live])).toEqual([]);
+  await expect(sql.as(BOB, "INSERT INTO storage.objects (bucket_id, name) VALUES ('hushkey-vault', $1)", [`${ANN}/a/b`]))
+    .rejects.toThrow("row-level security");
+
   await sql.rows("DELETE FROM vaults WHERE id = $1", [vault]);
   expect(await leftovers(ANN)).toHaveLength(6);
   expect(await leftovers(ANN)).toContain(live);

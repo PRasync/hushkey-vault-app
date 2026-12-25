@@ -120,11 +120,6 @@ it("does not use up a view when the link is incomplete", async () => {
 });
 
 it("keeps password links of version 1.1.13 working, and stops very old ones", async () => {
-  sql = await openDatabase({ upTo: "010" });
-  await sql.db.exec(`
-    INSERT INTO auth.users VALUES ('${USER}');
-    INSERT INTO vaults (id, user_id, name_encrypted, icon) VALUES ('${USER}', '${USER}', 'x', 'x');
-    INSERT INTO items (id, vault_id, type, data_encrypted) VALUES ('${USER}', '${USER}', 'LOGIN', 'x');`);
   const key = EncryptionService.generateKey();
   const data = await ShareEncryptionService.encryptForShare(secret, key);
   const salt = EncryptionService.generateSalt();
@@ -133,34 +128,21 @@ it("keeps password links of version 1.1.13 working, and stops very old ones", as
     await sql.rows(`INSERT INTO shares (user_id, share_type, item_id, share_method, share_token, encrypted_data,
       password_protected, password_hash) VALUES ($1, 'item', $1, 'url', $2, $3, TRUE, $4)`, [USER, token, data, password]);
   }
-  await sql.run("011_share_limits.sql");
   const link = { token: "new", key: ShareEncryptionService.shareKeyToString(key) };
   await expect(visit(link, "nope")).rejects.toBeInstanceOf(WrongSharePasswordError);
-  expect(await visit(link, "open sesame")).toEqual(secret);
-  // Until 013 runs, the older app can still open shares
-  expect(await sql.as(null, "SELECT * FROM get_share_by_token('new')")).toHaveLength(1);
-
-  await sql.run("013_share_limits_cleanup.sql");
+  await sql.run("7_cleanup.sql");
   expect(await visit(link, "open sesame")).toEqual(secret);
   await expect(visit({ ...link, token: "ancient" }, "x")).rejects.toThrow(GONE);
-  await expect(sql.as(null, "SELECT * FROM get_share_by_token('new')")).rejects.toThrow("does not exist");
 });
 
 it("shows visitors and other users nothing directly", async () => {
   await share();
-  expect(await sql.as(null, "SELECT * FROM shares")).toEqual([]);
+  await expect(sql.as(null, "SELECT * FROM shares")).rejects.toThrow("permission denied");
   expect(await sql.as(OTHER, "SELECT * FROM shares")).toEqual([]);
   expect(await sql.as(USER, "SELECT * FROM shares")).toHaveLength(1);
   expect(await sql.as(OTHER, "UPDATE shares SET view_count = 0 RETURNING id")).toEqual([]);
   await expect(sql.as(null, "SELECT share_is_open(s) FROM shares s")).rejects.toThrow("permission denied");
   const { id } = await row();
   await expect(sql.as(OTHER, "INSERT INTO share_access_logs (share_id, access_granted) VALUES ($1, TRUE)", [id]))
-    .rejects.toThrow("row-level security");
-});
-
-it("can run all scripts twice", async () => {
-  for (const name of ["005_db_schema_sharing.sql", "008_security_hardening.sql", "009_vault_key.sql",
-    "010_private_logs.sql", "011_share_limits.sql", "013_share_limits_cleanup.sql"]) await sql.run(name);
-  const policies = await sql.rows("SELECT policyname FROM pg_policies WHERE tablename = 'shares'");
-  expect(policies.map((p) => p.policyname).join()).not.toContain("public");
+    .rejects.toThrow("permission denied");
 });

@@ -170,7 +170,7 @@ it("limits how many emails the server sends", async () => {
   expect(await claim("test")).toBeTruthy();
 
   await expect(sql.as(user, "SELECT claim_security_email($1, 'test')", [user])).rejects.toThrow("permission denied");
-  expect(await sql.as(user, "SELECT * FROM security_emails")).toEqual([]);
+  await expect(sql.as(user, "SELECT * FROM security_emails")).rejects.toThrow("permission denied");
 });
 
 it("names devices in plain words", () => {

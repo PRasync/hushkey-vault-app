@@ -42,7 +42,7 @@ const ALERTS: Record<
 /** What went wrong with an email, in words for the user */
 const EMAIL_PROBLEMS: Record<string, string> = {
   not_configured: "Email is not set up on the server yet (RESEND_API_KEY is missing).",
-  database_not_ready: "The database is not ready for emails yet (run 012_security_emails.sql).",
+  database_not_ready: "The database is not ready for emails yet (run db/6_emails.sql).",
   sender_not_verified:
     "The email service refused this address. It needs your own domain as sender (EMAIL_FROM).",
   too_many: "An email like this was sent a moment ago. Please wait a little.",

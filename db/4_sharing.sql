@@ -1,11 +1,68 @@
--- HushKey Vault - Share limits on the server
--- Run this BEFORE the app version that uses it is deployed. It only adds
--- things, so the older app version keeps working.
--- After the new version is live, run 013_share_limits_cleanup.sql.
+-- HushKey Vault database, 4: share links
 
 BEGIN;
 
+CREATE TABLE IF NOT EXISTS shares (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    share_type VARCHAR(20) NOT NULL CHECK (share_type IN ('item', 'vault')),
+    item_id UUID REFERENCES items(id) ON DELETE CASCADE,
+    vault_id UUID REFERENCES vaults(id) ON DELETE CASCADE,
+    share_method VARCHAR(20) NOT NULL CHECK (share_method IN ('in_app', 'qr', 'url')),
+    share_token VARCHAR(255) UNIQUE NOT NULL,
+    encrypted_data TEXT NOT NULL,
+    encrypted_share_key TEXT,
+    -- Tells a visitor that the link is incomplete, before a view is used up
+    encryption_key_hint TEXT,
+
+    -- Access controls
+    expires_at TIMESTAMPTZ,
+    max_views INTEGER DEFAULT NULL,
+    view_count INTEGER DEFAULT 0,
+    one_time_access BOOLEAN DEFAULT FALSE,
+    password_protected BOOLEAN DEFAULT FALSE,
+    password_hash TEXT,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+
+    -- Recipients (for in-app sharing)
+    recipient_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    recipient_email VARCHAR(255),
+
+    -- Metadata
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    last_accessed_at TIMESTAMPTZ,
+    revoked BOOLEAN DEFAULT FALSE,
+    revoked_at TIMESTAMPTZ,
+
+    -- Constraints
+    CHECK (
+        (share_type = 'item' AND item_id IS NOT NULL AND vault_id IS NULL) OR
+        (share_type = 'vault' AND vault_id IS NOT NULL AND item_id IS NULL)
+    )
+);
+
+-- Older databases
 ALTER TABLE shares ADD COLUMN IF NOT EXISTS failed_attempts INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_shares_recipient ON shares(recipient_user_id);
+CREATE INDEX IF NOT EXISTS idx_shares_expiry ON shares(expires_at, revoked);
+
+CREATE TABLE IF NOT EXISTS share_access_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    share_id UUID NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    accessed_at TIMESTAMPTZ DEFAULT NOW(),
+    ip_address VARCHAR(45),
+    user_agent TEXT,
+    access_granted BOOLEAN NOT NULL,
+    failure_reason VARCHAR(100)
+);
+
+CREATE INDEX IF NOT EXISTS idx_share_logs_share ON share_access_logs(share_id, accessed_at DESC);
+
+-- ============================================================================
+-- OPEN A SHARE (visitors reach shares only through these functions)
+-- ============================================================================
 
 -- A share that can still be opened
 CREATE OR REPLACE FUNCTION share_is_open(s shares)
@@ -105,8 +162,34 @@ REVOKE ALL ON FUNCTION open_share(TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION get_share_info(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION open_share(TEXT, TEXT) TO anon, authenticated;
 
--- Only the function above writes this log
-DROP POLICY IF EXISTS "System can insert access logs" ON share_access_logs;
+-- ============================================================================
+-- ACCESS RULES (start clean, so that no rule of an older version stays)
+-- ============================================================================
+
+ALTER TABLE shares ENABLE ROW LEVEL SECURITY;
+ALTER TABLE share_access_logs ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE p RECORD;
+BEGIN
+    FOR p IN SELECT tablename, policyname FROM pg_policies
+             WHERE schemaname = 'public' AND tablename IN ('shares', 'share_access_logs')
+    LOOP
+        EXECUTE format('DROP POLICY %I ON %I', p.policyname, p.tablename);
+    END LOOP;
+END;
+$$;
+
+CREATE POLICY "Users manage own shares" ON shares
+    FOR ALL TO authenticated USING (auth.uid() = user_id);
+GRANT SELECT, INSERT, UPDATE, DELETE ON shares TO authenticated;
+
+-- Only open_share writes this log
+CREATE POLICY "Users read logs of own shares" ON share_access_logs
+    FOR SELECT TO authenticated USING (
+        EXISTS (SELECT 1 FROM shares WHERE shares.id = share_access_logs.share_id AND shares.user_id = auth.uid())
+    );
+GRANT SELECT ON share_access_logs TO authenticated;
 
 COMMIT;
 

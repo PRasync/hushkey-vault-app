@@ -349,9 +349,32 @@ class DatabaseService {
   }
 
   /**
+   * Delete the stored files of an item, of a vault, or of the user. Always
+   * before the entry itself: if this fails, the entry stays and the user can
+   * try again.
+   */
+  private async deleteFiles(of?: "item_id" | "items.vault_id", id?: string): Promise<void> {
+    const files = await readAllPages<{ file_data_encrypted: string }>((from, to) => {
+      // The access rules give only the files of this user
+      const query = supabase
+        .from("file_attachments")
+        .select("file_data_encrypted, items!inner(vault_id)");
+      return (of ? query.eq(of, id!) : query).order("id").range(from, to);
+    });
+    const paths = files.map((file) => file.file_data_encrypted);
+    for (let i = 0; i < paths.length; i += PAGE_SIZE) {
+      const { error } = await supabase.storage
+        .from("hushkey-vault")
+        .remove(paths.slice(i, i + PAGE_SIZE));
+      if (error) throw error;
+    }
+  }
+
+  /**
    * Permanently delete vault
    */
   async permanentlyDeleteVault(vaultId: string): Promise<void> {
+    await this.deleteFiles("items.vault_id", vaultId);
     const { error } = await supabase.from("vaults").delete().eq("id", vaultId);
 
     if (error) throw error;
@@ -687,6 +710,7 @@ class DatabaseService {
    * Permanently delete item
    */
   async permanentlyDeleteItem(itemId: string): Promise<void> {
+    await this.deleteFiles("item_id", itemId);
     const { error } = await supabase.from("items").delete().eq("id", itemId);
 
     if (error) throw error;
@@ -902,10 +926,10 @@ class DatabaseService {
   }
 
   /**
-   * Clear all user data except auth and profile.
-   * Call AttachmentsService.removeLeftoverFiles() after this.
+   * Clear all user data except auth and profile
    */
   async clearAllUserData(userId: string): Promise<void> {
+    await this.deleteFiles();
     // Items and attachments go with their vault
     for (const table of [
       "vaults",

@@ -8,7 +8,6 @@ import { supabase } from '../supabaseClient';
 import DatabaseService from '../services/database';
 import EncryptionService from '../services/encryption';
 import IndexedDBService from '../services/indexedDB';
-import AttachmentsService from '../services/attachmentsService';
 import { useAuthStore } from './auth';
 import { SoundService } from '../services/soundService';
 import type { Vault, Item } from '../../types';
@@ -29,12 +28,6 @@ interface TrashActions {
   emptyTrash: () => Promise<void>;
   cleanupExpiredTrash: (autoDeleteDays: number) => Promise<void>;
 }
-
-/** Not part of the delete: what stays behind is removed at the next unlock */
-const removeFiles = () =>
-  AttachmentsService.removeLeftoverFiles().catch((error) =>
-    console.error('Failed to remove leftover files:', error)
-  );
 
 export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
   deletedItems: [],
@@ -173,7 +166,6 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
   async permanentDeleteItem(itemId: string) {
     try {
       await DatabaseService.permanentlyDeleteItem(itemId);
-      await removeFiles();
       await IndexedDBService.deleteItem(itemId);
 
       // Play trash sound
@@ -197,7 +189,6 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
   async permanentDeleteVault(vaultId: string) {
     try {
       await DatabaseService.permanentlyDeleteVault(vaultId);
-      await removeFiles();
       await IndexedDBService.deleteVault(vaultId);
 
       // Play trash sound
@@ -235,7 +226,6 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
       await Promise.all(
         deletedVaults.map(vault => DatabaseService.permanentlyDeleteVault(vault.id))
       );
-      await removeFiles();
 
       // Play trash sound
       SoundService.playTrash();

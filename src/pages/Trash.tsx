@@ -125,7 +125,7 @@ const Trash: React.FC = () => {
             {days === 0 ? "Stays here until you delete it."
               : days ? `Gone for good after ${count(days, "day")}.`
               : "Deleted items and vaults."}{" "}
-            <Link to="/settings" className="underline hover:text-white">Change</Link>
+            <Link to="/settings" className="tap underline hover:text-white">Change</Link>
           </p>
         </div>
         {!isEmpty && (

@@ -423,7 +423,7 @@ const Guardian: React.FC = () => {
 
   const card = (topic: Topic) => ({ topic, onOpen: () => open(topic), onInfo: () => setInfo(topic) });
   const tab = (chosen: boolean) =>
-    `min-h-[40px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
+    `min-h-[44px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-4">

@@ -191,10 +191,11 @@ const BackupSettings: React.FC = () => {
       {/* Tabs */}
       <div className="flex border-b border-gray-800">
         <button
+          aria-pressed={activeTab === "backup"}
           onClick={() => setActiveTab("backup")}
-          className={`pb-4 px-6 font-medium text-sm transition-colors relative ${
+          className={`min-h-[44px] px-5 font-medium text-sm transition-colors relative ${
             activeTab === "backup"
-              ? "text-primary-400"
+              ? "text-primary-300"
               : "text-gray-400 hover:text-white"
           }`}
         >
@@ -204,10 +205,11 @@ const BackupSettings: React.FC = () => {
           )}
         </button>
         <button
+          aria-pressed={activeTab === "import"}
           onClick={() => setActiveTab("import")}
-          className={`pb-4 px-6 font-medium text-sm transition-colors relative ${
+          className={`min-h-[44px] px-5 font-medium text-sm transition-colors relative ${
             activeTab === "import"
-              ? "text-primary-400"
+              ? "text-primary-300"
               : "text-gray-400 hover:text-white"
           }`}
         >

@@ -156,9 +156,7 @@ export const ItemView: React.FC<{
     switch (kind) {
       case "website":
         return (
-          <div key={key} className="sm:col-span-2">
-            <WebsiteField label={label} value={value} onChange={() => {}} isEditing={false} labelClass={labelClass} />
-          </div>
+          <WebsiteField key={key} label={label} value={value} onChange={() => {}} isEditing={false} labelClass={labelClass} />
         );
       case "password": {
         const { icon: Icon, text, className } = STRENGTH[analyzePassword(value).strength];

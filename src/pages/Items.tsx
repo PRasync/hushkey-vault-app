@@ -169,7 +169,7 @@ const Items: React.FC = () => {
   };
 
   return (
-    <div>
+    <div className="pb-20 md:pb-0">
       <VaultModal isOpen={editingVault} onClose={() => { setEditingVault(false); void loadVaults(); }} vault={vault} />
       <ShareModal isOpen={!!sharing} onClose={() => setSharing(null)} item={sharing?.item ?? null} type={sharing?.type ?? "item"} />
       <MoveToVaultModal

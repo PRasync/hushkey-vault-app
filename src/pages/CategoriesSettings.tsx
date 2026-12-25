@@ -95,7 +95,7 @@ const CategoriesSettings: React.FC = () => {
                 aria-label={label}
                 aria-pressed={color === className}
                 onClick={() => setColor(className)}
-                className={`w-10 h-10 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
+                className={`tap w-10 h-10 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
               >
                 {color === className && <Check size={18} className="text-gray-950" />}
               </button>

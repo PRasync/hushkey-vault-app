@@ -170,7 +170,7 @@ const ImportData: React.FC = () => {
                   : "border-gray-700 hover:border-gray-600"
               }`}
             >
-              <input {...getInputProps()} />
+              <input {...getInputProps()} aria-label="Backup file" />
               <div className="p-4 bg-gray-800 rounded-full mb-4 text-gray-400">
                 <Upload size={32} />
               </div>

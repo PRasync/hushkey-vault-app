@@ -28,9 +28,9 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
 
   if (!isEditing) {
     return (
-      <div className="space-y-1">
-        <span className={labelClass}>{label}</span>
-        <div className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
+      <div className="space-y-1 sm:col-span-2">
+        <dt className={labelClass}>{label}</dt>
+        <dd className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
           <span className="w-5 h-5 shrink-0 text-gray-400">
             <SiteIcon url={value} fallback={<Globe size={20} />} />
           </span>
@@ -40,7 +40,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               title={link.href}
-              className="flex-1 min-w-0 flex items-center gap-2 text-primary-400 hover:text-primary-300"
+              className="tap flex-1 min-w-0 flex items-center gap-2 text-primary-400 hover:text-primary-300"
             >
               <span className="truncate">{site.rest}</span>
               <ExternalLink size={16} className="shrink-0" />
@@ -48,7 +48,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
           ) : (
             <span className="truncate text-gray-300">{value}</span>
           )}
-        </div>
+        </dd>
       </div>
     );
   }

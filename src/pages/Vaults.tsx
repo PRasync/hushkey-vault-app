@@ -42,7 +42,7 @@ const Vaults: React.FC = () => {
   const isShared = (vault: Vault) => activeShares.some((share) => share.vaultId === vault.id);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-20 md:pb-0">
       <VaultModal
         isOpen={editing !== undefined}
         onClose={() => {

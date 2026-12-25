@@ -28,6 +28,7 @@ import { storageService } from "./src/services/storage";
 import { INITIAL_USER } from "./src/services/mockData";
 import { useAuthStore } from "./src/stores/auth";
 import DatabaseService from "./src/services/database";
+import AttachmentsService from "./src/services/attachmentsService";
 import {
   requestNotificationPermission,
   requestClipboardPermission,
@@ -853,6 +854,7 @@ const App: React.FC = () => {
         const { cleanupExpiredTrash } = useTrashStore.getState();
         const autoDeleteDays = await DatabaseService.getAutoDeleteDays(user.id);
         await cleanupExpiredTrash(autoDeleteDays);
+        if (navigator.onLine) await AttachmentsService.removeLeftoverFiles();
       } catch (error) {
         console.error("Failed to cleanup expired trash:", error);
       }

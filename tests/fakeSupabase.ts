@@ -125,9 +125,24 @@ class Query implements PromiseLike<any> {
   }
 }
 
+/** Like the database: attachments go with their item, and items with their vault */
+function leftoverFiles() {
+  const has = (table: string, id: string) => server.rows(table).some((row) => row.id === id);
+  const live = server.rows("file_attachments").filter((file) => {
+    const item = server.rows("items").find((row) => row.id === file.item_id);
+    return item && has("vaults", item.vault_id);
+  });
+  return [...server.files.keys()].filter(
+    (path) => !live.some((file) => file.file_data_encrypted === path)
+  );
+}
+
 export const supabase = {
   from: (table: string) => new Query(table),
-  rpc: async () => ({ data: [], error: null }),
+  rpc: async (name: string): Promise<any> => ({
+    data: name === "leftover_files" ? leftoverFiles() : null,
+    error: null,
+  }),
   storage: {
     from: () => ({
       upload: async (path: string, file: Blob) => {
@@ -138,6 +153,10 @@ export const supabase = {
         server.files.has(path)
           ? { data: server.files.get(path), error: null }
           : { data: null, error: { message: "Object not found" } },
+      remove: async (paths: string[]) => {
+        const removed = paths.filter((path) => server.files.delete(path));
+        return { data: removed.map((name) => ({ name })), error: null };
+      },
     }),
   },
   auth: {

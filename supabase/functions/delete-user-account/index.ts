@@ -1,7 +1,14 @@
-// @ts-ignore: Deno URL import — resolved at runtime by Supabase Edge Functions
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-// @ts-ignore: Deno URL import — resolved at runtime by Supabase Edge Functions
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+/**
+ * Delete the account of the signed-in user, with all data and files.
+ *
+ * Files go first: Supabase does not delete a user who still owns files. When
+ * a step fails, nothing after it is done, and the user can try again.
+ */
+// @ts-ignore: resolved by Supabase Edge Functions
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const BUCKET = "hushkey-vault";
+const PAGE = 100;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -9,69 +16,63 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+const answer = (status: number, body: unknown) =>
+  Response.json(body, { status, headers: corsHeaders });
+
+/** All paths below a folder. The storage service lists one level at a time. */
+async function listFiles(bucket: any, folder: string): Promise<string[]> {
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await bucket.list(folder, {
+      limit: PAGE,
+      offset,
+      sortBy: { column: "name", order: "asc" },
+    });
+    if (error) throw error;
+    for (const entry of data) {
+      const path = `${folder}/${entry.name}`;
+      // Folders have no id
+      if (entry.id) paths.push(path);
+      else paths.push(...(await listFiles(bucket, path)));
+    }
+    if (data.length < PAGE) return paths;
   }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: "Missing authorization" }), {
-        status: 401,
-        headers: corsHeaders,
-      });
-    }
+    const authorization = req.headers.get("Authorization");
+    if (!authorization) return answer(401, { error: "Missing authorization" });
 
-    // Verify the calling user via their JWT
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const visitor = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false },
     });
-
-    const {
-      data: { user },
-      error: authError,
-    } = await userClient.auth.getUser();
-    if (authError || !user) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: corsHeaders,
-      });
-    }
-
-    const { userId } = await req.json();
+    const { data: { user } } = await visitor.auth.getUser();
+    if (!user) return answer(401, { error: "Unauthorized" });
 
     // Users can only delete their own account
-    if (user.id !== userId) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), {
-        status: 403,
-        headers: corsHeaders,
-      });
+    const { userId } = await req.json();
+    if (user.id !== userId) return answer(403, { error: "Forbidden" });
+
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { persistSession: false },
+    });
+    const bucket = admin.storage.from(BUCKET);
+    const files = await listFiles(bucket, user.id);
+    for (let i = 0; i < files.length; i += PAGE) {
+      const { error } = await bucket.remove(files.slice(i, i + PAGE));
+      if (error) throw error;
     }
 
-    // Use service role client for admin operations
-    const adminClient = createClient(supabaseUrl, serviceRoleKey);
-    const { error } = await adminClient.auth.admin.deleteUser(userId);
-
-    if (error) {
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
-        headers: corsHeaders,
-      });
-    }
-
-    return new Response(JSON.stringify({ success: true }), {
-      status: 200,
-      headers: corsHeaders,
-    });
-  } catch (err) {
-    return new Response(JSON.stringify({ error: (err as Error).message }), {
-      status: 500,
-      headers: corsHeaders,
-    });
+    // The database removes everything that belongs to the user
+    const { error } = await admin.auth.admin.deleteUser(user.id);
+    if (error) throw error;
+    return answer(200, { success: true });
+  } catch (error) {
+    return answer(500, { error: (error as Error).message });
   }
 });

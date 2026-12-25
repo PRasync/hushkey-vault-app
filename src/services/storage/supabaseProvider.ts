@@ -42,6 +42,12 @@ export class SupabaseStorageProvider implements StorageProvider {
     if (error) throw error;
   }
 
+  async deleteMany(paths: string[]): Promise<number> {
+    const { data, error } = await supabase.storage.from(this.bucket).remove(paths);
+    if (error) throw error;
+    return data.length;
+  }
+
   getPublicUrl(path: string): string {
     const { data } = supabase.storage
       .from(this.bucket)

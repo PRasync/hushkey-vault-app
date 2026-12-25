@@ -64,6 +64,9 @@ a new random key: back up, create a new account, import.
 
 ## Limits
 
+- After 5 wrong PINs in a row, the server stops the PIN for 15 minutes on all
+  devices. The passphrase still works. Offline, only the limit in the browser
+  holds, because the PIN must work without internet.
 - A PIN protects a device against people, not against someone who can read its
   whole disk and has much computing time.
 - Changing the passphrase does not change the vault key.

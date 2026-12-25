@@ -135,6 +135,13 @@ const atMost = <T>(ms: number, work: Promise<T>): Promise<T> =>
     ),
   ]);
 
+/** The server also counts, because everything in this browser can be reset */
+const countPinAttempt = () =>
+  atMost(3000, DatabaseService.startPinAttempt()).catch((error) => {
+    console.warn("The server did not count this PIN try:", error);
+    return null;
+  });
+
 async function fetchProfile(userId: string): Promise<UserProfile | null> {
   try {
     return await DatabaseService.getUserProfile(userId);
@@ -212,19 +219,35 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         const user = currentUser();
         const limit = RateLimiterService.canAttempt(user.id);
         if (!limit.allowed) throw new Error(limit.reason || "Too many attempts");
-        try {
-          const key = await open(user);
-          RateLimiterService.recordSuccessfulAttempt(user.id);
-          return key;
-        } catch (error) {
-          if (!(error instanceof WrongSecretError)) throw error;
-          RateLimiterService.recordFailedAttempt(user.id);
-          const failedAttempts = get().failedAttempts + 1;
-          set({ failedAttempts });
-          const left = RateLimiterService.getRemainingAttempts(user.id);
-          void warnFailedAttempt(user.id, method, left);
-          throw new WrongSecretError(`Wrong ${method}. ${left} attempts remaining.`);
+        // At the same time, so that asking the server makes no unlock slower
+        const [opened, attempt] = await Promise.all([
+          open(user).then((key) => ({ key, error: null }), (error) => ({ key: null, error })),
+          method === "PIN" ? countPinAttempt() : null,
+        ]);
+        if (attempt?.allowed === false) {
+          opened.key?.fill(0);
+          const minutes = Math.ceil((attempt.wait_seconds ?? 60) / 60);
+          throw new Error(
+            `Too many wrong PINs. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+          );
         }
+        if (opened.key) {
+          RateLimiterService.recordSuccessfulAttempt(user.id);
+          DatabaseService.clearPinAttempts().catch((error) =>
+            console.warn("PIN tries were not cleared:", error)
+          );
+          return opened.key;
+        }
+        if (!(opened.error instanceof WrongSecretError)) throw opened.error;
+        RateLimiterService.recordFailedAttempt(user.id);
+        const failedAttempts = get().failedAttempts + 1;
+        set({ failedAttempts });
+        const left = Math.min(
+          RateLimiterService.getRemainingAttempts(user.id),
+          attempt?.attempts_left ?? Infinity
+        );
+        void warnFailedAttempt(user.id, method, left);
+        throw new WrongSecretError(`Wrong ${method}. ${left} attempts remaining.`);
       };
 
       const confirmPin = (pin: string) =>

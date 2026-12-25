@@ -107,6 +107,7 @@ Names, passwords, notes, files and file names are encrypted on your device. The 
 - the type of an item (login, card, ...), its folder name, if it is a favourite, and its dates
 - vault icons, category colours, sizes and types of files
 - the activity log: what happened and when, with ids instead of names
+- how many wrong PINs were typed in a row, never the PIN
 - results of a security scan: which entry (by id) has a weak, reused or breached password, never the password
 - shares: when they end and how often they were opened, not their content
 

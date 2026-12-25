@@ -12,7 +12,7 @@ import { useAutoLock } from "../hooks/useAutoLock";
 import { NotificationType } from "../../types";
 import SyncStatus from "./SyncStatus";
 import SearchOverlay from "./SearchOverlay";
-import { PageSkeleton } from "./ui/Skeleton";
+import { Skeleton } from "./ui/Skeleton";
 import { IconButton } from "./ui/IconButton";
 
 const PAGES = [
@@ -60,13 +60,13 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
     >
       <div className={`px-5 py-4 flex items-center gap-3 ${collapsed ? "flex-col" : ""}`}>
         <Logo />
-        {!collapsed && <span className="flex-1 text-xl font-bold text-white">HushKey</span>}
+        {!collapsed && <span className="flex-1 text-lg font-bold text-white">HushKey</span>}
         <IconButton label={collapsed ? "Wide menu" : "Narrow menu"} onClick={onToggle}>
           <PanelLeft size={18} />
         </IconButton>
       </div>
 
-      <nav aria-label="Main" className="flex-1 px-3 py-2 space-y-1 overflow-y-auto custom-scrollbar">
+      <nav aria-label="Main" className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
         {[...PAGES.slice(0, 3), ARCHIVE, ...PAGES.slice(3)].map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
@@ -151,12 +151,12 @@ const Notifications: React.FC = () => {
               </div>
             )}
           </div>
-          <ul className="max-h-[60dvh] overflow-y-auto custom-scrollbar divide-y divide-gray-800">
-            {notifications.length === 0 && <li className="py-8 text-center text-gray-400 text-sm">Nothing new</li>}
+          <ul className="max-h-[60dvh] overflow-y-auto divide-y divide-gray-800">
+            {notifications.length === 0 && <li className="py-8 text-center text-gray-400 text-xs">Nothing new</li>}
             {notifications.map((notification) => (
               <li key={notification.id} className="p-4 flex gap-3">
                 <span className="mt-0.5">{NOTIFICATION_ICONS[notification.type] ?? NOTIFICATION_ICONS.INFO}</span>
-                <div className="min-w-0 text-sm">
+                <div className="min-w-0">
                   <p className={notification.read ? "text-gray-300" : "font-bold text-white"}>
                     {notification.title}
                     {!notification.read && <span className="sr-only"> (new)</span>}
@@ -185,7 +185,7 @@ const Header: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
 
         <button
           onClick={onSearch}
-          className="tap hidden md:flex items-center gap-3 w-full max-w-xl h-9 px-4 mr-auto rounded-lg bg-gray-900 border border-gray-800 hover:border-gray-600 text-sm text-gray-400 transition-colors"
+          className="tap hidden md:flex items-center gap-3 w-full max-w-xl h-9 px-4 mr-auto rounded-lg bg-gray-900 border border-gray-800 hover:border-gray-600 text-xs text-gray-400 transition-colors"
         >
           <Search size={18} /> Search your vault
           <kbd className="ml-auto">{SHORTCUT}</kbd>
@@ -225,14 +225,14 @@ const AppLayout: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 font-sans">
+    <div className="app min-h-screen bg-gray-950 text-gray-100 font-sans">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
 
       <div className={`min-h-screen flex flex-col transition-[margin] duration-300 ${collapsed ? "md:ml-20" : "md:ml-64"}`}>
         <Header onSearch={() => setSearchOpen(true)} />
         <main className="flex-1 min-w-0 p-4 md:p-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
           {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one is there. */}
-          <React.Suspense key={pathname} fallback={<PageSkeleton />}>
+          <React.Suspense key={pathname} fallback={<Skeleton title />}>
             <Outlet />
           </React.Suspense>
         </main>
@@ -250,7 +250,7 @@ const AppLayout: React.FC = () => {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex-1 flex flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors ${
+              `flex-1 flex flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${
                 isActive ? "text-primary-400" : "text-gray-400"
               }`
             }

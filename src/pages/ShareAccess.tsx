@@ -6,6 +6,8 @@ import { ItemTypeIcon, typeInText, typeLabel } from "../components/itemTypes";
 import { ItemView } from "../components/item/ItemView";
 import { IconButton } from "../components/ui/IconButton";
 import type { Item } from "../../types";
+import { Button } from "../components/ui/Button";
+import { cardClass, inputClass, labelClass } from "../components/ui/styles";
 
 /** What went wrong, in words that help the person who got the link */
 const explain = (error: string): [title: string, text: string] => {
@@ -31,13 +33,12 @@ const Frame: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({ childr
       </p>
     </header>
     <main className={`flex-1 w-full mx-auto px-4 py-8 md:py-12 ${wide ? "max-w-2xl" : "max-w-md"}`}>{children}</main>
-    <footer className="px-5 py-6 text-center text-sm text-gray-400">
+    <footer className="px-5 py-6 text-center text-xs text-gray-400">
       Encrypted before it was sent. HushKey cannot read it.
     </footer>
   </div>
 );
 
-const cardClass = "bg-gray-900 border border-gray-800 rounded-2xl";
 
 const ShareAccess: React.FC = () => {
   // The router decodes the path, so read the original link
@@ -85,7 +86,7 @@ const ShareAccess: React.FC = () => {
       <Frame>
         <div className={`${cardClass} p-6`} role="alert">
           <Unlink size={28} className="mb-4 text-red-400" />
-          <h1 className="text-xl font-bold text-white">{title}</h1>
+          <h1 className="text-lg font-bold text-white">{title}</h1>
           <p className="mt-2 text-gray-300">{text}</p>
         </div>
       </Frame>
@@ -112,17 +113,17 @@ const ShareAccess: React.FC = () => {
         >
           <div>
             {needsPassword ? <Lock size={28} className="mb-4 text-primary-300" /> : <Shield size={28} className="mb-4 text-primary-300" />}
-            <h1 className="text-xl font-bold text-white">{needsPassword ? "This link has a password" : "Someone shared this with you"}</h1>
+            <h1 className="text-lg font-bold text-white">{needsPassword ? "This link has a password" : "Someone shared this with you"}</h1>
             {needsPassword && <p className="mt-2 text-gray-300">Ask the sender for it.</p>}
           </div>
           {isLastView(info) && (
-            <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-sm text-amber-200">
+            <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
               You can open it only once. It is gone when you reload or close the page.
             </p>
           )}
           {needsPassword && (
             <div>
-              <label htmlFor={`${id}-password`} className="block mb-1.5 text-sm font-medium text-gray-200">Password</label>
+              <label htmlFor={`${id}-password`} className={labelClass}>Password</label>
               <div className="relative">
                 <input
                   id={`${id}-password`}
@@ -133,7 +134,7 @@ const ShareAccess: React.FC = () => {
                   autoFocus
                   aria-invalid={!!passwordError}
                   aria-describedby={passwordError ? `${id}-error` : undefined}
-                  className="w-full h-10 bg-gray-950 border border-gray-700 aria-[invalid=true]:border-red-500 rounded-lg pl-3 pr-12 text-white focus:border-primary-500 outline-none"
+                  className={`${inputClass} pr-12`}
                 />
                 <IconButton
                   label={showPassword ? "Hide password" : "Show password"}
@@ -143,16 +144,14 @@ const ShareAccess: React.FC = () => {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </IconButton>
               </div>
-              {passwordError && <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-red-400">{passwordError}</p>}
+              {passwordError && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-red-400">{passwordError}</p>}
             </div>
           )}
-          <button
+          <Button variant="primary" busy={loading} className="w-full"
             type="submit"
-            disabled={loading || (needsPassword && !password)}
-            className="tap w-full h-9 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
-          >
-            {loading && <Loader2 size={18} className="animate-spin" />} Open
-          </button>
+            disabled={(needsPassword && !password)}>
+            Open
+          </Button>
         </form>
       </Frame>
     );
@@ -167,13 +166,13 @@ const ShareAccess: React.FC = () => {
   return (
     <Frame wide>
       <div className="mb-6">
-        <h1 className="text-2xl md:text-3xl font-bold text-white [overflow-wrap:anywhere]">{data.name}</h1>
+        <h1 className="text-xl md:text-2xl font-bold text-white [overflow-wrap:anywhere]">{data.name}</h1>
         <p className="mt-1 text-gray-400">
           {isVault ? `Shared vault, ${items.length} ${items.length === 1 ? "item" : "items"}` : `Shared ${typeInText(data.type)}`}
           {ends && `. The link works until ${ends}.`}
         </p>
         {(info.one_time_access || (info.max_views !== null && info.view_count >= info.max_views)) && (
-          <p className="mt-4 p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-sm text-amber-200">
+          <p className="mt-4 p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
             Save what you need now. This link does not open again.
           </p>
         )}
@@ -193,7 +192,7 @@ const ShareAccess: React.FC = () => {
                 <ItemTypeIcon type={item.type} />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium text-white [overflow-wrap:anywhere]">{item.name}</span>
-                  <span className="block text-sm text-gray-400">{typeLabel(item.type)}</span>
+                  <span className="block text-xs text-gray-400">{typeLabel(item.type)}</span>
                 </span>
                 <ChevronDown size={18} className="text-gray-400 transition-transform group-open:rotate-180" />
               </summary>

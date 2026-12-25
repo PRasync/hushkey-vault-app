@@ -42,10 +42,10 @@ export const CardPicture = React.forwardRef<HTMLDivElement, { name?: string; dat
           <span className="font-bold break-words min-w-0">{name || "Card"}</span>
           <CardBrand brand={data.provider} />
         </div>
-        <p className="text-lg sm:text-xl font-mono whitespace-nowrap">
+        <p className="text-lg sm:text-lg font-mono whitespace-nowrap">
           {full ? spaced(number) : number.length > 4 ? `•••• •••• •••• ${number.slice(-4)}` : "•••• •••• •••• ••••"}
         </p>
-        <div className="flex items-end justify-between gap-4 text-sm">
+        <div className="flex items-end justify-between gap-4">
           <span className="truncate">{data.holderName}</span>
           <span className="tabular-nums">{data.expiry}</span>
         </div>

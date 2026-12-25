@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { generateMemorablePassword, generatePassword } from "../../services/passwordGenerator";
 import { CopyButton } from "../ui/CopyButton";
 import { IconButton } from "../ui/IconButton";
+import { cardClass } from "../ui/styles";
 
 const OPTIONS = { uppercase: "Capital letters", numbers: "Numbers", symbols: "Symbols" };
 
@@ -32,9 +33,9 @@ export const PasswordGenerator: React.FC = () => {
   }, [words, length, options, round]);
 
   return (
-    <div className="max-w-2xl bg-gray-900 border border-gray-800 rounded-2xl p-4 md:p-6 space-y-6">
+    <div className={`${cardClass} max-w-2xl p-4 md:p-6 space-y-6`}>
       <div className="flex items-center gap-1 bg-gray-950 border border-gray-800 rounded-xl p-4">
-        <output aria-label="New password" className="flex-1 min-h-[3.5rem] flex items-center text-lg md:text-xl font-mono text-white break-all">
+        <output aria-label="New password" className="flex-1 min-h-[3.5rem] flex items-center text-lg md:text-lg font-mono text-white break-all">
           {password}
         </output>
         <IconButton label="Make another password" onClick={() => setRound(round + 1)}>
@@ -53,11 +54,11 @@ export const PasswordGenerator: React.FC = () => {
       </div>
 
       {words ? (
-        <p className="text-sm text-gray-400">Five random words. Good for passwords that you type yourself.</p>
+        <p className="text-xs text-gray-400">Five random words. Good for passwords that you type yourself.</p>
       ) : (
         <>
           <div>
-            <div className="flex justify-between mb-2 text-sm">
+            <div className="flex justify-between mb-2">
               <label htmlFor="password-length" className="text-gray-300">Length</label>
               <span className="text-white font-medium tabular-nums">{length}</span>
             </div>

@@ -1,29 +1,30 @@
-import React, { useEffect, useState } from "react";
-import { Loader2, ScanFace, X } from "lucide-react";
+import React, { useState } from "react";
+import { ScanFace, X } from "lucide-react";
 import { BiometricCancelledError, BiometricService } from "../services/biometric";
 import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
 import { IconButton } from "./ui/IconButton";
+import { Button } from "./ui/Button";
+
+let available: boolean | undefined;
+
+/** Asks the device once. The home page waits for this, so that nothing moves later. */
+export async function canOfferBiometric(): Promise<void> {
+  available ??= await BiometricService.isAvailable();
+}
 
 /** Offers to unlock with a fingerprint or face. Once on each device, until it is answered. */
 export const BiometricOffer: React.FC = () => {
   const { user, hasBiometric, enableBiometric } = useAuthStore();
   const place = `hushkey_biometric_offer_${user?.id}`;
-  const [visible, setVisible] = useState(false);
+  const [answered, setAnswered] = useState(() => !!localStorage.getItem(place));
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!user || hasBiometric || localStorage.getItem(place)) return;
-    let active = true;
-    BiometricService.isAvailable().then((available) => active && setVisible(available), () => {});
-    return () => { active = false; };
-  }, [user?.id, hasBiometric]);
-
-  if (!visible || hasBiometric) return null;
+  if (!user || !available || hasBiometric || answered) return null;
 
   const dismiss = () => {
     localStorage.setItem(place, "no");
-    setVisible(false);
+    setAnswered(true);
   };
 
   const turnOn = async () => {
@@ -44,15 +45,12 @@ export const BiometricOffer: React.FC = () => {
       <ScanFace size={24} className="shrink-0 text-primary-300" />
       <div className="flex-1 min-w-0">
         <p className="font-medium text-white">Unlock with your fingerprint or face</p>
-        <p className="text-sm text-gray-300">On this device only. Your PIN keeps working.</p>
+        <p className="text-gray-300">Your PIN keeps working.</p>
       </div>
-      <button
-        onClick={turnOn}
-        disabled={busy}
-        className="tap h-9 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors disabled:opacity-70"
-      >
-        {busy && <Loader2 size={16} className="animate-spin" />} Turn on
-      </button>
+      <Button variant="primary" busy={busy}
+        onClick={turnOn}>
+        Turn on
+      </Button>
       <IconButton label="Not now" onClick={dismiss}><X size={18} /></IconButton>
     </section>
   );

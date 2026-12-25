@@ -18,7 +18,7 @@ export const Feedback: React.FC = () => {
           <div
             key={id}
             role={kind === "error" ? "alert" : "status"}
-            className={`pointer-events-auto flex items-center gap-2 w-full max-w-sm pl-4 pr-2 py-2 rounded-xl border bg-gray-800 text-sm text-white shadow-xl animate-fade-in ${
+            className={`pointer-events-auto flex items-center gap-2 w-full max-w-sm pl-4 pr-2 py-2 rounded-xl border bg-gray-800 text-white shadow-xl animate-fade-in ${
               kind === "error" ? "border-red-500" : "border-gray-600"
             }`}
           >

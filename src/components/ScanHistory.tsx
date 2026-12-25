@@ -1,155 +1,74 @@
-/**
- * Scan history Component - Phase 2 Guardian Feature
- * Shows historical security scans with trend analysis
- */
+import React, { useEffect, useState } from "react";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toastError } from "../stores/feedback";
+import { supabase } from "../supabaseClient";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { Skeleton } from "./ui/Skeleton";
 
-import React, { useEffect, useState } from 'react';
-import { supabase } from '../supabaseClient';
-import { History, TrendingDown, TrendingUp, X, Loader2 } from 'lucide-react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Dialog } from "./ui/Dialog";
+const COUNTS = [
+  { key: "weak_passwords_count", name: "Weak", stroke: "#F87171" },
+  { key: "reused_passwords_count", name: "Reused", stroke: "#FBBF24" },
+  { key: "compromised_passwords_count", name: "Leaked", stroke: "#A78BFA" },
+] as const;
 
-interface ScanHistoryProps {
-  userId: string;
-  onClose: () => void;
-}
+const small = { fontSize: "12px" };
 
-export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => {
-  const [scans, setScans] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  
+/** The last ten scans, as a line and as a list */
+export const ScanHistory: React.FC<{ userId: string; onClose: () => void }> = ({ userId, onClose }) => {
+  const [scans, setScans] = useState<any[] | null>(null);
+
   useEffect(() => {
-    if (userId) {
-      fetchScans();
-    }
+    supabase
+      .from("guardian_scans").select("*").eq("user_id", userId)
+      .order("scan_date", { ascending: false }).limit(10)
+      .then(({ data, error }) => {
+        if (error) toastError("The scans cannot be loaded. Check your connection.");
+        setScans(data ?? []);
+      });
   }, [userId]);
-  
-  const fetchScans = async () => {
-    setLoading(true);
-    try {
-      const { data } = await supabase
-        .from('guardian_scans')
-        .select('*')
-        .eq('user_id', userId)
-        .order('scan_date', { ascending: false })
-        .limit(10);
-      
-      setScans(data || []);
-    } catch (error) {
-      console.error('Failed to fetch scan history:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-  
-  const getTrend = (current: number, previous: number) => {
-    if (current < previous) return { icon: TrendingDown, color: 'text-green-500', text: `↓ ${previous - current} fewer` };
-    if (current > previous) return { icon: TrendingUp, color: 'text-red-500', text: `↑ ${current - previous} more` };
-    return null;
-  };
-  
+
   return (
-    <Dialog label="Scan history" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
-      <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <History size={24} className="text-primary-400" /> Scan history
-        </h2>
-        <button aria-label="Close" onClick={onClose} className="tap text-gray-400 hover:text-white">
-          <X size={20} />
-        </button>
-      </div>
-      
-      <div className="px-2 py-4 space-y-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 size={32} className="animate-spin text-primary-400" />
-          </div>
+    <Dialog side label="Scan history" onClose={onClose}>
+      <DialogHeader title="Scan history" onClose={onClose} />
+      <div className="p-5 space-y-5 overflow-y-auto">
+        {!scans ? (
+          <Skeleton rows={4} />
         ) : scans.length === 0 ? (
-          <div className="text-center py-8 text-gray-400">
-            <History size={48} className="mx-auto mb-4 opacity-50" />
-            <p>No scans yet</p>
-          </div>
+          <p className="py-8 text-center text-gray-300">No scans yet</p>
         ) : (
           <>
-            {/* Trend Chart */}
             {scans.length > 1 && (
-              <div className="bg-gray-950 rounded-xl p-4 border border-gray-800">
-                <h3 className="text-sm font-bold text-gray-400 mb-4">Over time</h3>
-                <ResponsiveContainer width="100%" height={200}>
-                  <LineChart data={[...scans].reverse().map(s => ({
-                    date: new Date(s.scan_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-                    weak: s.weak_passwords_count,
-                    reused: s.reused_passwords_count,
-                    compromised: s.compromised_passwords_count || 0
-                  }))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                    <XAxis dataKey="date" stroke="#9CA3AF" style={{ fontSize: '12px' }} />
-                    <YAxis stroke="#9CA3AF" style={{ fontSize: '12px' }} />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: '#1F2937', 
-                        border: '1px solid #374151',
-                        borderRadius: '8px',
-                        fontSize: '12px'
-                      }} 
-                    />
-                    <Legend wrapperStyle={{ fontSize: '12px' }} />
-                    <Line type="monotone" dataKey="weak" stroke="#EF4444" name="Weak" strokeWidth={2} />
-                    <Line type="monotone" dataKey="reused" stroke="#F59E0B" name="Reused" strokeWidth={2} />
-                    <Line type="monotone" dataKey="compromised" stroke="#A78BFA" name="Leaked" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <ResponsiveContainer width="100%" height={200}>
+                <LineChart
+                  margin={{ left: -28, right: 8 }}
+                  data={[...scans].reverse().map((scan) => ({
+                    ...scan,
+                    date: new Date(scan.scan_date).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+                  }))}
+                >
+                  <CartesianGrid vertical={false} stroke="#1F2937" />
+                  <XAxis dataKey="date" stroke="#9CA3AF" style={small} />
+                  <YAxis allowDecimals={false} stroke="#9CA3AF" style={small} />
+                  <Tooltip contentStyle={{ ...small, backgroundColor: "#1F2937", border: "1px solid #374151", borderRadius: "8px" }} />
+                  <Legend wrapperStyle={small} />
+                  {COUNTS.map(({ key, name, stroke }) => (
+                    <Line key={key} dataKey={key} name={name} stroke={stroke} strokeWidth={2} dot={false} isAnimationActive={false} />
+                  ))}
+                </LineChart>
+              </ResponsiveContainer>
             )}
-            
-            {/* Scan List */}
-            <div className="space-y-4">
-            {scans.map((scan, idx) => {
-              const prev = scans[idx + 1];
-              const weakTrend = prev ? getTrend(scan.weak_passwords_count, prev.weak_passwords_count) : null;
-              const reusedTrend = prev ? getTrend(scan.reused_passwords_count, prev.reused_passwords_count) : null;
-              
-              return (
-                <div key={scan.id} className="bg-gray-800 rounded-xl p-4 border border-gray-700">
-                  <div className="flex justify-between items-start mb-3">
-                    <div>
-                      <div className="font-bold text-white">{new Date(scan.scan_date).toLocaleString()}</div>
-                      <div className="text-xs text-gray-400 flex items-center gap-2">
-                        {scan.scan_type.startsWith('breach_check') ? 'Leaked passwords' : 'Weak and reused passwords'}, {scan.total_items_scanned} checked
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-3 gap-4">
-                    <div className="bg-gray-900/50 p-3 rounded-lg">
-                      <div className="text-2xl font-bold text-red-400">{scan.weak_passwords_count}</div>
-                      <div className="text-xs text-gray-400 mb-1">Weak</div>
-                      {weakTrend && (
-                        <div className={`text-xs ${weakTrend.color} flex items-center gap-1`}>
-                          <weakTrend.icon size={12} />
-                          {weakTrend.text}
-                        </div>
-                      )}
-                    </div>
-                    <div className="bg-gray-900/50 p-3 rounded-lg">
-                      <div className="text-2xl font-bold text-orange-400">{scan.reused_passwords_count}</div>
-                      <div className="text-xs text-gray-400 mb-1">Reused</div>
-                      {reusedTrend && (
-                        <div className={`text-xs ${reusedTrend.color} flex items-center gap-1`}>
-                          <reusedTrend.icon size={12} />
-                          {reusedTrend.text}
-                        </div>
-                      )}
-                    </div>
-                    <div className="bg-gray-900/50 p-3 rounded-lg">
-                      <div className="text-2xl font-bold text-red-500">{scan.compromised_passwords_count || 0}</div>
-                      <div className="text-xs text-gray-400">Leaked</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            </div>
+            <ul className="border border-gray-800 rounded-2xl divide-y divide-gray-800">
+              {scans.map((scan) => (
+                <li key={scan.id} className="px-4 py-3">
+                  <p className="font-medium text-white">
+                    {new Date(scan.scan_date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
+                  </p>
+                  <p className="text-xs text-gray-400">
+                    {COUNTS.map(({ key, name }) => `${scan[key] ?? 0} ${name.toLowerCase()}`).join(", ")}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </div>

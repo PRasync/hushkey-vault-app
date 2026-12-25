@@ -92,7 +92,7 @@ export const Menu: React.FC<{
                   close();
                   onSelect();
                 }}
-                className={`w-full flex items-center gap-3 px-4 min-h-[36px] text-left text-sm font-medium transition-colors hover:bg-gray-700 focus-visible:bg-gray-700 focus-visible:!outline-none ${
+                className={`w-full flex items-center gap-3 px-4 min-h-[36px] text-left font-medium transition-colors hover:bg-gray-700 focus-visible:bg-gray-700 focus-visible:!outline-none ${
                   danger ? "text-red-400" : "text-gray-100"
                 }`}
               >

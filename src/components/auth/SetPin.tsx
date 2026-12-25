@@ -47,7 +47,7 @@ export const SetPin: React.FC<{ onDone: (pin: string) => Promise<void> }> = ({ o
           ? "Enter the same 6 digits again"
           : "It opens the vault on this device only. New devices ask for your passphrase."}
       </StepHeader>
-      <p role="alert" className="text-red-400 text-sm min-h-5 text-center">{error}</p>
+      <p role="alert" className="text-red-400 min-h-5 text-center">{error}</p>
       <PinPad
         pin={pin}
         onChange={(next) => { setPin(next); if (next) setError(""); }}
@@ -55,7 +55,7 @@ export const SetPin: React.FC<{ onDone: (pin: string) => Promise<void> }> = ({ o
         busy={busy}
       />
       {first && !busy && (
-        <button className="tap text-sm text-gray-300 hover:text-white" onClick={() => startAgain("")}>
+        <button className="tap text-gray-300 hover:text-white" onClick={() => startAgain("")}>
           Choose another PIN
         </button>
       )}

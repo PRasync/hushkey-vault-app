@@ -5,8 +5,10 @@ import { useItemStore } from "../stores/itemStore";
 import { itemSummary } from "../utils/itemSummary";
 import { putBack } from "../utils/archive";
 import { ItemTypeIcon } from "../components/itemTypes";
-import { ListSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 /** Old items that must not get in the way. Guardian still checks them. */
 const Archive: React.FC = () => {
@@ -26,19 +28,19 @@ const Archive: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-5">
       <div>
         <PageHeader title="Archive" backTo="/items" backLabel="Items" />
-        <p className="mt-1 text-sm text-gray-400">Old items you want to keep. Guardian still checks their passwords.</p>
+        <p className="mt-1 text-xs text-gray-400">Guardian still checks these passwords.</p>
       </div>
 
       {!ready ? (
-        <ListSkeleton rows={3} />
+        <Skeleton rows={3} />
       ) : items.length === 0 ? (
-        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        <div className={`${cardClass} p-6 md:p-8`}>
           <ArchiveIcon size={24} className="mb-3 text-primary-300" />
           <p className="font-medium text-white">The archive is empty</p>
-          <p className="mt-1 text-sm text-gray-400">Choose Archive in the menu of an item. It leaves your lists and comes here.</p>
+          <p className="mt-1 text-xs text-gray-400">Choose Archive in the menu of an item. It leaves your lists and comes here.</p>
         </div>
       ) : (
-        <ul className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800">
+        <ul className={`${cardClass} divide-y divide-gray-800`}>
           {items.map((item) => {
             const vault = vaults.find(({ id }) => id === item.vaultId);
             return (
@@ -49,18 +51,16 @@ const Archive: React.FC = () => {
                   </span>
                   <span className="min-w-0">
                     <span className="block font-medium text-white line-clamp-2 break-words">{item.name}</span>
-                    <span className="block text-sm text-gray-400 truncate">
+                    <span className="block text-xs text-gray-400 truncate">
                       {[itemSummary(item), vault?.name].filter(Boolean).join(" in ")}
                     </span>
                   </span>
                 </Link>
-                <button
+                <Button
                   onClick={() => void putBack(item)}
-                  aria-label={`Put back ${item.name}`}
-                  className="tap h-9 px-3 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap transition-colors"
-                >
+                  aria-label={`Put back ${item.name}`}>
                   <ArchiveRestore size={16} /> Put back
-                </button>
+                </Button>
               </li>
             );
           })}

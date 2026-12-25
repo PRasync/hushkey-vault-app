@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArchiveRestore, ArrowLeft, Clock, Edit2, Files, FolderInput, Loader2, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Clock, Edit2, Files, FolderInput, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
 import AttachmentsService from "../services/attachmentsService";
 import SyncService from "../services/syncService";
 import { useAttachments } from "../hooks/useAttachments";
@@ -12,7 +12,7 @@ import { moveToArchive, putBack } from "../utils/archive";
 import { formatDate } from "../utils/dateUtils";
 import { Item, ItemType } from "../../types";
 import { FileAttachments } from "../components/FileAttachments";
-import { FieldError, errorProps, inputClass, ItemForm, labelClass } from "../components/item/ItemForm";
+import { FieldError, errorProps, ItemForm } from "../components/item/ItemForm";
 import { ItemView } from "../components/item/ItemView";
 import { fieldId, findErrors } from "../components/item/fields";
 import { ItemTypeIcon, typeInText, typeLabel } from "../components/itemTypes";
@@ -21,10 +21,13 @@ import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
-import { ItemSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "../components/ui/Button";
+import { BackLink } from "../components/ui/PageHeader";
+import { cardClass, inputClass, labelClass } from "../components/ui/styles";
 
 const DAY = 24 * 60 * 60 * 1000;
-const panelClass = "bg-gray-900 border border-gray-800 rounded-2xl p-5 md:p-6";
+const panelClass = `${cardClass} p-5 md:p-6`;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -62,13 +65,13 @@ const NewFiles: React.FC<{ files: File[]; onChange: (files: File[]) => void }> =
       <input ref={input} type="file" multiple className="hidden"
         onChange={(event) => { add(event.target.files); event.target.value = ""; }} />
       {files.length === 0 ? (
-        <p className="mt-1 text-sm text-gray-400">No files</p>
+        <p className="mt-1 text-xs text-gray-400">No files</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {files.map((file, index) => (
             <li key={index} className="flex items-center gap-3 pl-3 pr-1 py-1 bg-gray-800 rounded-xl">
               <Paperclip size={16} className="text-gray-400 shrink-0" />
-              <span className="flex-1 min-w-0 truncate text-sm text-white">{file.name}</span>
+              <span className="flex-1 min-w-0 truncate text-white">{file.name}</span>
               <IconButton label={`Remove ${file.name}`} className="hover:bg-gray-700" onClick={() => onChange(files.filter((_, i) => i !== index))}>
                 <Trash2 size={16} />
               </IconButton>
@@ -162,7 +165,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     setItem(add(item));
   }, [isNew, item, firstVault]);
 
-  if (!item) return <ItemSkeleton />;
+  if (!item) return <Skeleton title rows={4} />;
 
   const change = (next: Partial<Item>, key: string) => {
     setItem((before) => ({ ...before, ...next }));
@@ -308,12 +311,12 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <h1 className="mr-auto text-lg font-bold text-white truncate">
             {isNew ? `New ${typeInText(item.type)}` : "Edit"}
           </h1>
-          <button type="button" onClick={cancel} disabled={isSaving} className="tap h-9 px-4 rounded-lg font-medium text-gray-300 hover:text-white">
+          <Button variant="ghost" onClick={cancel} disabled={isSaving}>
             Cancel
-          </button>
-          <button type="submit" disabled={isSaving} className="tap h-9 px-4 rounded-lg font-medium bg-primary-600 hover:bg-primary-700 disabled:opacity-70 text-white transition-colors inline-flex items-center gap-2">
-            {isSaving && <Loader2 size={18} className="animate-spin" />} Save
-          </button>
+          </Button>
+          <Button variant="primary" busy={isSaving} type="submit">
+            Save
+          </Button>
         </div>
 
         <p role="alert" className="sr-only">
@@ -322,7 +325,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
         <div className="grid lg:grid-cols-3 gap-4 items-start">
           <div className={`lg:col-span-2 space-y-5 ${panelClass}`}>
             <div>
-              <label htmlFor={fieldId("name")} className={`mb-1.5 ${labelClass}`}>Name</label>
+              <label htmlFor={fieldId("name")} className={labelClass}>Name</label>
               <div className="flex items-center gap-3">
                 {icon}
                 <input
@@ -340,7 +343,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
             <ItemForm item={item} errors={errors} onChange={changeData} />
             {item.type !== ItemType.NOTE && (
               <div>
-                <label htmlFor={fieldId("notes")} className={`mb-1.5 ${labelClass}`}>Notes</label>
+                <label htmlFor={fieldId("notes")} className={labelClass}>Notes</label>
                 <textarea
                   id={fieldId("notes")}
                   rows={3}
@@ -355,7 +358,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <div className={panelClass}>
             <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
               <div>
-                <label htmlFor={fieldId("vaultId")} className={`mb-1.5 ${labelClass}`}>Vault</label>
+                <label htmlFor={fieldId("vaultId")} className={labelClass}>Vault</label>
                 <select
                   {...errorProps(fieldId("vaultId"), errors.vaultId)}
                   value={item.vaultId ?? ""}
@@ -366,12 +369,12 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
                   {openVaults.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
                 {openVaults.length === 0
-                  ? <p className="mt-1.5 text-sm text-amber-300"><Link to="/vaults" className="underline">Make a vault</Link> first.</p>
+                  ? <p className="mt-1.5 text-amber-300"><Link to="/vaults" className="underline">Make a vault</Link> first.</p>
                   : <FieldError id={fieldId("vaultId")} text={errors.vaultId} />}
               </div>
               {categories.length > 0 && (
                 <div>
-                  <label htmlFor={fieldId("categoryId")} className={`mb-1.5 ${labelClass}`}>Category</label>
+                  <label htmlFor={fieldId("categoryId")} className={labelClass}>Category</label>
                   <select
                     id={fieldId("categoryId")}
                     value={item.categoryId ?? ""}
@@ -412,15 +415,11 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
       <MoveToVaultModal isOpen={isMoving} onClose={() => setIsMoving(false)} onMove={move} currentVaultId={item.vaultId || ""} vaults={openVaults} />
 
       <div className="flex items-center gap-2 mb-3">
-        <button onClick={goBack} className="tap mr-auto min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
-          <ArrowLeft size={18} /> Back
-        </button>
-        <button
-          onClick={() => setIsEditing(true)}
-          className="tap h-9 px-4 rounded-lg inline-flex items-center gap-2 font-medium bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white transition-colors"
-        >
+        <span className="mr-auto"><BackLink onClick={goBack}>Back</BackLink></span>
+        <Button
+          onClick={() => setIsEditing(true)}>
           <Edit2 size={16} /> Edit
-        </button>
+        </Button>
         <Menu
           label="More options"
           options={[
@@ -439,9 +438,9 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
         <div className="mb-4 pl-4 pr-3 py-2.5 flex items-center gap-3 rounded-xl bg-gray-900 border border-gray-700 text-gray-200">
           <Archive size={18} className="shrink-0 text-gray-300" />
           <span className="flex-1">In the archive since {formatDate(item.archivedAt)}</span>
-          <button onClick={() => void putBack(item as Item)} className="tap h-9 px-3 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium whitespace-nowrap">
+          <Button onClick={() => void putBack(item as Item)}>
             Put back
-          </button>
+          </Button>
         </div>
       )}
 
@@ -450,12 +449,12 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <div className="flex items-center gap-4 mb-6">
             {icon}
             <div className="min-w-0">
-              <h1 className="text-xl md:text-2xl font-bold text-white break-words">{item.name}</h1>
-              <p className="text-sm text-gray-400">{typeLabel(item.type)}</p>
+              <h1 className="text-xl font-bold text-white break-words">{item.name}</h1>
+              <p className="text-xs text-gray-400">{typeLabel(item.type)}</p>
             </div>
           </div>
           {reminder && (
-            <p className="mb-6 p-4 flex items-center gap-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-sm text-amber-200">
+            <p className="mb-6 p-4 flex items-center gap-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
               <Clock size={18} className="shrink-0" /> {reminder}
             </p>
           )}
@@ -466,7 +465,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <dl className={`space-y-3 ${panelClass}`}>
             {facts.map(([name, value]) => value && (
               <div key={name} className="flex items-baseline justify-between gap-4">
-                <dt className="text-sm text-gray-400">{name}</dt>
+                <dt className="text-xs text-gray-400">{name}</dt>
                 <dd className="text-right text-white break-words min-w-0">{value}</dd>
               </div>
             ))}

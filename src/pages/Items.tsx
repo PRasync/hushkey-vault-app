@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Archive, ArrowLeft, ChevronRight, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User,
-} from "lucide-react";
+import { Archive, ChevronRight, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User } from "lucide-react";
 import { useData } from "../../App";
 import { copySecret } from "../stores/clipboard";
 import { ask, toast, toastError } from "../stores/feedback";
@@ -19,7 +17,10 @@ import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker } from "../components/itemType
 import { CopyButton } from "../components/ui/CopyButton";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
-import { ListSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "../components/ui/Button";
+import { BackLink } from "../components/ui/PageHeader";
+import { cardClass } from "../components/ui/styles";
 
 /** The secret that people open the item for */
 const mainSecret = ({ data }: Item): [string, string | undefined] =>
@@ -140,9 +141,9 @@ const Items: React.FC = () => {
           <span className="min-w-0">
             <span className="flex items-center gap-2 font-medium text-white">
               <span className="line-clamp-2 break-words min-w-0">{item.name}</span>
-              {item.isFavorite && <Star size={14} aria-label="Favourite" className="shrink-0 text-yellow-400 fill-yellow-400" />}
+              {item.isFavorite && <Star size={14} aria-label="Favourite" className="md:hidden shrink-0 text-yellow-400 fill-yellow-400" />}
             </span>
-            <span className="block text-sm text-gray-400 truncate">{itemSummary(item)}</span>
+            <span className="block text-xs text-gray-400 truncate">{itemSummary(item)}</span>
           </span>
         </Link>
         <IconButton
@@ -190,14 +191,12 @@ const Items: React.FC = () => {
       {picking && <ItemTypePicker onClose={() => setPicking(false)} onSelect={addItem} />}
 
       {vaultId && (
-        <Link to="/vaults" className="tap min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
-          <ArrowLeft size={18} /> Vaults
-        </Link>
+        <BackLink to="/vaults">Vaults</BackLink>
       )}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-bold text-white break-words">{vault?.name ?? "Items"}</h1>
-          <p className="text-sm text-gray-400">
+          <h1 className="text-xl font-bold text-white break-words">{vault?.name ?? "Items"}</h1>
+          <p className="text-xs text-gray-400">
             {inVault.length === 1 ? "1 item" : `${inVault.length} items`}
             {typeFilter !== "ALL" && `, ${shown.length} shown`}
           </p>
@@ -207,18 +206,16 @@ const Items: React.FC = () => {
             aria-label="Show"
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-9 max-w-[11rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white text-sm font-medium"
+            className="h-9 max-w-[11rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
           >
             <option value="ALL">All types</option>
             {types.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
           </select>
         )}
-        <button
-          onClick={() => setPicking(true)}
-          className="tap hidden md:inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium transition-colors"
-        >
+        <Button variant="primary" className="hidden md:inline-flex"
+          onClick={() => setPicking(true)}>
           <Plus size={18} /> New item
-        </button>
+        </Button>
         {vault && (
           <Menu
             label={`More options for ${vault.name}`}
@@ -232,20 +229,18 @@ const Items: React.FC = () => {
       </div>
 
       {!ready && items.length === 0 ? (
-        <ListSkeleton />
+        <Skeleton />
       ) : shown.length === 0 ? (
-        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        <div className={`${cardClass} p-6 md:p-8`}>
           <Key size={24} className="mb-3 text-primary-300" />
           <p className="font-medium text-white">{inVault.length > 0 ? "No items of this type" : "Nothing here yet"}</p>
-          <p className="mt-1 mb-4 text-sm text-gray-400">
+          <p className="mt-1 mb-4 text-xs text-gray-400">
             {inVault.length > 0 ? "Other types are hidden." : "Save a password, a card or a note."}
           </p>
-          <button
-            onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}
-            className="tap h-9 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium transition-colors"
-          >
+          <Button variant="primary"
+            onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
             {inVault.length > 0 ? "Show all types" : "New item"}
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -257,7 +252,7 @@ const Items: React.FC = () => {
                   {group.name} <span className="font-normal text-gray-400">{group.items.length}</span>
                 </h2>
               )}
-              <ul className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800 overflow-hidden">
+              <ul className={`${cardClass} divide-y divide-gray-800 overflow-hidden`}>
                 {group.items.map(renderItem)}
               </ul>
             </section>
@@ -271,7 +266,7 @@ const Items: React.FC = () => {
           className="mt-6 px-4 py-3 flex items-center gap-3 rounded-2xl border border-gray-800 text-gray-300 hover:text-white hover:border-gray-600 transition-colors"
         >
           <Archive size={18} /> Archive
-          <span className="ml-auto text-sm text-gray-400">{archived === 1 ? "1 item" : `${archived} items`}</span>
+          <span className="ml-auto text-xs text-gray-400">{archived === 1 ? "1 item" : `${archived} items`}</span>
           <ChevronRight size={18} className="text-gray-400" />
         </Link>
       )}

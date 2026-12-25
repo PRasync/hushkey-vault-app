@@ -9,12 +9,9 @@ import { IconButton } from "../ui/IconButton";
 import { WebsiteField } from "../WebsiteField";
 import { brandName, CARD_BRANDS, CardBrand } from "./CardPicture";
 import { FIELDS, fieldId, spaced, type Field, type ItemData } from "./fields";
+import { Button } from "../ui/Button";
+import { inputClass, labelClass } from "../ui/styles";
 
-export const labelClass = "block text-sm font-medium text-gray-200";
-export const inputClass =
-  "w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:border-primary-500 outline-none transition-colors aria-[invalid=true]:border-red-500";
-const plainButtonClass =
-  "tap inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium transition-colors";
 
 /** HushKey keeps these itself, so other password managers stay out */
 const NO_AUTOFILL = {
@@ -26,7 +23,7 @@ const NO_AUTOFILL = {
 
 export const FieldError: React.FC<{ id: string; text?: string }> = ({ id, text }) =>
   text ? (
-    <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-sm text-red-400">
+    <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs text-red-400">
       <AlertCircle size={14} className="shrink-0" /> {text}
     </p>
   ) : null;
@@ -50,7 +47,7 @@ const Strength: React.FC<{ password: string }> = ({ password }) => {
       <div className="flex-1 h-1.5 rounded-full bg-gray-800 overflow-hidden">
         <div className={`h-full rounded-full ${bar}`} style={{ width }} />
       </div>
-      <span className={`text-sm ${color}`}>{text}</span>
+      <span className={`${color}`}>{text}</span>
     </div>
   );
 };
@@ -102,7 +99,7 @@ export const ItemForm: React.FC<{
             <textarea {...common} rows={key === "content" ? 12 : mono ? 5 : 3} maxLength={maxLength} spellCheck={!mono}
               value={value} onChange={(event) => onChange(key, event.target.value)} />
             {maxLength && value.length > maxLength * 0.8 && (
-              <p className="mt-1 text-sm text-gray-400">{value.length} of {maxLength} characters</p>
+              <p className="mt-1 text-xs text-gray-400">{value.length} of {maxLength} characters</p>
             )}
           </>
         );
@@ -166,7 +163,7 @@ export const ItemForm: React.FC<{
             {fields.map((field) => (
               <div key={field.key} className={field.half ? "" : field.pair ? "col-span-2 sm:col-span-1" : "col-span-2"}>
                 {field.kind !== "website" && (
-                  <label htmlFor={fieldId(field.key)} className={`mb-1.5 ${labelClass}`}>{field.label}</label>
+                  <label htmlFor={fieldId(field.key)} className={labelClass}>{field.label}</label>
                 )}
                 {input(field)}
                 {field.kind !== "website" && <FieldError id={fieldId(field.key)} text={errors[field.key]} />}
@@ -179,7 +176,7 @@ export const ItemForm: React.FC<{
       {item.type === ItemType.CARD && (
         <>
           <fieldset>
-            <legend className={`mb-2 ${labelClass}`}>Card company</legend>
+            <legend className={labelClass}>Card company</legend>
             <div className="flex flex-wrap gap-2">
               {CARD_BRANDS.map((brand) => (
                 <button
@@ -198,14 +195,14 @@ export const ItemForm: React.FC<{
             </div>
           </fieldset>
           <div>
-            <span className={`mb-2 ${labelClass}`}>Photo (optional)</span>
+            <span className={labelClass}>Photo (optional)</span>
             {data.cardImage && <img src={data.cardImage} alt="Photo of the card" className="mb-3 w-full max-w-xs rounded-xl" />}
             <div className="flex gap-3">
-              <button type="button" onClick={() => photo.current?.click()} className={plainButtonClass}>
+              <Button onClick={() => photo.current?.click()}>
                 <Camera size={18} /> {data.cardImage ? "Change photo" : "Add photo"}
-              </button>
+              </Button>
               {data.cardImage && (
-                <button type="button" onClick={() => onChange("cardImage", undefined)} className={plainButtonClass}>Remove</button>
+                <Button onClick={() => onChange("cardImage", undefined)}>Remove</Button>
               )}
             </div>
             <input ref={photo} type="file" accept="image/*" className="hidden" onChange={(event) => readPhoto(event.target.files?.[0])} />
@@ -215,13 +212,13 @@ export const ItemForm: React.FC<{
 
       {(item.type === ItemType.LOGIN || item.type === ItemType.SSH_KEY) && (
         <div>
-          <span className={`mb-2 ${labelClass}`}>Two-factor code</span>
+          <span className={labelClass}>Two-factor code</span>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => setSettingTotp(true)} className={plainButtonClass}>
+            <Button onClick={() => setSettingTotp(true)}>
               <Key size={18} /> {data.totp ? "Change key" : "Add key"}
-            </button>
+            </Button>
             {data.totp && (
-              <button type="button" onClick={() => onChange("totp", "")} className={plainButtonClass}>Remove</button>
+              <Button onClick={() => onChange("totp", "")}>Remove</Button>
             )}
           </div>
           <TotpSetupModal

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { Briefcase, CreditCard, Folder, Shield, User, X } from "lucide-react";
+import { Briefcase, CreditCard, Folder, Shield, User } from "lucide-react";
 import { Vault } from "../../types";
 import { toastError } from "../stores/feedback";
 import { useVaultStore } from "../stores/vaultStore";
-import { Dialog } from "./ui/Dialog";
-import { IconButton } from "./ui/IconButton";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { Button } from "./ui/Button";
+import { inputClass, labelClass } from "./ui/styles";
 
 interface VaultModalProps {
   isOpen: boolean;
@@ -16,8 +17,6 @@ interface VaultModalProps {
 const ICONS = { Folder, Briefcase, CreditCard, User, Shield };
 const ICON_NAMES: Record<string, string> = { CreditCard: "Card", User: "Person" };
 
-const fieldClass =
-  "w-full mt-1.5 bg-gray-950 border border-gray-700 rounded-xl p-3 text-white placeholder-gray-400 focus:border-primary-500 outline-none";
 
 const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
   const { createVault, updateVault } = useVaultStore();
@@ -57,14 +56,11 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
   return (
     <Dialog label={title} onClose={onClose} closeOnBackdrop={false}>
       <form onSubmit={save} noValidate className="flex flex-col min-h-0">
-        <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white">{title}</h2>
-          <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
-        </div>
+        <DialogHeader title={title} onClose={onClose} />
 
         <div className="p-5 space-y-5 overflow-y-auto">
           <div>
-            <label htmlFor="vault-name" className="text-sm font-medium text-gray-200">Name</label>
+            <label htmlFor="vault-name" className={labelClass}>Name</label>
             <input
               id="vault-name"
               data-autofocus
@@ -73,24 +69,24 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
               placeholder="Personal, Work, Family"
               aria-invalid={nameMissing}
               aria-describedby={nameMissing ? "vault-name-error" : undefined}
-              className={`${fieldClass} ${nameMissing ? "!border-red-500" : ""}`}
+              className={`${inputClass} ${nameMissing ? "!border-red-500" : ""}`}
             />
-            {nameMissing && <p id="vault-name-error" role="alert" className="mt-1.5 text-sm text-red-400">Give the vault a name</p>}
+            {nameMissing && <p id="vault-name-error" role="alert" className="mt-1.5 text-xs text-red-400">Give the vault a name</p>}
           </div>
 
           <div>
-            <label htmlFor="vault-description" className="text-sm font-medium text-gray-200">Description (optional)</label>
+            <label htmlFor="vault-description" className={labelClass}>Description (optional)</label>
             <textarea
               id="vault-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               rows={2}
-              className={`${fieldClass} resize-none`}
+              className={`${inputClass} resize-none`}
             />
           </div>
 
           <fieldset>
-            <legend className="text-sm font-medium text-gray-200 mb-2">Icon</legend>
+            <legend className={labelClass}>Icon</legend>
             <div className="flex gap-3">
               {Object.entries(ICONS).map(([key, Icon]) => (
                 <button
@@ -111,12 +107,12 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
         </div>
 
         <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="tap h-9 px-4 rounded-lg font-medium text-gray-300 hover:text-white">
+          <Button variant="ghost" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="tap h-9 px-4 rounded-lg font-medium bg-primary-600 hover:bg-primary-700 text-white transition-colors">
+          </Button>
+          <Button variant="primary" type="submit">
             Save
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

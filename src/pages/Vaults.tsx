@@ -8,17 +8,18 @@ import { useItemStore } from "../stores/itemStore";
 import { useShareStore } from "../stores/shareStore";
 import { useVaultStore } from "../stores/vaultStore";
 import { isListed } from "../utils/archive";
-import { formatRelativeDate } from "../utils/dateUtils";
 import { itemSummary } from "../utils/itemSummary";
 import { shareStatus } from "../utils/shareStatus";
 import { Vault } from "../../types";
-import { BiometricOffer } from "../components/BiometricOffer";
+import { BiometricOffer, canOfferBiometric } from "../components/BiometricOffer";
 import ConfirmationModal from "../components/ConfirmationModal";
 import ShareModal from "../components/ShareModal";
 import VaultModal from "../components/VaultModal";
 import { ItemTypeIcon, ItemTypePicker } from "../components/itemTypes";
 import { Menu } from "../components/ui/Menu";
-import { CardsSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 const ICONS: Record<string, React.ElementType> = { Folder, Briefcase, CreditCard, User, Shield };
 
@@ -38,8 +39,8 @@ const Vaults: React.FC = () => {
 
   useEffect(() => {
     if (!userId) return;
-    void loadVaults().finally(() => setReady(true));
-    void loadFavoriteItems();
+    // All at once: quick access above the vaults must not push them down later
+    void Promise.allSettled([loadVaults(), loadFavoriteItems(), canOfferBiometric()]).then(() => setReady(true));
     void useItemStore.getState().loadItems(); // for the search, and to count the archive
     void fetchShares(userId);
   }, [userId]);
@@ -51,6 +52,8 @@ const Vaults: React.FC = () => {
   const countOf = (vault: Vault) =>
     Math.max(0, vault.itemCount - items.filter((item) => item.vaultId === vault.id && item.archivedAt && !item.deletedAt).length);
   const isShared = (vault: Vault) => activeShares.some((share) => share.vaultId === vault.id);
+
+  if (!ready) return <Skeleton title />;
 
   return (
     <div className="space-y-6 pb-20 md:pb-0">
@@ -100,8 +103,8 @@ const Vaults: React.FC = () => {
                     <ItemTypeIcon type={item.type} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white truncate">{item.name}</span>
-                    <span className="block text-sm text-gray-400 truncate">{itemSummary(item)}</span>
+                    <span className="block font-medium text-white truncate">{item.name}</span>
+                    <span className="block text-xs text-gray-400 truncate">{itemSummary(item)}</span>
                   </span>
                 </Link>
               </li>
@@ -113,26 +116,20 @@ const Vaults: React.FC = () => {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h1 className="text-lg font-bold text-white">Your vaults</h1>
-          <button
-            onClick={() => setEditing(null)}
-            className="tap flex items-center gap-2 h-9 px-4 bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white rounded-lg text-sm font-medium transition-colors"
-          >
+          <Button
+            onClick={() => setEditing(null)}>
             <Plus size={16} /> New vault
-          </button>
+          </Button>
         </div>
 
-        {!ready && vaults.length === 0 ? (
-          <CardsSkeleton className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4" />
-        ) : vaults.length === 0 ? (
-          <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        {vaults.length === 0 ? (
+          <div className={`${cardClass} p-6 md:p-8`}>
             <p className="font-medium text-white">Make your first vault</p>
-            <p className="mt-1 mb-4 text-sm text-gray-400">A vault is a folder for your items. For example: Personal, Family or Work.</p>
-            <button
-              onClick={() => setEditing(null)}
-              className="tap h-9 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium transition-colors"
-            >
+            <p className="mt-1 mb-4 text-xs text-gray-400">A vault is a folder for your items. For example: Personal, Family or Work.</p>
+            <Button variant="primary"
+              onClick={() => setEditing(null)}>
               New vault
-            </button>
+            </Button>
           </div>
         ) : (
           <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
@@ -141,20 +138,17 @@ const Vaults: React.FC = () => {
               return (
                 <li
                   key={vault.id}
-                  className="relative flex items-center gap-1 pr-2 bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
+                  className={`${cardClass} relative flex items-center gap-1 pr-2 hover:border-gray-600 transition-colors`}
                 >
                   <Link to={`/items?vault=${vault.id}`} className="flex-1 min-w-0 flex items-center gap-4 p-4 rounded-2xl">
                     <span className="p-2.5 rounded-xl bg-gray-800 text-primary-300 shrink-0"><Icon size={20} /></span>
                     <span className="min-w-0">
                       <span className="block font-bold text-white break-words">{vault.name}</span>
-                      <span className="block text-sm text-gray-300">
+                      <span className="block text-gray-300">
                         {countOf(vault) === 1 ? "1 item" : `${countOf(vault)} items`}
                         {isShared(vault) && (
                           <span className="ml-2 inline-flex items-center gap-1 text-primary-300"><Link2 size={14} /> Shared</span>
                         )}
-                      </span>
-                      <span className="block text-sm text-gray-400">
-                        Changed: {formatRelativeDate(vault.updatedAt ?? vault.createdAt)}
                       </span>
                     </span>
                   </Link>
@@ -176,12 +170,12 @@ const Vaults: React.FC = () => {
       {shares.length > 0 && (
         <Link
           to="/shares"
-          className="flex items-center gap-4 p-4 bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
+          className={`${cardClass} flex items-center gap-4 p-4 hover:border-gray-600 transition-colors`}
         >
           <span className="p-2.5 rounded-xl bg-gray-800 text-primary-300"><Link2 size={20} /></span>
           <span className="flex-1">
             <span className="block font-bold text-white">Shared links</span>
-            <span className="block text-sm text-gray-400">
+            <span className="block text-xs text-gray-400">
               {activeShares.length === 0 ? "None is open now" : activeShares.length === 1 ? "1 link is open" : `${activeShares.length} links are open`}
             </span>
           </span>

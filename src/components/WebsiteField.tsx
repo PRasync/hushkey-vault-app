@@ -135,7 +135,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
               type="button"
               onMouseDown={(e) => e.preventDefault()} // keep the cursor in the field
               onClick={() => onChange(toUrl({ scheme, rest: `${name}.${ending}` }))}
-              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-sm"
+              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700"
             >
               <span className="text-gray-400">{name}</span>
               <span className="text-primary-400">.{ending}</span>
@@ -144,7 +144,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
         </div>
       )}
       {error && (
-        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-sm" role="alert">
+        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-xs" role="alert">
           <AlertCircle size={12} /> {error}
         </p>
       )}

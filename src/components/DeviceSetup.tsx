@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Database, Loader2 } from "lucide-react";
+import { Database } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
-import { AuthCard, buttonClass, secondaryButtonClass, StepHeader } from "./auth/AuthCard";
+import { AuthCard, StepHeader } from "./auth/AuthCard";
 import { SetPin } from "./auth/SetPin";
+import { Button } from "./ui/Button";
 
 /**
  * After the vault is open on a new device: the PIN, and sample items for a new
@@ -42,13 +43,13 @@ const DeviceSetup: React.FC = () => {
           <StepHeader icon={<Database size={28} />} title="Add sample items?">
             One vault with 3 examples, to look around.
           </StepHeader>
-          {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
-          <button className={buttonClass} disabled={busy} onClick={finishDeviceSetup}>
+          {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+          <Button variant="primary" large className="w-full" disabled={busy} onClick={finishDeviceSetup}>
             Start with an empty vault
-          </button>
-          <button className={secondaryButtonClass} disabled={busy} onClick={addSamples}>
-            {busy && <Loader2 size={18} className="animate-spin" />} Add sample items
-          </button>
+          </Button>
+          <Button large busy={busy} className="w-full" onClick={addSamples}>
+            Add sample items
+          </Button>
         </div>
       )}
     </AuthCard>

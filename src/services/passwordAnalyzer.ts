@@ -23,7 +23,7 @@ export function analyzePassword(password: string): PasswordAnalysis {
   
   // Length check
   if (password.length < 8) {
-    issues.push('Too short (minimum 8 characters)');
+    issues.push('Too short');
   } else if (password.length < 12) {
     score += 20;
   } else if (password.length < 16) {
@@ -41,19 +41,19 @@ export function analyzePassword(password: string): PasswordAnalysis {
   // Common password check
   if (COMMON_PASSWORDS.includes(password.toLowerCase())) {
     score = 0;
-    issues.push('Common password');
+    issues.push('One of the most used passwords');
   }
   
   // Pattern check
   if (COMMON_PATTERNS.test(password)) {
     score -= 20;
-    issues.push('Contains common pattern');
+    issues.push('Starts like many other passwords');
   }
   
   // Sequential characters
   if (/(.)\1{2,}/.test(password)) {
     score -= 10;
-    issues.push('Repeated characters');
+    issues.push('The same character several times');
   }
   
   score = Math.max(0, Math.min(100, score));

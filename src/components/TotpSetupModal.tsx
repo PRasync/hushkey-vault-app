@@ -1,17 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import {
-  X,
-  Key,
-  Camera,
-  Upload,
-  Eye,
-  EyeOff,
-  AlertCircle,
-  CameraOff,
-} from "lucide-react";
+import { Upload, Eye, EyeOff, CameraOff } from "lucide-react";
 import jsQR from "jsqr";
-import { Dialog } from "./ui/Dialog";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { inputClass, labelClass } from "./ui/styles";
+import { Tabs } from "./ui/Tabs";
 import { IconButton } from "./ui/IconButton";
+import { Button } from "./ui/Button";
 
 interface TotpSetupModalProps {
   isOpen: boolean;
@@ -123,18 +117,18 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
 
       if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
         setCameraError(
-          "Camera permission denied. Please allow camera access in your browser settings or use file upload."
+          "The camera is blocked. Allow it in your browser settings, or use a picture."
         );
       } else if (err.name === "NotFoundError") {
-        setCameraError("No camera found. Please use file upload instead.");
+        setCameraError("No camera found. Use a picture instead.");
         setHasCamera(false);
       } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
         setCameraError(
-          "Camera is already in use by another application. Please close other apps and try again."
+          "Another app uses the camera. Close it and try again."
         );
       } else {
         setCameraError(
-          `Failed to access camera: ${err.message || 'Unknown error'}. Please use file upload instead.`
+          "The camera did not start. Use a picture instead."
         );
       }
     }
@@ -221,11 +215,11 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
   const handleSave = () => {
     const cleaned = secret.replace(/\s/g, "").toUpperCase();
     if (!cleaned) {
-      setError("Please enter a TOTP secret");
+      setError("Type the key first");
       return;
     }
     if (!/^[A-Z2-7]+$/.test(cleaned)) {
-      setError("Invalid Base32 secret format");
+      setError("A key has only letters and the numbers 2 to 7");
       return;
     }
     onSave(cleaned);
@@ -257,10 +251,10 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
               setMode("manual");
               setError("");
             } else {
-              setError("Could not extract TOTP secret from QR code");
+              setError("This QR code is not for two-factor codes");
             }
           } else {
-            setError("No QR code found in image");
+            setError("There is no QR code in this picture");
           }
         }
       };
@@ -289,203 +283,81 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
     startCamera();
   };
 
+  const showMode = (next: "manual" | "camera" | "upload") => {
+    if (next === "camera") return void handleStartCamera();
+    stopCamera();
+    setError("");
+    setMode(next);
+  };
+
   return (
     <Dialog label="Two-factor key" onClose={handleClose} closeOnBackdrop={false} className="max-w-md">
-      <div className="p-5 border-b border-gray-800 flex justify-between items-center">
-        <h3 className="text-lg font-bold text-white flex items-center gap-2">
-          <Key size={20} className="text-primary-400" /> Two-factor key
-        </h3>
-        <IconButton label="Close" onClick={handleClose}><X size={20} /></IconButton>
-      </div>
+      <DialogHeader title="Two-factor key" onClose={handleClose} />
 
-      <div className="p-5 space-y-4">
-        {/* Mode Selector */}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("manual");
-              stopCamera();
-            }}
-            className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition ${
-              mode === "manual"
-                ? "bg-primary-600 text-white"
-                : "bg-gray-800 text-gray-400 hover:bg-gray-700"
-            }`}
-          >
-            <Key size={14} className="inline mr-1.5" /> Enter Key
-          </button>
-          {hasCamera ? (
-            <button
-            type="button"
-              onClick={handleStartCamera}
-              className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition ${
-                mode === "camera"
-                  ? "bg-primary-600 text-white"
-                  : "bg-gray-800 text-gray-400 hover:bg-gray-700"
-              }`}
-            >
-              <Camera size={14} className="inline mr-1.5" /> Scan QR
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              setMode("upload");
-              stopCamera();
-              setError("");
-            }}
-            className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition ${
-              mode === "upload"
-                ? "bg-primary-600 text-white"
-                : "bg-gray-800 text-gray-400 hover:bg-gray-700"
-            }`}
-          >
-            <Upload size={14} className="inline mr-1.5" /> Upload
-          </button>
-        </div>
+      <div className="p-5 space-y-5 overflow-y-auto">
+        <Tabs label="How to add the key" full value={mode} onChange={showMode}
+          tabs={[
+            { value: "manual", label: "Type it" },
+            ...(hasCamera ? [{ value: "camera" as const, label: "Camera" }] : []),
+            { value: "upload", label: "Picture" },
+          ]} />
 
-        {/* Manual Entry Mode */}
         {mode === "manual" && (
-          <div className="space-y-2">
-            <label htmlFor="totp-secret-key" className="text-xs text-gray-400 font-medium">
-              Secret key
-            </label>
-            <div className="relative">
-              <input id="totp-secret-key"
+          <div>
+            <label htmlFor="totp-secret-key" className={labelClass}>Key from the website</label>
+            <div className="flex items-center gap-1">
+              <input
+                id="totp-secret-key"
                 type={showSecret ? "text" : "password"}
-                className="w-full bg-gray-950 border border-gray-800 rounded-lg p-3 pr-10 text-white font-mono text-sm focus:border-primary-500 outline-none"
+                autoComplete="off"
                 value={secret}
-                onChange={(e) => {
-                  setSecret(e.target.value);
-                  setError("");
-                }}
-                placeholder="JBSWY3DPEHPK3PXP"
+                onChange={(event) => { setSecret(event.target.value); setError(""); }}
+                className={`${inputClass} font-mono`}
                 data-autofocus
               />
-              <button aria-label="Show or hide"
-                onClick={() => setShowSecret(!showSecret)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
-              >
+              <IconButton label={showSecret ? "Hide key" : "Show key"} onClick={() => setShowSecret(!showSecret)}>
                 {showSecret ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+              </IconButton>
             </div>
-            <p className="text-xs text-gray-400">
-              The website shows this key when you turn on two-factor sign-in
-            </p>
           </div>
         )}
 
-        {/* Camera Scan Mode */}
         {mode === "camera" && (
-          <div className="space-y-3">
-            <div className="relative w-full aspect-video bg-gray-950 rounded-xl overflow-hidden border border-gray-800">
-              {cameraError ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
-                  <CameraOff size={32} className="text-red-400 mb-2" />
-                  <p className="text-sm text-red-400">{cameraError}</p>
-                  <button
-            type="button"
-                    onClick={() => setMode("upload")}
-                    className="mt-3 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white text-sm rounded-lg transition-colors"
-                  >
-                    Use File Upload
-                  </button>
-                </div>
-              ) : isCameraLoading ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
-                  <Camera size={32} className="text-primary-400 mb-2 animate-pulse" />
-                  <p className="text-sm text-gray-300">Requesting camera access...</p>
-                  <p className="text-xs text-gray-400 mt-2">Please allow camera permission when prompted</p>
-                </div>
-              ) : (
-                <>
-                  <video
-                    ref={videoRef}
-                    className="w-full h-full object-cover"
-                    playsInline
-                    muted
-                  />
-                  {/* Scanning overlay */}
-                  <div className="absolute inset-0 pointer-events-none">
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-48 h-48 border-2 border-primary-500 rounded-lg relative">
-                        <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-primary-400 rounded-tl-lg -translate-x-0.5 -translate-y-0.5"></div>
-                        <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-primary-400 rounded-tr-lg translate-x-0.5 -translate-y-0.5"></div>
-                        <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-primary-400 rounded-bl-lg -translate-x-0.5 translate-y-0.5"></div>
-                        <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-primary-400 rounded-br-lg translate-x-0.5 translate-y-0.5"></div>
-                      </div>
-                    </div>
-                    <div className="absolute bottom-4 left-0 right-0 text-center">
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-black/60 rounded-full text-xs text-white">
-                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                        Scanning for QR code...
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+          <div className="relative w-full aspect-video flex items-center justify-center bg-gray-950 rounded-xl overflow-hidden border border-gray-800">
+            {cameraError ? (
+              <p role="alert" className="p-4 flex flex-col items-center gap-3 text-center text-red-300">
+                <CameraOff size={24} /> {cameraError}
+              </p>
+            ) : isCameraLoading ? (
+              <p role="status" className="p-4 text-center text-gray-300">Allow the camera, then hold it over the QR code</p>
+            ) : (
+              <>
+                <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
+                <span className="absolute inset-0 m-auto h-4/5 aspect-square border-2 border-white/80 rounded-xl pointer-events-none" aria-hidden="true" />
+              </>
+            )}
             <canvas ref={canvasRef} className="hidden" />
-            <p className="text-xs text-gray-400 text-center">
-              Point your camera at the QR code from your authenticator setup
-            </p>
           </div>
         )}
 
-        {/* File Upload Mode */}
         {mode === "upload" && (
-          <div className="space-y-3">
-            <button
-            type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="w-full h-56 border-2 border-dashed border-gray-700 rounded-xl flex flex-col items-center justify-center cursor-pointer hover:border-primary-500 hover:bg-gray-900/50 transition bg-gray-950 group"
-            >
-              <div className="w-16 h-16 rounded-full bg-primary-900/20 flex items-center justify-center mb-3 group-hover:bg-primary-900/30 transition-colors">
-                <Upload size={32} className="text-primary-400" />
-              </div>
-              <p className="text-sm text-gray-300 font-medium">
-                Upload QR Code Image
-              </p>
-              <p className="text-xs text-gray-400 mt-1">
-                Select an image from your device
-              </p>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleFileUpload}
-            />
-          </div>
+          <>
+            <Button className="w-full" onClick={() => fileInputRef.current?.click()}>
+              <Upload size={16} /> Choose a picture of the QR code
+            </Button>
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+          </>
         )}
 
-        {/* Error Display */}
-        {error && (
-          <div className="flex items-center gap-2 p-3 bg-red-900/20 border border-red-900/30 rounded-lg text-red-400 text-sm">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <p role="alert" className="text-red-400">{error}</p>}
       </div>
 
-      <div className="p-5 border-t border-gray-800 flex gap-3">
-        <button
-            type="button"
-          onClick={handleClose}
-          className="flex-1 py-2.5 bg-gray-800 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors"
-        >
-          Cancel
-        </button>
-        <button
-            type="button"
-          onClick={handleSave}
-          className="flex-1 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors"
-        >
-          Save
-        </button>
-      </div>
+      {mode === "manual" && (
+        <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
+          <Button variant="ghost" onClick={handleClose}>Cancel</Button>
+          <Button variant="primary" onClick={handleSave}>Save</Button>
+        </div>
+      )}
     </Dialog>
   );
 };

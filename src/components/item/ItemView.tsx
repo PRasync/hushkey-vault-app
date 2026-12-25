@@ -14,8 +14,9 @@ import { IconButton } from "../ui/IconButton";
 import { WebsiteField } from "../WebsiteField";
 import { CardPicture } from "./CardPicture";
 import { FIELDS, spaced, type Field, type ItemData } from "./fields";
+import { Button } from "../ui/Button";
 
-const labelClass = "text-sm text-gray-400";
+const labelClass = "text-xs text-gray-400";
 
 const STRENGTH = {
   weak: { icon: ShieldAlert, text: "Weak", className: "text-red-400" },
@@ -45,7 +46,7 @@ const Value: React.FC<{
       <dd className="flex items-start gap-1">
         <span className={`flex-1 min-w-0 py-1.5 text-white whitespace-pre-wrap [overflow-wrap:anywhere] ${mono && !isHidden ? "font-mono" : ""}`}>
           {isHidden ? hidden : text}
-          {note && <span className="ml-3 text-sm font-sans whitespace-nowrap">{note}</span>}
+          {note && <span className="ml-3 font-sans whitespace-nowrap">{note}</span>}
         </span>
         {hidden !== undefined && (
           <IconButton label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`} className="w-8 h-8" onClick={() => setShow(!show)}>
@@ -83,10 +84,10 @@ const TwoFactorCode: React.FC<{ id: string; secret: string }> = ({ id, secret })
     <div className="sm:col-span-2">
       <dt className={labelClass}>Two-factor code</dt>
       <dd className="mt-1 flex items-center gap-3 pl-4 pr-2 py-3 bg-gray-950 border border-gray-800 rounded-xl">
-        <span className="flex-1 text-2xl font-mono font-bold text-primary-300 tabular-nums">
+        <span className="flex-1 text-xl font-mono font-bold text-primary-300 tabular-nums">
           {code ? `${code.slice(0, 3)} ${code.slice(3)}` : "…"}
         </span>
-        <span className={`text-sm tabular-nums ${left < 10 ? "text-amber-400" : "text-gray-400"}`}>{left} s</span>
+        <span className={`text-xs tabular-nums ${left < 10 ? "text-amber-400" : "text-gray-400"}`}>{left} s</span>
         <CopyButton id={id} name="two-factor code" value={code} />
       </dd>
     </div>
@@ -225,7 +226,7 @@ export const ItemView: React.FC<{
       )}
 
       {!isShared && item.type === ItemType.LOGIN && !data.totp && checkUrlSupports2FA(data.url) && (
-        <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-sm text-amber-200">
+        <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
           This website offers two-factor sign-in. Turn it on there, then add the key here with Edit.
         </p>
       )}
@@ -234,26 +235,26 @@ export const ItemView: React.FC<{
         showQr ? (
           <div className="w-fit p-5 bg-white rounded-2xl text-center">
             <QRCodeSVG value={generateWifiQR(data.ssid, data.password ?? "", data.securityType || "WPA2")} size={200} level="M" />
-            <p className="mt-3 text-sm font-medium text-gray-900">Scan to connect</p>
+            <p className="mt-3 font-medium text-gray-900">Scan to connect</p>
           </div>
         ) : (
-          <button onClick={() => setShowQr(true)} className="tap inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+          <Button onClick={() => setShowQr(true)}>
             <QrCode size={18} /> Show QR code to connect
-          </button>
+          </Button>
         )
       )}
 
       {item.type === ItemType.CARD && (
         <div className="flex flex-wrap gap-3 empty:hidden">
           {data.number && (
-            <button onClick={savePicture} className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+            <Button onClick={savePicture}>
               Save as picture
-            </button>
+            </Button>
           )}
           {data.cardImage && (
-            <button onClick={() => setShowPhoto(!showPhoto)} className="tap h-9 px-4 rounded-lg bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium">
+            <Button onClick={() => setShowPhoto(!showPhoto)}>
               {showPhoto ? "Hide photo" : "Show photo"}
-            </button>
+            </Button>
           )}
           {showPhoto && <img src={data.cardImage} alt="Photo of the card" className="w-full max-w-sm rounded-xl" />}
         </div>

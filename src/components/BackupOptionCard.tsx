@@ -27,10 +27,10 @@ const BackupOptionCard: React.FC<BackupOptionProps> = ({
     <span className="flex-1">
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold text-white">
         {title}
-        {recommended && <span className="text-sm font-medium text-primary-300">Best choice</span>}
-        {warning && <span className="text-sm font-medium text-amber-300">Not protected</span>}
+        {recommended && <span className="font-medium text-primary-300">Best choice</span>}
+        {warning && <span className="font-medium text-amber-300">Not protected</span>}
       </span>
-      <span className="block mt-1 text-sm text-gray-300">{description}</span>
+      <span className="block mt-1 text-gray-300">{description}</span>
     </span>
     <span
       className={`mt-1 w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${selected ? "border-primary-400" : "border-gray-500"}`}

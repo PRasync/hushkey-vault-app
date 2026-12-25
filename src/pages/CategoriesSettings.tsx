@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Check, Loader2, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { useCategoryStore } from "../stores/categoryStore";
 import { ask, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
 import type { Category } from "../../types";
 import { IconButton } from "../components/ui/IconButton";
-import { ListSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass, inputClass, labelClass } from "../components/ui/styles";
 
 // The class is what is saved with the category
 const COLORS = [
@@ -72,9 +74,9 @@ const CategoriesSettings: React.FC = () => {
     <div className="max-w-2xl mx-auto space-y-6">
       <PageHeader title="Categories" backTo="/settings" backLabel="Settings" />
 
-      <form onSubmit={add} noValidate className="p-5 bg-gray-900 border border-gray-800 rounded-2xl space-y-5">
+      <form onSubmit={add} noValidate className={`${cardClass} p-5 space-y-5`}>
         <div>
-          <label htmlFor="category-name" className="block mb-1.5 text-sm font-medium text-gray-200">New category</label>
+          <label htmlFor="category-name" className={labelClass}>New category</label>
           <input
             id="category-name"
             value={name}
@@ -83,12 +85,12 @@ const CategoriesSettings: React.FC = () => {
             maxLength={50}
             aria-invalid={!!error}
             aria-describedby={error ? "category-error" : undefined}
-            className="w-full bg-gray-950 border border-gray-700 aria-[invalid=true]:border-red-500 rounded-xl px-3 py-2.5 text-white placeholder-gray-400 focus:border-primary-500 outline-none"
+            className={inputClass}
           />
-          {error && <p id="category-error" role="alert" className="mt-1.5 text-sm text-red-400">{error}</p>}
+          {error && <p id="category-error" role="alert" className="mt-1.5 text-xs text-red-400">{error}</p>}
         </div>
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-gray-200">Colour</legend>
+          <legend className={labelClass}>Colour</legend>
           <div className="flex flex-wrap gap-3">
             {COLORS.map(([className, label]) => (
               <button
@@ -104,17 +106,17 @@ const CategoriesSettings: React.FC = () => {
             ))}
           </div>
         </fieldset>
-        <button type="submit" disabled={isAdding} className="tap h-9 px-4 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center gap-2 disabled:opacity-70 transition-colors">
-          {isAdding && <Loader2 size={18} className="animate-spin" />} Add
-        </button>
+        <Button variant="primary" busy={isAdding} type="submit">
+          Add
+        </Button>
       </form>
 
       {!ready && categories.length === 0 ? (
-        <ListSkeleton rows={3} />
+        <Skeleton rows={3} />
       ) : categories.length === 0 ? (
         <p className="px-1 text-gray-400">You have no categories yet.</p>
       ) : (
-        <ul className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800">
+        <ul className={`${cardClass} divide-y divide-gray-800`}>
           {categories.map((category) => {
             const count = countOf(category);
             return (
@@ -122,7 +124,7 @@ const CategoriesSettings: React.FC = () => {
                 <span className={`w-4 h-4 rounded-full shrink-0 ${category.color}`} aria-hidden="true" />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium text-white break-words">{category.name}</span>
-                  <span className="block text-sm text-gray-400">{count === 1 ? "1 item" : `${count} items`}</span>
+                  <span className="block text-xs text-gray-400">{count === 1 ? "1 item" : `${count} items`}</span>
                 </span>
                 <IconButton label={`Delete ${category.name}`} onClick={() => void remove(category)}><Trash2 size={18} /></IconButton>
               </li>

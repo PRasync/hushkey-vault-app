@@ -2,14 +2,7 @@ import React, { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
 import { useDropzone } from "react-dropzone";
-import {
-  Upload,
-  CheckCircle,
-  AlertCircle,
-  Loader2,
-  X,
-  Lock,
-} from "lucide-react";
+import { Upload, CheckCircle, AlertCircle, X, Lock } from "lucide-react";
 import HushKeyBackupService from "../services/hushkeyBackup";
 import type { BackupData } from "../services/hushkeyBackup";
 import BackupService from "../services/backupService";
@@ -17,6 +10,8 @@ import type { RestoreResult } from "../services/backupService";
 import type { Item } from "../../types";
 import { typeLabel } from "../components/itemTypes";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass, inputClass } from "../components/ui/styles";
 
 // Types for Preview Items
 interface PreviewItem {
@@ -57,7 +52,7 @@ const ImportData: React.FC = () => {
         setFile(f);
         handleParseZip(f);
       } else {
-        setError("Invalid file format. Please upload .hkb or .zip files.");
+        setError("Use a .hkb or .zip file.");
       }
     }
   }, []);
@@ -114,7 +109,7 @@ const ImportData: React.FC = () => {
       if (await BackupService.isEncryptedZip(f)) setStep("decrypt");
       else showPreview(await BackupService.readRawZip(f));
     } catch (e: any) {
-      setError("Failed to read ZIP: " + e.message);
+      setError("This file cannot be opened. " + e.message);
       setStep("upload");
     } finally {
       setIsProcessing(false);
@@ -158,7 +153,7 @@ const ImportData: React.FC = () => {
       {/* Header */}
       <div className="mb-6"><PageHeader title="Import" backTo="/settings/backup" backLabel="Backup and import" /></div>
 
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden min-h-[400px] flex flex-col">
+      <div className={`${cardClass} overflow-hidden min-h-[400px] flex flex-col`}>
         <div className="flex-1 p-5 md:p-8 flex flex-col items-center justify-center">
           {/* UPLOAD STEP */}
           {step === "upload" && (
@@ -177,7 +172,7 @@ const ImportData: React.FC = () => {
               <p className="text-lg font-bold text-white mb-2">
                 Choose a file
               </p>
-              <p className="text-gray-400 text-sm">
+              <p className="text-gray-400 text-xs">
                 Or drop it here. HushKey files: .hkb or .zip
               </p>
             </div>
@@ -190,15 +185,10 @@ const ImportData: React.FC = () => {
                 <div className="mx-auto w-16 h-16 bg-primary-600/20 rounded-full flex items-center justify-center mb-4">
                   <Lock size={32} className="text-primary-400" />
                 </div>
-                <h2 className="text-xl font-bold text-white">
+                <h2 className="text-lg font-bold text-white">
                   This file has a password
                 </h2>
-                <p className="text-gray-400 mt-2">
-                  {file?.name.endsWith(".zip")
-                    ? "Enter the password for this encrypted ZIP."
-                    : "Enter the password (or PIN) of this backup."}
-                </p>
-              </div>
+                              </div>
 
               <input
                 type="password"
@@ -208,23 +198,18 @@ const ImportData: React.FC = () => {
                     ? setPassword(e.target.value)
                     : setPin(e.target.value)
                 }
-                className="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 text-center text-lg text-white focus:border-primary-500 focus:outline-none"
+                className={`${inputClass} text-center`}
                 aria-label="Password of the file"
                 placeholder="Password"
                 autoFocus
               />
 
-              <button
+              <Button variant="primary" className="w-full"
                 onClick={handleDecrypt}
-                disabled={(!pin && !password) || isProcessing}
-                className="w-full py-2 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isProcessing ? (
-                  <Loader2 className="animate-spin mx-auto" />
-                ) : (
-                  "Open file"
-                )}
-              </button>
+                busy={isProcessing}
+                disabled={!pin && !password}>
+                Open file
+              </Button>
             </div>
           )}
 
@@ -233,13 +218,10 @@ const ImportData: React.FC = () => {
             <div className="w-full h-full flex flex-col">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex gap-4">
-                  <h2 className="text-xl font-bold text-white">Choose what to add</h2>
-                  <button
-                    onClick={toggleSelectAll}
-                    className="text-sm text-primary-400 hover:text-primary-300"
-                  >
+                  <h2 className="text-lg font-bold text-white">Choose what to add</h2>
+                  <Button variant="ghost" onClick={toggleSelectAll}>
                     All or none
-                  </button>
+                  </Button>
                 </div>
                 <span className="text-gray-400">
                   {previewItems.filter((i) => i.selected).length} selected
@@ -290,19 +272,15 @@ const ImportData: React.FC = () => {
               </div>
 
               <div className="mt-6 flex gap-4">
-                <button
-                  onClick={() => setStep("upload")}
-                  className="px-4 py-2 bg-gray-800 text-gray-300 font-bold rounded-lg hover:bg-gray-700"
-                >
+                <Button
+                  onClick={() => setStep("upload")}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button variant="primary" className="flex-1"
                   onClick={processImport}
-                  disabled={previewItems.filter((i) => i.selected).length === 0}
-                  className="flex-1 py-2 bg-primary-600 text-white font-bold rounded-lg hover:bg-primary-700 disabled:opacity-50"
-                >
+                  disabled={previewItems.filter((i) => i.selected).length === 0}>
                   Add to my vault
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -310,11 +288,7 @@ const ImportData: React.FC = () => {
           {/* PROCESSING STEP */}
           {step === "processing" && (
             <div className="text-center py-12">
-              <Loader2
-                size={48}
-                className="animate-spin text-primary-400 mx-auto mb-6"
-              />
-              <h2 className="text-2xl font-bold text-white mb-2">
+              <h2 className="text-xl font-bold text-white mb-2">
                 Adding your items
               </h2>
               <p className="text-gray-400 mb-6">
@@ -347,7 +321,7 @@ const ImportData: React.FC = () => {
                   <CheckCircle size={40} />
                 )}
               </div>
-              <h2 className="text-2xl font-bold text-white mb-2">
+              <h2 className="text-xl font-bold text-white mb-2">
                 {result?.failed.length
                   ? "Some things were not added"
                   : "Done"}
@@ -361,7 +335,7 @@ const ImportData: React.FC = () => {
                   <p className="text-yellow-200 font-medium mb-2">
                     Not imported ({result.failed.length}). Keep your backup file.
                   </p>
-                  <ul className="text-sm text-gray-300 list-disc pl-5 max-h-48 overflow-y-auto">
+                  <ul className="text-gray-300 list-disc pl-5 max-h-48 overflow-y-auto">
                     {result.failed.map((name, i) => (
                       <li key={i}>{name}</li>
                     ))}
@@ -369,12 +343,10 @@ const ImportData: React.FC = () => {
                 </div>
               )}
 
-              <button
-                onClick={() => navigate("/")}
-                className="px-4 py-2 bg-primary-600 text-white font-bold rounded-lg hover:bg-primary-700"
-              >
+              <Button variant="primary"
+                onClick={() => navigate("/")}>
                 Go to my vaults
-              </button>
+              </Button>
             </div>
           )}
 

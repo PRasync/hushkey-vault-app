@@ -12,12 +12,6 @@
 }
 @font-face {
   font-family: 'Encode Sans';
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/EncodeSans/EncodeSans-600.woff2') format('woff2');
-}
-@font-face {
-  font-family: 'Encode Sans';
   font-weight: 700;
   font-display: swap;
   src: url('/fonts/EncodeSans/EncodeSans-700.woff2') format('woff2');
@@ -49,6 +43,29 @@ html {
 @layer base {
   body {
     @apply text-base;
+  }
+
+  /* One thin scrollbar everywhere, without a track */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #4b5563 transparent;
+  }
+}
+
+/* Keep its place free, so that a long page does not push everything aside */
+html:has(.app) {
+  scrollbar-gutter: stable;
+}
+
+/* Safari before 18.2 knows only this */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #4b5563;
+    border-radius: 4px;
   }
 }
 
@@ -107,6 +124,7 @@ html {
 /* Phones can ask apps to move less. Colours and spinners stay: they tell something. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
+  .animate-slide-in,
   .animate-fade,
   .animate-pulse,
   .skeleton,
@@ -153,6 +171,18 @@ input[autocomplete="off"]::-webkit-credentials-auto-fill-button {
   animation: fadeIn 0.2s ease-out;
 }
 
+/* A side panel comes in from the right */
+.animate-slide-in {
+  animation: slideIn 0.2s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}
+
 /* Without the change in size, for backgrounds */
 .animate-fade {
   animation: fade 0.2s ease-out;
@@ -175,35 +205,11 @@ input[autocomplete="off"]::-webkit-credentials-auto-fill-button {
   }
 }
 
-/* Custom scrollbar for search results */
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: #374151 #1f2937;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: #1f2937;
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #374151;
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #4b5563;
-}
-
 /* Keyboard shortcut styling */
 kbd {
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   color: #d1d5db;
   background-color: #374151;

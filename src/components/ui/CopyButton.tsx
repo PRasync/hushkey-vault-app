@@ -43,7 +43,7 @@ export const CopyButton: React.FC<{
               className="stroke-green-500 transition-[stroke-dashoffset] duration-1000 ease-linear"
             />
           </svg>
-          <span className="relative text-[10px] leading-none font-bold text-green-400 tabular-nums">{secondsLeft}</span>
+          <span className="relative text-xs leading-none font-bold text-green-400 tabular-nums">{secondsLeft}</span>
         </span>
       )}
     </IconButton>

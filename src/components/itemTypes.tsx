@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ChevronDown, CreditCard, Database, FileText, Globe, IdCard, Landmark, Server, StickyNote, Terminal, User, Wifi, X,
+  ChevronDown, CreditCard, Database, FileText, Globe, IdCard, Landmark, Server, StickyNote, Terminal, User, Wifi,
 } from "lucide-react";
 import { ItemType } from "../../types";
-import { Dialog } from "./ui/Dialog";
-import { IconButton } from "./ui/IconButton";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { Button } from "./ui/Button";
 
 /** Every kind of item: its name, icon and colour */
 export const ITEM_TYPES = [
@@ -55,11 +55,8 @@ export const ItemTypePicker: React.FC<{
 
   return (
     <Dialog label="New item" onClose={onClose}>
-      <div className="pl-5 pr-3 py-2.5 border-b border-gray-800 flex justify-between items-center shrink-0">
-        <h2 className="font-bold text-white text-lg">New item</h2>
-        <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
-      </div>
-      <div className="p-4 overflow-y-auto custom-scrollbar">
+      <DialogHeader title="New item" onClose={onClose} />
+      <div className="p-4 overflow-y-auto">
         <ul className="grid grid-cols-2 gap-3">
           {ITEM_TYPES.filter(({ type }) => MAIN.includes(type)).map(({ type, label, icon: Icon, color, bg }) => (
             <li key={type}>
@@ -73,13 +70,11 @@ export const ItemTypePicker: React.FC<{
           ))}
         </ul>
         {!showAll ? (
-          <button
+          <Button variant="ghost" className="mt-3 w-full"
             aria-expanded={false}
-            onClick={() => setShowAll(true)}
-            className="tap mt-3 w-full h-9 inline-flex items-center justify-center gap-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 font-medium transition-colors"
-          >
+            onClick={() => setShowAll(true)}>
             More <ChevronDown size={16} />
-          </button>
+          </Button>
         ) : (
           <ul ref={others} className="mt-3 grid sm:grid-cols-2 gap-1">
             {ITEM_TYPES.filter(({ type }) => !MAIN.includes(type)).map(({ type, label, icon: Icon, color }) => (

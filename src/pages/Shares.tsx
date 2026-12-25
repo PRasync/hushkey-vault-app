@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, Ban, Check, Copy, Link2, Lock } from "lucide-react";
+import { Ban, Check, Copy, Link2, Lock } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
@@ -9,7 +8,11 @@ import { useVaultStore } from "../stores/vaultStore";
 import { formatDate } from "../utils/dateUtils";
 import { shareStatus, ShareStatus } from "../utils/shareStatus";
 import type { Share } from "../../types";
-import { CardsSkeleton } from "../components/ui/Skeleton";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tabs } from "../components/ui/Tabs";
+import { BackLink } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 const STATUS: Record<ShareStatus, { text: string; className: string }> = {
   active: { text: "Open", className: "bg-green-900/40 text-green-300" },
@@ -18,8 +21,6 @@ const STATUS: Record<ShareStatus, { text: string; className: string }> = {
   revoked: { text: "Stopped", className: "bg-red-900/40 text-red-300" },
 };
 
-const buttonClass =
-  "tap min-h-[36px] flex-1 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2";
 
 const Shares: React.FC = () => {
   const { shares, fetchShares, revokeShare, getShareUrl, isLoading } = useShareStore();
@@ -71,31 +72,25 @@ const Shares: React.FC = () => {
   };
 
   const shown = onlyOpen ? shares.filter((share) => shareStatus(share) === "active") : shares;
-  const tab = (chosen: boolean) =>
-    `tap min-h-[36px] px-4 rounded-lg text-sm font-medium transition-colors ${chosen ? "bg-gray-800 text-white" : "text-gray-400 hover:text-white"}`;
 
   return (
     <div>
-      <Link to="/vaults" className="tap min-h-[36px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
-        <ArrowLeft size={18} /> Vaults
-      </Link>
+      <BackLink to="/vaults">Vaults</BackLink>
       <div className="mt-1 mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-white">Shared links</h1>
+        <h1 className="text-xl font-bold text-white">Shared links</h1>
         {shares.length > 0 && (
-          <div className="inline-flex gap-1 p-1 rounded-xl bg-gray-900 border border-gray-800" role="group" aria-label="Show">
-            <button aria-pressed={!onlyOpen} onClick={() => setOnlyOpen(false)} className={tab(!onlyOpen)}>All</button>
-            <button aria-pressed={onlyOpen} onClick={() => setOnlyOpen(true)} className={tab(onlyOpen)}>Open</button>
-          </div>
+          <Tabs label="Show" value={onlyOpen ? "open" : "all"} onChange={(next) => setOnlyOpen(next === "open")}
+            tabs={[{ value: "all", label: "All" }, { value: "open", label: "Open" }]} />
         )}
       </div>
 
       {isLoading && shares.length === 0 ? (
-        <CardsSkeleton className="grid md:grid-cols-2 xl:grid-cols-3 gap-4" height="h-40" />
+        <Skeleton rows={4} />
       ) : shown.length === 0 ? (
-        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        <div className={`${cardClass} p-6 md:p-8`}>
           <Link2 size={24} className="mb-3 text-primary-300" />
           <p className="font-medium text-white">{onlyOpen ? "No open links" : "You have not shared anything"}</p>
-          <p className="mt-1 text-sm text-gray-400">To share something, choose Share in the menu of an item or a vault.</p>
+          <p className="mt-1 text-xs text-gray-400">To share something, choose Share in the menu of an item or a vault.</p>
         </div>
       ) : (
         <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -103,14 +98,14 @@ const Shares: React.FC = () => {
             const status = shareStatus(share);
             const limit = share.oneTimeAccess ? 1 : share.maxViews;
             return (
-              <li key={share.id} className="flex flex-col p-4 bg-gray-900 border border-gray-800 rounded-2xl">
+              <li key={share.id} className={`${cardClass} flex flex-col p-4`}>
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="font-bold text-white break-words min-w-0">{nameOf(share)}</h2>
                   <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${STATUS[status].className}`}>
                     {STATUS[status].text}
                   </span>
                 </div>
-                <dl className="mt-3 mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+                <dl className="mt-3 mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                   <dt className="text-gray-400">Opened</dt>
                   <dd className="text-gray-200">{share.viewCount || 0}{limit ? ` of ${limit}` : ""} times</dd>
                   <dt className="text-gray-400">Ends</dt>
@@ -124,13 +119,13 @@ const Shares: React.FC = () => {
                 </dl>
                 {status === "active" && (
                   <div className="mt-auto flex gap-2">
-                    <button onClick={() => copy(share)} className={`${buttonClass} bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white`}>
+                    <Button className="flex-1" onClick={() => copy(share)}>
                       {copied === share.id ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
                       {copied === share.id ? "Copied" : "Copy link"}
-                    </button>
-                    <button onClick={() => stop(share)} className={`${buttonClass} border border-red-500/40 text-red-300 hover:bg-red-950/60`}>
+                    </Button>
+                    <Button variant="dangerOutline" className="flex-1" onClick={() => stop(share)}>
                       <Ban size={16} /> Stop
-                    </button>
+                    </Button>
                   </div>
                 )}
               </li>

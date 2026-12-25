@@ -3,10 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
 import { useDropzone } from "react-dropzone";
 import {
-  ChevronLeft,
   Upload,
-  FileText,
-  Shield,
   CheckCircle,
   AlertCircle,
   Loader2,

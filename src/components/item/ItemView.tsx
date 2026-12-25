@@ -110,7 +110,11 @@ function connectionText(data: ItemData, password: string): string | null {
   return `${scheme}://${username}${password ? `:${password}` : ""}@${host}:${port || defaultPort}/${databaseName}`;
 }
 
-export const ItemView: React.FC<{ item: Item }> = ({ item }) => {
+export const ItemView: React.FC<{
+  item: Item;
+  /** Opened with a link, by someone who cannot edit it */
+  isShared?: boolean;
+}> = ({ item, isShared }) => {
   const data = (item.data ?? {}) as ItemData;
   const [showQr, setShowQr] = useState(false);
   const [showPhoto, setShowPhoto] = useState(false);
@@ -185,7 +189,7 @@ export const ItemView: React.FC<{ item: Item }> = ({ item }) => {
     }
   };
 
-  const groups = FIELDS[item.type]
+  const groups = (FIELDS[item.type] ?? []) // a link can hold a type from a newer version
     .map((group) => ({ ...group, values: group.fields.map(show).filter(Boolean) }))
     .filter(({ values }) => values.length > 0);
   const connection = item.type === ItemType.DATABASE ? connectionText(data, data.password ?? "") : null;
@@ -221,7 +225,7 @@ export const ItemView: React.FC<{ item: Item }> = ({ item }) => {
         </dl>
       )}
 
-      {item.type === ItemType.LOGIN && !data.totp && checkUrlSupports2FA(data.url) && (
+      {!isShared && item.type === ItemType.LOGIN && !data.totp && checkUrlSupports2FA(data.url) && (
         <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-sm text-amber-200">
           This website offers two-factor sign-in. Turn it on there, then add the key here with Edit.
         </p>

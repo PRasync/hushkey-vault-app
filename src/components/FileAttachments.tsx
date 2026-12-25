@@ -6,7 +6,6 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import {
-  Upload,
   Download,
   Eye,
   Trash2,

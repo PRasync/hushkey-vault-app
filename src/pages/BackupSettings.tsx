@@ -9,11 +9,8 @@ import {
   Archive,
   Shield,
   AlertTriangle,
-  History,
   CheckCircle,
   XCircle,
-  ChevronLeft,
-  Settings,
   Database,
 } from "lucide-react";
 import { checkPassphrase } from "../services/vaultKey";

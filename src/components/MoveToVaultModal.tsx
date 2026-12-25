@@ -1,7 +1,8 @@
-import React from 'react';
-import { X, Layers, Folder, Briefcase, CreditCard, User, Shield } from 'lucide-react';
-import { Vault } from '../../types';
+import React from "react";
+import { Folder, X } from "lucide-react";
+import type { Vault } from "../../types";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 interface MoveToVaultModalProps {
   isOpen: boolean;
@@ -11,54 +12,31 @@ interface MoveToVaultModalProps {
   vaults: Vault[];
 }
 
-const VaultIconComponent = ({ iconName, size = 20 }: { iconName: string, size?: number }) => {
-  switch(iconName) {
-    case 'Folder': return <Folder size={size} />;
-    case 'Briefcase': return <Briefcase size={size} />;
-    case 'CreditCard': return <CreditCard size={size} />;
-    case 'User': return <User size={size} />;
-    case 'Shield': return <Shield size={size} />;
-    default: return <Folder size={size} />;
-  }
-};
-
 const MoveToVaultModal: React.FC<MoveToVaultModalProps> = ({ isOpen, onClose, onMove, currentVaultId, vaults }) => {
   if (!isOpen) return null;
-
-  const availableVaults = vaults.filter(v => v.id !== currentVaultId);
+  const others = vaults.filter(({ id }) => id !== currentVaultId);
 
   return (
-    <Dialog label="Move to Vault" onClose={onClose} className="max-w-md">
-      <div className="flex items-center justify-between p-6 border-b border-gray-800">
-        <h2 className="text-xl font-bold text-white">Move to Vault</h2>
-        <button aria-label="Close" onClick={onClose} className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white">
-          <X size={20} />
-        </button>
+    <Dialog label="Move to another vault" onClose={onClose} className="max-w-md">
+      <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex items-center justify-between">
+        <h2 className="text-lg font-bold text-white">Move to another vault</h2>
+        <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
       </div>
-
-      <div className="p-6 space-y-2 max-h-96 overflow-y-auto">
-        {availableVaults.length === 0 ? (
-          <div className="text-center py-8 text-gray-400">
-            <Layers size={32} className="mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No other vaults available</p>
-          </div>
-        ) : (
-          availableVaults.map(vault => (
-            <button
-              key={vault.id}
-              onClick={() => onMove(vault.id)}
-              className="w-full flex items-center gap-3 p-4 bg-gray-950 hover:bg-gray-800 border border-gray-800 hover:border-primary-500/50 rounded-xl transition text-left group"
-            >
-              <div className="p-2.5 rounded-lg bg-gray-800 text-gray-400 group-hover:text-primary-400 transition-colors">
-                <VaultIconComponent iconName={vault.icon} size={20} />
-              </div>
-              <div className="flex-1">
-                <div className="font-medium text-white group-hover:text-primary-400 transition-colors">{vault.name}</div>
-                {vault.description && <div className="text-xs text-gray-400 mt-0.5">{vault.description}</div>}
-              </div>
-            </button>
-          ))
-        )}
+      <div className="p-3 overflow-y-auto">
+        {others.length === 0 && <p className="p-3 text-gray-300">You have only one vault. Add another one first.</p>}
+        {others.map(({ id, name, description }) => (
+          <button
+            key={id}
+            onClick={() => onMove(id)}
+            className="w-full min-h-[56px] flex items-center gap-4 px-3 py-2 rounded-xl text-left hover:bg-gray-800 transition-colors"
+          >
+            <Folder size={20} className="shrink-0 text-gray-300" />
+            <span className="min-w-0">
+              <span className="block font-medium text-white break-words">{name}</span>
+              {description && <span className="block text-sm text-gray-400 truncate">{description}</span>}
+            </span>
+          </button>
+        ))}
       </div>
     </Dialog>
   );

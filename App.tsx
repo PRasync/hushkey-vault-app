@@ -15,7 +15,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  UserProfile,
   Item,
   Vault,
   LogEntry,
@@ -26,14 +25,12 @@ import {
 } from "./types";
 import { storageService } from "./src/services/storage";
 import { Feedback } from "./src/components/ui/Feedback";
-import { INITIAL_USER } from "./src/services/mockData";
 import { useAuthStore } from "./src/stores/auth";
 import DatabaseService from "./src/services/database";
 import {
   requestNotificationPermission,
   requestClipboardPermission,
 } from "./src/services/pwa";
-import { supabase } from "./src/supabaseClient";
 import { readNotificationSettings } from "./src/utils/notificationSettings";
 import { useAuthRedirect } from "./src/hooks/useAuthRedirect";
 import AppLayout from "./src/components/Layout";
@@ -77,15 +74,6 @@ const channels = (hex: string) =>
 
 // --- Contexts ---
 
-interface AuthContextType {
-  user: UserProfile | null;
-  updateUserProfile: (user: Partial<UserProfile>) => void;
-  isAuthenticated: boolean;
-  login: (pin: string) => boolean;
-  loginWithBiometrics: () => Promise<boolean>;
-  logout: () => void;
-  reportFailedLogin: () => void;
-}
 
 interface DataContextType {
   items: Item[]; // Active items
@@ -119,14 +107,7 @@ interface DataContextType {
   clearNotifications: () => void;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const DataContext = createContext<DataContextType | undefined>(undefined);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider");
-  return context;
-};
 
 export const useData = () => {
   const context = useContext(DataContext);
@@ -534,96 +515,6 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<UserProfile>(storageService.getUser());
-  const { triggerNotification } = useData() || {
-    triggerNotification: () => { },
-  }; // Handle context not ready initial render
-  const navigate = useNavigate();
-
-  const login = (pin: string) => {
-    if (pin === user.pinHash) {
-      setIsAuthenticated(true);
-      storageService.addLog({
-        id: String((window.crypto as any).randomUUID()),
-        timestamp: new Date().toISOString(),
-        action: "LOGIN",
-        details: "User logged in via PIN",
-      });
-      // Simulate New Device Login Check
-      // In reality, check local storage for a device UUID. If new, trigger.
-      const deviceId = localStorage.getItem("sentinel_device_id");
-      if (!deviceId) {
-        localStorage.setItem("sentinel_device_id", crypto.randomUUID());
-        // Need to defer this slightly as triggerNotification relies on DataContext which is parent/sibling
-        // Actually AuthProvider wraps DataProvider is WRONG order if Auth needs Data.
-        // FIX: DataProvider should be inside AuthProvider, OR they should be independent.
-        // Current structure: AuthProvider -> DataProvider.
-        // But useData() won't work inside AuthProvider component body because it's not a child of DataProvider.
-        // Refactoring: Move trigger logic for login OUT of here or restructure.
-        // Alternative: Pass trigger to login function from the component calling it?
-        // Simplest fix for this architecture: Handle the notification in the Login Component upon success.
-      }
-      return true;
-    }
-    return false;
-  };
-
-  const loginWithBiometrics = async () => {
-    // Simulation of biometric delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    const success = true;
-
-    if (success) {
-      setIsAuthenticated(true);
-      storageService.addLog({
-        id: String((window.crypto as any).randomUUID()),
-        timestamp: new Date().toISOString(),
-        action: "LOGIN",
-        details: "User logged in via Biometrics",
-      });
-    }
-    return success;
-  };
-
-  const reportFailedLogin = () => {
-    // Logic handled in Login component to access DataContext
-  };
-
-  const logout = () => {
-    setIsAuthenticated(false);
-    navigate("/", { replace: true });
-  };
-
-  const updateUserProfile = (updates: Partial<UserProfile>) => {
-    setUser((prev) => {
-      const newUser = { ...prev, ...updates };
-      storageService.saveUser(newUser);
-      return newUser;
-    });
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated,
-        login,
-        loginWithBiometrics,
-        logout,
-        updateUserProfile,
-        reportFailedLogin,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
 // --- Main App Logic ---
 
 export const AppRoutes = () => {
@@ -767,12 +658,10 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <DataProvider>
-        <AuthProvider>
-          <PWAUpdater />
-          <ScreenshotProtection />
-          <AppRoutes />
-          <Feedback />
-        </AuthProvider>
+        <PWAUpdater />
+        <ScreenshotProtection />
+        <AppRoutes />
+        <Feedback />
       </DataProvider>
     </HashRouter>
   );

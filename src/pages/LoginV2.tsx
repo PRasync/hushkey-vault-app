@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Mail, Lock, ScanFace, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, ScanFace } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
 import { BiometricCancelledError } from "../services/biometric";
 import { WrongSecretError } from "../services/vaultKey";
 import { SoundService } from "../services/soundService";
-import { AuthCard, buttonClass, inputClass, linkClass } from "../components/auth/AuthCard";
+import { AuthCard, buttonClass, inputClass, labelClass, linkClass } from "../components/auth/AuthCard";
+import { IconButton } from "../components/ui/IconButton";
 import { PassphraseInput } from "../components/auth/PassphraseInput";
 import { PinPad } from "../components/auth/PinPad";
 
@@ -22,6 +23,7 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const { signIn, signUp } = useAuthStore();
 
@@ -40,13 +42,13 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
       if (mode === "signup") {
         const result = await signUp(email, password);
         if (result.requiresConfirmation) {
-          setInfo("Account created! Please check your email to confirm before signing in.");
+          setInfo("Almost done. Open the link in the email we sent you, then sign in here.");
         }
       } else {
         await signIn(email, password);
       }
     } catch (err: any) {
-      setError(err.message || "An error occurred");
+      setError(err.message || "That did not work. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -55,73 +57,81 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
   return (
     <div className="flex flex-col gap-4">
       {/* Tab switcher */}
-      <div className="flex rounded-lg bg-gray-800/60 p-1">
+      <div className="flex gap-1 rounded-xl bg-gray-950 p-1">
         <button
           type="button"
+          aria-pressed={mode === "signin"}
           onClick={() => switchMode("signin")}
-          className={`flex-1 py-1.5 rounded-md text-sm font-medium transition-colors ${mode === "signin"
-              ? "bg-primary-600 text-white shadow-sm"
-              : "text-gray-400 hover:text-white"
+          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signin"
+              ? "bg-primary-600 text-white"
+              : "text-gray-300 hover:text-white"
             }`}
         >
-          Sign In
+          Sign in
         </button>
         <button
           type="button"
+          aria-pressed={mode === "signup"}
           onClick={() => switchMode("signup")}
-          className={`flex-1 py-1.5 rounded-md text-sm font-medium transition-colors ${mode === "signup"
-              ? "bg-primary-600 text-white shadow-sm"
-              : "text-gray-400 hover:text-white"
+          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signup"
+              ? "bg-primary-600 text-white"
+              : "text-gray-300 hover:text-white"
             }`}
         >
-          Sign Up
+          New account
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <div className="relative">
-          <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+        <div>
+          <label htmlFor="email" className={labelClass}>Email</label>
           <input
+            id="email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            className="w-full pl-10 pr-4 py-3 rounded-lg bg-white/10 text-white placeholder-gray-400 border border-gray-700 focus:border-primary-500 focus:outline-none"
+            className={inputClass}
             required
             disabled={isLoading}
           />
         </div>
-        <div className="relative">
-          <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            className="w-full pl-10 pr-4 py-3 rounded-lg bg-white/10 text-white placeholder-gray-400 border border-gray-700 focus:border-primary-500 focus:outline-none"
-            required
-            disabled={isLoading}
-          />
+        <div>
+          <label htmlFor="password" className={labelClass}>Password</label>
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={`${inputClass} pr-12`}
+              required
+              disabled={isLoading}
+            />
+            <IconButton
+              label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-1 top-1/2 -translate-y-1/2"
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </IconButton>
+          </div>
+          {mode === "signup" && (
+            <p className="mt-1.5 text-sm text-gray-400">For signing in only. Your vault gets its own passphrase in the next step.</p>
+          )}
         </div>
 
-        {info && (
-          <div className="flex items-start gap-2 rounded-lg bg-blue-900/30 border border-blue-700/40 px-3 py-2.5 text-blue-300 text-sm">
-            <span className="mt-0.5 shrink-0">ℹ</span>
-            <span>{info}</span>
-          </div>
-        )}
-        {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+        {info && <p role="status" className="rounded-xl bg-emerald-900/40 p-3 text-sm text-emerald-200">{info}</p>}
+        {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
 
         <button
           type="submit"
           disabled={isLoading}
-          className={`w-full py-3 rounded-lg font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2 ${mode === "signin"
-              ? "bg-primary-600 hover:bg-primary-700 text-white"
-              : "border border-primary-500 text-primary-400 hover:bg-primary-500/10"
-            }`}
+          className={buttonClass}
         >
           {isLoading && <Loader2 size={18} className="animate-spin" />}
-          {mode === "signin" ? "Sign In" : "Create Account"}
+          {mode === "signin" ? "Sign in" : "Create account"}
         </button>
       </form>
     </div>
@@ -150,8 +160,8 @@ const PinUnlockScreen: React.FC<{ onForgot?: () => void }> = ({ onForgot }) => {
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <p className={`text-sm min-h-5 text-center ${error ? "text-red-400" : "text-gray-400"}`}>
-        {error || "Enter your PIN to unlock vault"}
+      <p role="status" className={`min-h-6 text-center ${error ? "text-red-400" : "text-gray-300"}`}>
+        {error || "Enter your PIN"}
       </p>
       <PinPad
         pin={pin}
@@ -234,7 +244,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           disabled={busy}
         />
       )}
-      {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
       <button type="submit" disabled={busy || !text.trim()} className={buttonClass}>
         {busy && <Loader2 size={18} className="animate-spin" />} Unlock
       </button>

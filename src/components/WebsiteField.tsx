@@ -30,7 +30,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
     return (
       <div className="space-y-1">
         <span className={labelClass}>{label}</span>
-        <div className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-lg p-3">
+        <div className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
           <span className="w-5 h-5 shrink-0 text-gray-400">
             <SiteIcon url={value} fallback={<Globe size={20} />} />
           </span>
@@ -69,7 +69,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={labelClass}>{label}</label>
-      <div className={`flex items-center bg-gray-950 border rounded-lg focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-800"}`}>
+      <div className={`flex items-center bg-gray-950 border rounded-xl focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-700"}`}>
         <span className="w-5 h-5 ml-3 shrink-0 text-gray-400">
           <SiteIcon url={value} fallback={<Globe size={20} />} />
         </span>
@@ -142,7 +142,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
         </div>
       )}
       {error && (
-        <p className="flex items-center gap-1 text-red-500 text-xs" role="alert">
+        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-sm" role="alert">
           <AlertCircle size={12} /> {error}
         </p>
       )}

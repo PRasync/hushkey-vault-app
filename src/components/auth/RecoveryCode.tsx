@@ -81,7 +81,7 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
           disabled={busy}
         />
       </label>
-      {error && <p className="text-red-400 text-sm text-center">{error}</p>}
+      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
       <button type="submit" disabled={busy || !typed} className={buttonClass}>
         {busy && <Loader2 size={18} className="animate-spin" />}
         {busy ? "Securing your vault…" : button}

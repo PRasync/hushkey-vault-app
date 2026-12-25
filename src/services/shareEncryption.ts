@@ -18,54 +18,43 @@ class ShareEncryptionService {
     return await EncryptionService.decryptObject<T>(encryptedData, shareKey)
   }
 
-  async hashPassword(password: string): Promise<string> {
-    const encoder = new TextEncoder()
-    const salt = crypto.getRandomValues(new Uint8Array(16))
+  /**
+   * What a visitor sends to show that they know the password. It is slow to
+   * make, so guessing is slow. The password itself never leaves the device.
+   */
+  async passwordProof(password: string, salt: string): Promise<string> {
     const keyMaterial = await crypto.subtle.importKey(
       'raw',
-      encoder.encode(password),
+      new TextEncoder().encode(password),
       { name: 'PBKDF2' },
       false,
       ['deriveBits']
     )
-    const derivedBits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: EncryptionService.fromBase64(salt), iterations: 600000, hash: 'SHA-256' },
       keyMaterial,
       256
     )
-    return 'pbkdf2:' + EncryptionService.toBase64(salt) + ':' + EncryptionService.toBase64(new Uint8Array(derivedBits))
+    return EncryptionService.toBase64(new Uint8Array(bits))
   }
 
-  async verifyPassword(password: string, storedHash: string): Promise<boolean> {
-    if (!storedHash.startsWith('pbkdf2:')) {
-      // Legacy SHA-256 path for shares created before this fix
-      const encoder = new TextEncoder()
-      const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(password))
-      return EncryptionService.toBase64(new Uint8Array(hashBuffer)) === storedHash
-    }
-    const parts = storedHash.split(':')
-    if (parts.length !== 3) return false
-    const salt = EncryptionService.fromBase64(parts[1])
-    const expected = EncryptionService.fromBase64(parts[2])
-    const encoder = new TextEncoder()
-    const keyMaterial = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(password),
-      { name: 'PBKDF2' },
-      false,
-      ['deriveBits']
-    )
-    const derivedBits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
-      keyMaterial,
-      256
-    )
-    const derived = new Uint8Array(derivedBits)
-    if (derived.length !== expected.length) return false
-    // Constant-time comparison to prevent timing attacks
-    let diff = 0
-    for (let i = 0; i < derived.length; i++) diff |= derived[i] ^ expected[i]
-    return diff === 0
+  /** Stored with the share. The proof cannot be read from it. */
+  async hashPassword(password: string): Promise<string> {
+    const salt = EncryptionService.generateSalt()
+    return `v2:${salt}:${await this.sha256(await this.passwordProof(password, salt))}`
+  }
+
+  /**
+   * Shows if a link is complete before a view is used up. The key is random
+   * and 256 bits long, so this tells nothing about it.
+   */
+  async keyCheck(key: string): Promise<string> {
+    return (await this.sha256(key)).slice(0, 16)
+  }
+
+  private async sha256(text: string): Promise<string> {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('')
   }
 
   shareKeyToString(key: Uint8Array): string {

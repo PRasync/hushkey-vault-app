@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../stores/auth";
 import { useData } from "../../App";
 import DatabaseService from "../services/database";
+import { sendTestAlert } from "../services/securityAlerts";
+import { NOTIFICATION_COLUMNS, readNotificationSettings } from "../utils/notificationSettings";
 import { ChevronLeft, Bell, Mail, Shield, Lock } from "lucide-react";
 
 const ToggleSwitch = ({
@@ -41,6 +43,8 @@ const NotificationsSettings: React.FC = () => {
       try {
         const dbSettings = await DatabaseService.getUserSettings(authUser.id);
         setUserSettings(dbSettings);
+        // Another device may have changed them
+        updateSettings({ ...settings, notifications: readNotificationSettings(dbSettings) });
       } catch (err) {
         console.error("Error loading settings:", err);
       }
@@ -58,27 +62,35 @@ const NotificationsSettings: React.FC = () => {
     }
   };
 
-  const notificationKeyMap: Record<string, string> = {
-    pushNotifications: "notify_push_notifications",
-    emailNotifications: "notify_email_notifications",
-    weakPasswordAlerts: "notify_weak_password_alerts",
-    expiryReminders: "notify_expiry_reminders",
-    backupHealth: "notify_backup_health",
-    sharedVaultUpdates: "notify_shared_vault_updates",
-    monthlyReport: "notify_monthly_report",
-    newDeviceLogin: "notify_new_device_login",
-    failedLoginAttempts: "notify_failed_login_attempts",
-    sessionAlerts: "notify_session_alerts",
-  };
-
   const handleNotificationChange = async (key: string, value: boolean) => {
-    const dbKey = notificationKeyMap[key] || key;
+    const dbKey = NOTIFICATION_COLUMNS[key as keyof typeof NOTIFICATION_COLUMNS];
     const newSettings = { ...userSettings, [dbKey]: value };
     await saveSettingsToDB(newSettings);
     updateSettings({
       ...settings,
       notifications: { ...settings.notifications, [key]: value },
     });
+  };
+
+  const [isTesting, setIsTesting] = React.useState(false);
+  const [testResult, setTestResult] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const sendTest = async () => {
+    if (!authUser) return;
+    setIsTesting(true);
+    setTestResult(null);
+    try {
+      const result = await sendTestAlert(authUser.id);
+      setTestResult({
+        ok: true,
+        text: result === "sent"
+          ? `Email sent to ${authUser.email}. Look in your spam folder too.`
+          : "Look at the bell. Email is turned off.",
+      });
+    } catch (err: any) {
+      setTestResult({ ok: false, text: err.message });
+    } finally {
+      setIsTesting(false);
+    }
   };
 
   const pushEnabled = settings.notifications.pushNotifications;
@@ -143,27 +155,21 @@ const NotificationsSettings: React.FC = () => {
         </div>
       </div>
 
+      {testResult && (
+        <p
+          role="status"
+          className={`p-3 rounded-lg text-sm ${testResult.ok ? "bg-emerald-900/40 text-emerald-200" : "bg-red-900/40 text-red-200"}`}
+        >
+          {testResult.text}
+        </p>
+      )}
       <div className="flex justify-end">
         <button
-          onClick={() => {
-            if (authUser) {
-              import("../services/notificationService").then((m) => {
-                m.default.sendNotification(
-                  authUser.id,
-                  "SECURITY" as any,
-                  "Test Notification",
-                  "This is a test notification from Hushkey Settings.",
-                  settings.notifications
-                );
-                alert(
-                  "Test notification sent! Check your notification bell and email (if enabled)."
-                );
-              });
-            }
-          }}
+          onClick={sendTest}
+          disabled={isTesting}
           className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors text-sm font-medium"
         >
-          Send Test Notification
+          {isTesting ? "Sending..." : "Send Test Notification"}
         </button>
       </div>
 

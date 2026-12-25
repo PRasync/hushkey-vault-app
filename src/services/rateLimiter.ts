@@ -1,6 +1,9 @@
 /**
  * Rate Limiter Service
  * Implements exponential backoff and account lockout for failed authentication attempts
+ *
+ * This is the limit of this browser, and the only one while offline. For the
+ * PIN the server counts too (start_pin_attempt in the database).
  */
 
 interface AttemptRecord {

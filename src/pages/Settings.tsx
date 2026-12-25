@@ -717,6 +717,8 @@ const ProfileModal = ({ onClose }: { onClose: () => void }) => {
         password: newPassword,
       });
       if (error) throw error;
+      // Someone who knew the old password must not stay signed in
+      await supabase.auth.signOut({ scope: "others" });
       alert("Password changed successfully");
       setShowPasswordModal(false);
       setCurrentPassword("");

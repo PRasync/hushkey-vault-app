@@ -53,6 +53,7 @@ const Trash: React.FC = () => {
       setDeleteTarget(null);
     } catch (error) {
       console.error('Failed to delete:', error);
+      alert('Could not delete this. Please try again.');
     }
   };
 
@@ -73,6 +74,7 @@ const Trash: React.FC = () => {
       setEmptyTrashConfirm(false);
     } catch (error) {
       console.error('Failed to empty trash:', error);
+      alert('Could not delete everything. Please try again.');
     }
   };
 

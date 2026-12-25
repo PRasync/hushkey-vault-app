@@ -295,6 +295,21 @@ class IndexedDBService {
     await db.metadata.clear();
   }
 
+  /** The user whose vault is open */
+  currentUser(): string | null {
+    return this.masterKey ? this.userId : null;
+  }
+
+  /** The names of the sites are private, so this is encrypted too */
+  async saveIcons(userId: string, icons: unknown): Promise<void> {
+    await db.metadata.put({ key: `icons_${userId}`, data: await this.encryptForDB(icons) });
+  }
+
+  async getIcons(userId: string): Promise<any> {
+    const record = await db.metadata.get(`icons_${userId}`);
+    return record ? await this.decryptFromDB(record.data) : null;
+  }
+
   async saveSettings(userId: string, settings: any): Promise<void> {
     const encrypted = await this.encryptForDB(settings);
     await db.metadata.put({ key: `settings_${userId}`, data: encrypted, updated_at: new Date().toISOString() });

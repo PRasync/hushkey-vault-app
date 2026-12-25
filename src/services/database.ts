@@ -14,6 +14,13 @@ export interface VaultKeyFields {
   recovery_key: RandomLock;
 }
 
+export interface PinAttempt {
+  allowed: boolean;
+  /** After this one */
+  attempts_left?: number;
+  wait_seconds?: number;
+}
+
 export interface UserProfile {
   user_id: string;
   /** Older accounts only, together with pin_verification */
@@ -117,6 +124,24 @@ class DatabaseService {
       .from("user_profiles")
       .update({ salt: null, pin_verification: null })
       .eq("user_id", userId);
+    if (error) throw error;
+  }
+
+  /**
+   * Count a PIN try on the server. Returns null when the server cannot say:
+   * then only the limit in this browser holds, so that the PIN works offline.
+   */
+  async startPinAttempt(): Promise<PinAttempt | null> {
+    if (!navigator.onLine) return null;
+    const { data, error } = await supabase.rpc("start_pin_attempt");
+    if (error) throw error;
+    return data;
+  }
+
+  /** The vault was opened: start the count again */
+  async clearPinAttempts(): Promise<void> {
+    if (!navigator.onLine) return;
+    const { error } = await supabase.rpc("clear_pin_attempts");
     if (error) throw error;
   }
 
@@ -324,9 +349,32 @@ class DatabaseService {
   }
 
   /**
+   * Delete the stored files of an item, of a vault, or of the user. Always
+   * before the entry itself: if this fails, the entry stays and the user can
+   * try again.
+   */
+  private async deleteFiles(of?: "item_id" | "items.vault_id", id?: string): Promise<void> {
+    const files = await readAllPages<{ file_data_encrypted: string }>((from, to) => {
+      // The access rules give only the files of this user
+      const query = supabase
+        .from("file_attachments")
+        .select("file_data_encrypted, items!inner(vault_id)");
+      return (of ? query.eq(of, id!) : query).order("id").range(from, to);
+    });
+    const paths = files.map((file) => file.file_data_encrypted);
+    for (let i = 0; i < paths.length; i += PAGE_SIZE) {
+      const { error } = await supabase.storage
+        .from("hushkey-vault")
+        .remove(paths.slice(i, i + PAGE_SIZE));
+      if (error) throw error;
+    }
+  }
+
+  /**
    * Permanently delete vault
    */
   async permanentlyDeleteVault(vaultId: string): Promise<void> {
+    await this.deleteFiles("items.vault_id", vaultId);
     const { error } = await supabase.from("vaults").delete().eq("id", vaultId);
 
     if (error) throw error;
@@ -662,6 +710,7 @@ class DatabaseService {
    * Permanently delete item
    */
   async permanentlyDeleteItem(itemId: string): Promise<void> {
+    await this.deleteFiles("item_id", itemId);
     const { error } = await supabase.from("items").delete().eq("id", itemId);
 
     if (error) throw error;
@@ -793,39 +842,6 @@ class DatabaseService {
   }
 
   /**
-   * Check if a fingerprint is trusted/known for this user
-   */
-  async isFingerprintKnown(
-    userId: string,
-    fingerprint: string
-  ): Promise<boolean> {
-    const { count, error } = await supabase
-      .from("devices")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("fingerprint", fingerprint);
-
-    if (error) {
-      console.warn("Failed to check fingerprint:", error);
-      return false;
-    }
-    return (count || 0) > 0;
-  }
-
-  /**
-   * Get device count for user
-   */
-  async getDeviceCount(userId: string): Promise<number> {
-    const { count, error } = await supabase
-      .from("devices")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId);
-
-    if (error) throw error;
-    return count || 0;
-  }
-
-  /**
    * Log activity
    */
   async logActivity(
@@ -899,19 +915,10 @@ class DatabaseService {
   }
 
   /**
-   * Delete user account and all data
+   * Delete the account, all data and all files. The server does it in one go,
+   * so a problem on the way never leaves an account without its data.
    */
   async deleteUserAccount(userId: string): Promise<void> {
-    // Delete all user data from tables
-    await supabase.from("items").delete().eq("vault_id", userId);
-    await supabase.from("vaults").delete().eq("user_id", userId);
-    await supabase.from("categories").delete().eq("user_id", userId);
-    await supabase.from("activity_logs").delete().eq("user_id", userId);
-    await supabase.from("devices").delete().eq("user_id", userId);
-    await supabase.from("user_settings").delete().eq("user_id", userId);
-    await supabase.from("user_profiles").delete().eq("user_id", userId);
-
-    // Delete the auth user via server-side Edge Function (admin API must not run client-side)
     const { error } = await supabase.functions.invoke('delete-user-account', {
       body: { userId },
     });
@@ -922,44 +929,19 @@ class DatabaseService {
    * Clear all user data except auth and profile
    */
   async clearAllUserData(userId: string): Promise<void> {
-    // Get all vaults to find items
-    const { data: vaults } = await supabase
-      .from("vaults")
-      .select("id")
-      .eq("user_id", userId);
-    const vaultIds = vaults?.map((v) => v.id) || [];
-
-    // Delete file attachments from storage
-    if (vaultIds.length > 0) {
-      const { data: items } = await supabase
-        .from("items")
-        .select("id")
-        .in("vault_id", vaultIds);
-      const itemIds = items?.map((i) => i.id) || [];
-
-      if (itemIds.length > 0) {
-        const { data: files } = await supabase
-          .from("file_attachments")
-          .select("id")
-          .in("item_id", itemIds);
-        if (files && files.length > 0) {
-          await supabase.storage.from("hushkey-vault").remove([`${userId}/*`]);
-          await supabase
-            .from("file_attachments")
-            .delete()
-            .in("item_id", itemIds);
-        }
-      }
-
-      await supabase.from("items").delete().in("vault_id", vaultIds);
+    await this.deleteFiles();
+    // Items and attachments go with their vault
+    for (const table of [
+      "vaults",
+      "categories",
+      "user_settings",
+      "devices",
+      "activity_logs",
+      "app_notifications",
+    ]) {
+      const { error } = await supabase.from(table).delete().eq("user_id", userId);
+      if (error) throw error;
     }
-
-    await supabase.from("vaults").delete().eq("user_id", userId);
-    await supabase.from("categories").delete().eq("user_id", userId);
-    await supabase.from("user_settings").delete().eq("user_id", userId);
-    await supabase.from("devices").delete().eq("user_id", userId);
-    await supabase.from("activity_logs").delete().eq("user_id", userId);
-    await supabase.from("app_notifications").delete().eq("user_id", userId);
   }
 
   /**

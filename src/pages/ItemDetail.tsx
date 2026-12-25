@@ -3,7 +3,11 @@ import { useParams, useNavigate, useSearchParams, useLocation } from 'react-rout
 import { useItemStore } from '../stores/itemStore';
 import { useAuthStore } from '../stores/auth';
 import { useData } from '../../App';
-import { FaviconService } from '../services/faviconService';
+import { SiteIcon } from '../components/SiteIcon';
+import { WebsiteField } from '../components/WebsiteField';
+import { websiteUrl } from '../utils/website';
+import { iconHost } from '../stores/iconStore';
+import { detectCardType } from '../utils/cardType';
 import { FileAttachments } from '../components/FileAttachments';
 import { useAttachments } from '../hooks/useAttachments';
 import SyncService from '../services/syncService';
@@ -25,17 +29,6 @@ interface ItemDetailProps {
     isNew?: boolean;
 }
 
-const getFaviconUrl = (url?: string) => {
-    if (!url) return null;
-    try {
-        const urlToCheck = url.startsWith('http') ? url : `https://${url}`;
-        const domain = new URL(urlToCheck).hostname;
-        return `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
-    } catch (e) {
-        return null;
-    }
-}
-
 const getInitials = (text?: string) => {
     if (!text) return '?';
     const words = text.trim().split(/\s+/);
@@ -43,21 +36,14 @@ const getInitials = (text?: string) => {
     return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
-const FaviconImage = ({ url, fallbackText, faviconData }: { url?: string; fallbackText?: string; faviconData?: string }) => {
-    const [imgError, setImgError] = React.useState(false);
+const siteOf = (item: Partial<Item>) =>
+    item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
 
-    // Use stored favicon data if available
-    if (faviconData && !imgError) {
-        return <img src={faviconData} alt="" className="w-full h-full object-cover rounded-full" onError={() => setImgError(true)} />;
-    }
-
-    const initials = getInitials(fallbackText);
-    return (
-        <div className="w-full h-full rounded-full bg-primary-900/30 flex items-center justify-center text-primary-400 font-bold text-sm">
-            {initials}
-        </div>
-    );
-}
+const Initials = ({ text }: { text?: string }) => (
+    <div className="w-full h-full rounded-full bg-primary-900/30 flex items-center justify-center text-primary-400 font-bold text-sm">
+        {getInitials(text)}
+    </div>
+);
 
 const formatBytes = (bytes: number, decimals = 2) => {
     if (!+bytes) return '0 Bytes';
@@ -191,7 +177,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
     const [showPin, setShowPin] = useState(false);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [cardProviderLocked, setCardProviderLocked] = useState(false);
-    const [showCardProviderManual, setShowCardProviderManual] = useState(false);
     const cardMockupRef = useRef<HTMLDivElement>(null);
     const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
     const [isMoveModalOpen, setIsMoveModalOpen] = useState(false);
@@ -206,15 +191,10 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
     const [originalPassword, setOriginalPassword] = useState<string | undefined>(undefined);
 
     // Validation State
-    const [urlError, setUrlError] = useState('');
     const [descriptionError, setDescriptionError] = useState('');
     const [usernameError, setUsernameError] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [idCardError, setIdCardError] = useState('');
-    const [urlInputValue, setUrlInputValue] = useState('');
-    const [showDomainSuggestions, setShowDomainSuggestions] = useState(false);
-    const [faviconUrl, setFaviconUrl] = useState<string | null>(null);
-    const faviconTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // TOTP State
     const [isTotpSetupOpen, setIsTotpSetupOpen] = useState(false);
@@ -298,8 +278,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                         ...duplicateData,
                         vaultId: duplicateData.vaultId || initialVaultId
                     });
-                    const url = duplicateData.data?.url || '';
-                    setUrlInputValue(url.replace(/^https?:\/\//, ''));
                 } else {
                     setFormData({
                         type: typeParam || ItemType.LOGIN,
@@ -316,8 +294,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                     // Capture the current password so handleSave can detect changes
                     // without relying on the (potentially empty) store items array.
                     setOriginalPassword(existing.data?.password);
-                    const url = existing.data?.url || '';
-                    setUrlInputValue(url.replace(/^https?:\/\//, ''));
 
 
                     if (location.state && (location.state as any).isEditing) {
@@ -353,55 +329,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
         }
         return () => clearInterval(interval);
     }, [formData.data?.totp, formData.type]);
-
-    const validateUrl = (url: string) => {
-        if (!url) {
-            setUrlError('');
-            return true;
-        }
-        try {
-            const urlToCheck = url.startsWith('http') ? url : `https://${url}`;
-            new URL(urlToCheck);
-            setUrlError('');
-            return true;
-        } catch (e) {
-            setUrlError('Please enter a valid URL');
-            return false;
-        }
-    };
-
-    const handleUrlChange = (value: string) => {
-        setUrlInputValue(value);
-        const fullUrl = value ? `https://${value}` : '';
-        updateDataField('url', fullUrl);
-        validateUrl(fullUrl);
-        setShowDomainSuggestions(value.length > 0 && !value.includes('.'));
-
-        // Clear previous timeout
-        if (faviconTimeoutRef.current) {
-            clearTimeout(faviconTimeoutRef.current);
-        }
-
-        // Store favicon URL
-        if (value && validateUrl(fullUrl)) {
-            faviconTimeoutRef.current = setTimeout(() => {
-                const faviconUrl = FaviconService.getFaviconUrl(fullUrl);
-                if (faviconUrl) {
-                    setFormData(prev => ({ ...prev, faviconData: faviconUrl }));
-                    setFaviconUrl(faviconUrl);
-                }
-            }, 1500);
-        }
-    };
-
-    const applySuggestion = (domain: string) => {
-        const baseUrl = urlInputValue.split('.')[0];
-        const newValue = `${baseUrl}.${domain}`;
-        setUrlInputValue(newValue);
-        updateDataField('url', `https://${newValue}`);
-        setShowDomainSuggestions(false);
-        validateUrl(`https://${newValue}`);
-    };
 
     const validateDescription = (desc: string) => {
         if (!desc) {
@@ -493,8 +420,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             return;
         }
 
-        if (formData.type === ItemType.LOGIN && formData.data?.url && !validateUrl(formData.data.url)) {
-            alert("Please fix the URL error before saving.");
+        const site = siteOf(formData);
+        if (site && !websiteUrl(site)) {
+            alert("Please check the website address before saving.");
             return;
         }
 
@@ -533,24 +461,13 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
         setIsSaving(true);
         try {
-            // Generate favicon URL if not already present
-            let faviconData = formData.faviconData;
-            if (!faviconData && [ItemType.LOGIN, ItemType.BANK, ItemType.DATABASE].includes(formData.type!)) {
-                const url = formData.type === ItemType.LOGIN ? formData.data?.url :
-                    formData.type === ItemType.BANK ? formData.data?.website :
-                        formData.data?.host;
-                if (url) {
-                    faviconData = FaviconService.getFaviconUrl(url) || undefined;
-                }
-            }
-
             if (isNew) {
                 const newItem = await createItem(formData.vaultId!, {
                     ...formData,
                     name: formData.name!,
                     type: formData.type || ItemType.LOGIN,
                     isFavorite: false,
-                    faviconData,
+                    faviconData: undefined, // older versions kept a link here
                     data: finalData as any
                 });
 
@@ -574,7 +491,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 await new Promise(resolve => setTimeout(resolve, 800));
                 navigate(-1);
             } else {
-                await updateItem(itemId!, { ...formData, faviconData, data: finalData });
+                await updateItem(itemId!, { ...formData, faviconData: undefined, data: finalData });
 
                 // Commit staged attachment deletions
                 if (pendingAttachmentDeletes.length > 0) {
@@ -599,7 +516,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                 setOriginalPassword(finalData.password);
                 // Sync formData with the updated data (including new passwordLastModified)
                 // so getExpiryText() reflects the reset expiry countdown immediately.
-                setFormData(prev => ({ ...prev, faviconData, data: finalData as any }));
+                setFormData(prev => ({ ...prev, data: finalData as any }));
                 setIsEditing(false);
             }
         } catch (error) {
@@ -621,7 +538,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             }
             setIsEditing(false);
             setPendingAttachmentDeletes([]);
-            setUrlError('');
             setDescriptionError('');
             setUsernameError('');
             setPasswordError('');
@@ -679,10 +595,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
             ...prev,
             data: { ...prev.data, [field]: value }
         }));
-
-        if (field === 'url') {
-            validateUrl(value);
-        }
     };
 
     const generateAndSetPassword = () => {
@@ -959,65 +871,16 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
 
                         {renderExpiryDropdown()}
 
-                        {hasValue(formData.data?.url) && <div className="space-y-1 group mt-2">
-                            <label className={labelClass}>Website URL</label>
-                            <div className="relative">
-                                {isEditing ? (
-                                    <>
-                                        <div className="flex items-center w-full bg-gray-950 border border-gray-800 rounded-lg overflow-hidden focus-within:border-primary-500">
-                                            <span className={`px-3 py-3 select-none ${urlInputValue ? 'text-white' : 'text-gray-500'}`}>https://</span>
-                                            <input
-                                                type="text"
-                                                {...autoCompleteProps}
-                                                className={`flex-1 bg-transparent border-none outline-none py-3 pr-3 ${urlError ? 'text-red-400' : 'text-white'}`}
-                                                value={urlInputValue}
-                                                onChange={(e) => handleUrlChange(e.target.value)}
-                                                onFocus={() => setShowDomainSuggestions(urlInputValue.length > 0 && !urlInputValue.includes('.'))}
-                                                onBlur={() => setTimeout(() => setShowDomainSuggestions(false), 200)}
-                                                placeholder="example.com"
-                                            />
-                                        </div>
-                                        {showDomainSuggestions && (
-                                            <div className="absolute z-10 w-full mt-1 bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden">
-                                                {['com', 'in', 'net'].map(domain => (
-                                                    <button
-                                                        key={domain}
-                                                        type="button"
-                                                        onClick={() => applySuggestion(domain)}
-                                                        className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 transition-colors flex items-center gap-2"
-                                                    >
-                                                        <Globe size={14} className="text-gray-500" />
-                                                        <span className="text-gray-500">{urlInputValue.split('.')[0]}</span>
-                                                        <span className="text-primary-400">.{domain}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </>
-                                ) : (
-                                    <div className="flex items-center">
-                                        <input
-                                            type="url"
-                                            {...autoCompleteProps}
-                                            readOnly
-                                            className={`${inputBaseClass} text-primary-400`}
-                                            value={formData.data?.url || ''}
-                                        />
-                                        {formData.data?.url && (
-                                            <a href={formData.data.url.startsWith('http') ? formData.data.url : `https://${formData.data.url}`} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-white transition-opacity">
-                                                <ExternalLink size={18} />
-                                            </a>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                            {isEditing && urlError && (
-                                <div className="flex items-center gap-1 text-red-500 text-xs mt-1">
-                                    <AlertCircle size={12} />
-                                    <span>{urlError}</span>
-                                </div>
-                            )}
-                        </div>}
+                        {hasValue(formData.data?.url) && (
+                            <WebsiteField
+                                label="Website"
+                                value={formData.data?.url}
+                                onChange={(value) => updateDataField('url', value)}
+                                isEditing={isEditing}
+                                labelClass={labelClass}
+                                inputProps={autoCompleteProps}
+                            />
+                        )}
                     </>
                 );
             case ItemType.ID_CARD:
@@ -1178,24 +1041,16 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                 placeholder={!isEditing ? "—" : "e.g. Chase Bank"}
                             />
                         </div>}
-                        {hasValue(formData.data?.website) && <div className="space-y-1">
-                            <label className={labelClass}>Bank Website (for logo)</label>
-                            <div className="relative flex items-center">
-                                <input
-                                    {...autoCompleteProps}
-                                    readOnly={!isEditing}
-                                    className={inputBaseClass}
-                                    value={formData.data?.website || ''}
-                                    onChange={(e) => updateDataField('website', e.target.value)}
-                                    placeholder={!isEditing ? "—" : "e.g. chase.com"}
-                                />
-                                {!isEditing && formData.data?.website && (
-                                    <a href={formData.data.website.startsWith('http') ? formData.data.website : `https://${formData.data.website}`} target="_blank" rel="noopener noreferrer" className="p-2 text-gray-500 hover:text-white">
-                                        <ExternalLink size={18} />
-                                    </a>
-                                )}
-                            </div>
-                        </div>}
+                        {hasValue(formData.data?.website) && (
+                            <WebsiteField
+                                label="Bank website"
+                                value={formData.data?.website}
+                                onChange={(value) => updateDataField('website', value)}
+                                isEditing={isEditing}
+                                labelClass={labelClass}
+                                inputProps={autoCompleteProps}
+                            />
+                        )}
                         {(hasValue(formData.data?.branch) || hasValue(formData.data?.accountType)) && <div className="grid grid-cols-2 gap-4">
                             {hasValue(formData.data?.branch) && <div className="space-y-1">
                                 <label className={labelClass}>Branch</label>
@@ -1783,38 +1638,12 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                                     readOnly={!isEditing}
                                     className={`${inputBaseClass} font-mono text-lg tracking-widest ${formData.data?.provider ? 'pr-20' : ''}`}
                                     value={(formData.data?.number || '').match(/.{1,4}/g)?.join(' ') || formData.data?.number || ''}
-                                    onChange={async (e) => {
-                                        const value = e.target.value.replace(/\s/g, '').replace(/\D/g, '').slice(0, 16);
+                                    onChange={(e) => {
+                                        const value = e.target.value.replace(/\D/g, '').slice(0, 16);
                                         updateDataField('number', value);
-
-                                        if (value.length === 8) {
-                                            try {
-                                                const res = await fetch(`/api/binlist/${value}`);
-                                                if (res.ok) {
-                                                    const data = await res.json();
-                                                    const scheme = data.scheme?.toLowerCase();
-                                                    if (['visa', 'mastercard', 'amex'].includes(scheme)) {
-                                                        updateDataField('provider', scheme);
-                                                        setCardProviderLocked(true);
-                                                        setShowCardProviderManual(false);
-                                                    }
-                                                } else if (res.status === 429 || !res.ok) {
-                                                    // Show manual selection on error or rate limit
-                                                    setShowCardProviderManual(true);
-                                                    setCardProviderLocked(false);
-                                                }
-                                            } catch (error) {
-                                                // Show manual selection on network error
-                                                setShowCardProviderManual(true);
-                                                setCardProviderLocked(false);
-                                            }
-                                        } else if (value.length < 8) {
-                                            if (cardProviderLocked) {
-                                                updateDataField('provider', '');
-                                                setCardProviderLocked(false);
-                                            }
-                                            setShowCardProviderManual(false);
-                                        }
+                                        const provider = detectCardType(value);
+                                        if (provider || cardProviderLocked) updateDataField('provider', provider ?? '');
+                                        setCardProviderLocked(!!provider);
                                     }}
                                     placeholder="0000 0000 0000 0000"
                                 />
@@ -2247,9 +2076,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ isNew }) => {
                             {/* Header */}
                             <div className="flex items-start gap-4 mb-8">
                                 <div className="p-3 bg-gray-800 rounded-2xl text-primary-400 shadow-inner relative overflow-hidden">
-                                    {formData.type === ItemType.LOGIN && (formData.faviconData || formData.data?.url) ? (
+                                    {iconHost(siteOf(formData)) ? (
                                         <div className="w-10 h-10 rounded-full bg-gray-900 flex items-center justify-center overflow-hidden">
-                                            <FaviconImage url={formData.data?.url} fallbackText={formData.name} faviconData={formData.faviconData} />
+                                            <SiteIcon url={siteOf(formData)} fallback={<Initials text={formData.name} />} />
                                         </div>
                                     ) : (
                                         getHeaderIcon()

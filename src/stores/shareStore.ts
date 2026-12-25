@@ -4,6 +4,28 @@ import { supabase } from "../supabaseClient";
 import ShareEncryptionService from "../services/shareEncryption";
 import EncryptionService from "../services/encryption";
 
+export interface ShareInfo {
+  share_type: "item" | "vault";
+  password_protected: boolean;
+  password_salt: string;
+  one_time_access: boolean;
+  expires_at: string | null;
+  max_views: number | null;
+  view_count: number;
+  /** Missing for shares made before 1.1.14 */
+  key_check: string | null;
+}
+
+export class WrongSharePasswordError extends Error {
+  constructor(public attemptsLeft: number) {
+    super("Incorrect password");
+  }
+}
+
+const UNAVAILABLE = "Share not found, expired, or revoked";
+const BROKEN_LINK = "Invalid or corrupted share link";
+const NO_ANSWER = "Cannot reach the server. Check your connection and try again.";
+
 interface ShareState {
   shares: Share[];
   isLoading: boolean;
@@ -29,10 +51,10 @@ interface ShareActions {
   ) => Promise<{ token: string; key: string }>;
   fetchShares: (userId: string) => Promise<void>;
   revokeShare: (shareId: string) => Promise<void>;
-  accessShare: (token: string, key: string, password?: string) => Promise<any>;
-  fetchShareMetadata: (token: string) => Promise<any>;
-  verifyPasswordAndDecrypt: (share: any, key: string, password?: string) => Promise<any>;
-  recordShareAccess: (shareToken: string) => Promise<void>;
+  /** What is needed before a share is opened. Does not use up a view. */
+  fetchShareInfo: (token: string, key: string) => Promise<ShareInfo>;
+  /** Open the share. The server checks the password and counts the view. */
+  openShare: (token: string, key: string, info: ShareInfo, password?: string) => Promise<any>;
   getShareUrl: (shareId: string, masterKey: Uint8Array) => Promise<string>;
 }
 
@@ -65,6 +87,7 @@ export const useShareStore = create<ShareState & ShareActions>((set, get) => ({
       share_token: token,
       encrypted_share_key: encryptedShareKey,
       encrypted_data: encryptedData,
+      encryption_key_hint: await ShareEncryptionService.keyCheck(shareKeyString),
       expires_at: options.expiresAt || null,
       max_views: options.maxViews || null,
       one_time_access: options.oneTimeAccess || false,
@@ -81,6 +104,7 @@ export const useShareStore = create<ShareState & ShareActions>((set, get) => ({
 
     const { error } = await supabase.from("shares").insert(shareRecord);
     if (error) throw error;
+    get().fetchShares(userId).catch(console.error); // the numbers on the start page
 
     return {
       token,
@@ -145,67 +169,38 @@ export const useShareStore = create<ShareState & ShareActions>((set, get) => ({
     });
   },
 
-  accessShare: async (token, key, password) => {
-    // Token-gated RPC: server enforces revocation, expiry and max views.
-    const { data: shares, error } = await supabase.rpc("get_share_by_token", {
+  fetchShareInfo: async (token, key) => {
+    const { data: info, error } = await supabase.rpc("get_share_info", {
       p_token: token,
     });
-
-    if (error) throw error;
-    if (!shares || shares.length === 0)
-      throw new Error("Share not found, expired, or revoked");
-
-    const share = shares[0];
-
-    if (share.password_protected) {
-      if (!password) throw new Error("Password required");
-      const isValid = await ShareEncryptionService.verifyPassword(password, share.password_hash);
-      if (!isValid) throw new Error("Incorrect password");
+    if (error) throw new Error(NO_ANSWER);
+    if (!info) throw new Error(UNAVAILABLE);
+    if (info.key_check && info.key_check !== (await ShareEncryptionService.keyCheck(key))) {
+      throw new Error(BROKEN_LINK);
     }
-
-    const shareKey = ShareEncryptionService.stringToShareKey(key);
-    const decryptedData = await ShareEncryptionService.decryptShare(
-      share.encrypted_data,
-      shareKey
-    );
-
-    await supabase.rpc("record_share_access", { p_token: token });
-
-    return decryptedData;
+    return info;
   },
 
-  fetchShareMetadata: async (token) => {
-    // Token-gated RPC: server enforces revocation, expiry and max views.
-    const { data: shares, error } = await supabase.rpc("get_share_by_token", {
+  openShare: async (token, key, info, password) => {
+    if (info.password_protected && !password) throw new Error("Password required");
+    const { data: result, error } = await supabase.rpc("open_share", {
       p_token: token,
+      p_proof: info.password_protected
+        ? await ShareEncryptionService.passwordProof(password!, info.password_salt)
+        : null,
     });
+    if (error) throw new Error(NO_ANSWER);
+    if (result?.status === "wrong_password") throw new WrongSharePasswordError(result.attempts_left);
+    if (result?.status !== "ok") throw new Error(UNAVAILABLE);
 
-    if (error) throw error;
-    if (!shares || shares.length === 0)
-      throw new Error("Share not found, expired, or revoked");
-
-    return shares[0];
-  },
-
-  verifyPasswordAndDecrypt: async (share, key, password) => {
-    if (share.password_protected) {
-      if (!password) throw new Error("Password required");
-      const isValid = await ShareEncryptionService.verifyPassword(password, share.password_hash);
-      if (!isValid) throw new Error("Incorrect password");
+    try {
+      return await ShareEncryptionService.decryptShare(
+        result.encrypted_data,
+        ShareEncryptionService.stringToShareKey(key)
+      );
+    } catch {
+      throw new Error(BROKEN_LINK);
     }
-
-    const shareKey = ShareEncryptionService.stringToShareKey(key);
-    const decryptedData = await ShareEncryptionService.decryptShare(
-      share.encrypted_data,
-      shareKey
-    );
-
-    return decryptedData;
-  },
-
-  recordShareAccess: async (shareToken) => {
-    // Atomic server-side increment, access log, and one-time revocation.
-    await supabase.rpc("record_share_access", { p_token: shareToken });
   },
 
   getShareUrl: async (shareId, masterKey) => {

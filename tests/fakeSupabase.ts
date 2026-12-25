@@ -57,6 +57,12 @@ class Query implements PromiseLike<any> {
       this.filters.push(own);
       return this;
     }
+    if (column === "items.vault_id") {
+      this.filters.push((row) => server.rows("items").some(
+        (item) => item.id === row.item_id && item.vault_id === value
+      ));
+      return this;
+    }
     this.filters.push((row) => (row[column] ?? false) === value);
     return this;
   }
@@ -127,7 +133,7 @@ class Query implements PromiseLike<any> {
 
 export const supabase = {
   from: (table: string) => new Query(table),
-  rpc: async () => ({ data: [], error: null }),
+  rpc: async (_name: string): Promise<any> => ({ data: null, error: null }),
   storage: {
     from: () => ({
       upload: async (path: string, file: Blob) => {
@@ -138,6 +144,10 @@ export const supabase = {
         server.files.has(path)
           ? { data: server.files.get(path), error: null }
           : { data: null, error: { message: "Object not found" } },
+      remove: async (paths: string[]) => {
+        const removed = paths.filter((path) => server.files.delete(path));
+        return { data: removed.map((name) => ({ name })), error: null };
+      },
     }),
   },
   auth: {

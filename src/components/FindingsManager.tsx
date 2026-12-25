@@ -104,10 +104,10 @@ export const FindingsManager: React.FC<FindingsManagerProps> = ({
   };
   
   return (
-    <Dialog label="Security Findings" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
+    <Dialog label="Findings" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
       <div className="p-6 border-b border-gray-800 flex justify-between items-center">
         <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <AlertTriangle size={24} className="text-primary-400" /> Security Findings
+          <AlertTriangle size={24} className="text-primary-400" /> Findings
         </h2>
         <button aria-label="Close" onClick={onClose} className="tap text-gray-400 hover:text-white">
           <X size={20} />
@@ -147,14 +147,14 @@ export const FindingsManager: React.FC<FindingsManagerProps> = ({
                     {getSeverityIcon(finding.severity)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-white text-sm md:text-base truncate">{items.find(i => i.id === finding.item_id)?.name || `Item ${finding.item_id.slice(0, 8)}...`}</div>
+                    <div className="font-bold text-white text-sm md:text-base truncate">{items.find(i => i.id === finding.item_id)?.name || 'Deleted item'}</div>
                     <div className="text-xs md:text-sm text-gray-400 mt-1">
                       {finding.finding_type === 'weak' && `Weak password (score: ${finding.details?.score})`}
                       {finding.finding_type === 'reused' && `Used on ${finding.details?.reused_count || 'multiple'} accounts`}
-                      {finding.finding_type === 'compromised' && `Found in ${finding.details?.breach_count} breaches`}
+                      {finding.finding_type === 'compromised' && `Seen ${finding.details?.breach_count ?? 'several'} times in leaks`}
                     </div>
                     <div className="flex items-center gap-2 mt-2 flex-wrap">
-                      <span className={`text-xs md:text-xs px-2 py-0.5 md:py-1 rounded-full capitalize ${
+                      <span className={`text-xs px-2 py-0.5 md:py-1 rounded-full capitalize ${
                         finding.severity === 'critical' ? 'bg-red-500/20 text-red-400' :
                         finding.severity === 'high' ? 'bg-orange-500/20 text-orange-400' :
                         finding.severity === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
@@ -163,11 +163,11 @@ export const FindingsManager: React.FC<FindingsManagerProps> = ({
                         {finding.severity}
                       </span>
                       {finding.obsolete && (
-                        <span className="text-xs md:text-xs px-2 py-0.5 md:py-1 rounded-full bg-gray-700/50 text-gray-400">
-                          Obsolete
+                        <span className="text-xs px-2 py-0.5 md:py-1 rounded-full bg-gray-700/50 text-gray-400">
+                          Replaced by a newer scan
                         </span>
                       )}
-                      <span className="text-xs md:text-xs text-gray-400">
+                      <span className="text-xs text-gray-400">
                         {new Date(finding.created_at).toLocaleDateString()}
                       </span>
                     </div>

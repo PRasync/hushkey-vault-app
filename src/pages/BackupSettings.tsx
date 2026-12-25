@@ -228,7 +228,7 @@ const BackupSettings: React.FC = () => {
       </div>
 
       {activeTab === "backup" ? (
-        <div className="space-y-6 animate-fade-in duration-300">
+        <div className="space-y-6 animate-fade-in">
           {/* Health Card */}
           {health && (
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
@@ -236,7 +236,7 @@ const BackupSettings: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold text-white">
-                      Backup Status
+                      Backup status
                     </h2>
                     <span
                       className={`px-2 py-0.5 text-xs font-bold rounded-full ${
@@ -247,7 +247,7 @@ const BackupSettings: React.FC = () => {
                           : "bg-red-500/20 text-red-400"
                       }`}
                     >
-                      {health.status.toUpperCase()}
+                      {{ healthy: "Up to date", warning: "Getting old", critical: "Too old", never: "No backup" }[health.status]}
                     </span>
                   </div>
                   <p className="text-gray-400 text-sm">
@@ -255,10 +255,10 @@ const BackupSettings: React.FC = () => {
                   </p>
                   <div className="flex gap-4 text-xs text-gray-400 mt-2">
                     <span>
-                      Last Backup:{" "}
+                      Last backup:{" "}
                       {lastBackup ? lastBackup.toLocaleString() : "Never"}
                     </span>
-                    <span>Total Backups: {health.totalBackups}</span>
+                    <span>Total backups: {health.totalBackups}</span>
                   </div>
                 </div>
                 <div
@@ -410,7 +410,7 @@ const BackupSettings: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="space-y-6 animate-fade-in duration-300">
+        <div className="space-y-6 animate-fade-in">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Import Section */}
             <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">

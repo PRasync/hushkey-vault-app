@@ -171,7 +171,7 @@ export const lockWithPassphrase = (key: Uint8Array, passphrase: string, userId: 
 export const openWithPassphrase = (lock: SecretLock, passphrase: string, userId: string) =>
   openWithSecret(lock, cleanPassphrase(passphrase), passphrasePurpose(userId));
 
-function randomBelow(limit: number): number {
+export function randomBelow(limit: number): number {
   const max = Math.floor(2 ** 32 / limit) * limit;
   for (;;) {
     const [value] = crypto.getRandomValues(new Uint32Array(1));

@@ -1,5 +1,5 @@
 /**
- * Scan History Component - Phase 2 Guardian Feature
+ * Scan history Component - Phase 2 Guardian Feature
  * Shows historical security scans with trend analysis
  */
 
@@ -49,10 +49,10 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
   };
   
   return (
-    <Dialog label="Scan History" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
+    <Dialog label="Scan history" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
       <div className="p-6 border-b border-gray-800 flex justify-between items-center">
         <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <History size={24} className="text-primary-400" /> Scan History
+          <History size={24} className="text-primary-400" /> Scan history
         </h2>
         <button aria-label="Close" onClick={onClose} className="tap text-gray-400 hover:text-white">
           <X size={20} />
@@ -67,17 +67,17 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
         ) : scans.length === 0 ? (
           <div className="text-center py-8 text-gray-400">
             <History size={48} className="mx-auto mb-4 opacity-50" />
-            <p>No scan history available</p>
+            <p>No scans yet</p>
           </div>
         ) : (
           <>
             {/* Trend Chart */}
             {scans.length > 1 && (
               <div className="bg-gray-950 rounded-xl p-4 border border-gray-800">
-                <h3 className="text-sm font-bold text-gray-400 mb-4">Security Trends</h3>
+                <h3 className="text-sm font-bold text-gray-400 mb-4">Over time</h3>
                 <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={[...scans].reverse().map(s => ({
-                    date: new Date(s.scan_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                    date: new Date(s.scan_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
                     weak: s.weak_passwords_count,
                     reused: s.reused_passwords_count,
                     compromised: s.compromised_passwords_count || 0
@@ -96,7 +96,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                     <Legend wrapperStyle={{ fontSize: '12px' }} />
                     <Line type="monotone" dataKey="weak" stroke="#EF4444" name="Weak" strokeWidth={2} />
                     <Line type="monotone" dataKey="reused" stroke="#F59E0B" name="Reused" strokeWidth={2} />
-                    <Line type="monotone" dataKey="compromised" stroke="#DC2626" name="Compromised" strokeWidth={2} />
+                    <Line type="monotone" dataKey="compromised" stroke="#A78BFA" name="Leaked" strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -115,11 +115,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                     <div>
                       <div className="font-bold text-white">{new Date(scan.scan_date).toLocaleString()}</div>
                       <div className="text-xs text-gray-400 flex items-center gap-2">
-                        <span className="capitalize">{scan.scan_type.replaceAll('_', ' ')}</span>
-                        <span>•</span>
-                        <span>{scan.scan_duration_ms}ms</span>
-                        <span>•</span>
-                        <span>{scan.total_items_scanned} items</span>
+                        {scan.scan_type.startsWith('breach_check') ? 'Leaked passwords' : 'Weak and reused passwords'}, {scan.total_items_scanned} checked
                       </div>
                     </div>
                   </div>
@@ -127,7 +123,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                   <div className="grid grid-cols-3 gap-4">
                     <div className="bg-gray-900/50 p-3 rounded-lg">
                       <div className="text-2xl font-bold text-red-400">{scan.weak_passwords_count}</div>
-                      <div className="text-xs text-gray-400 mb-1">Weak Passwords</div>
+                      <div className="text-xs text-gray-400 mb-1">Weak</div>
                       {weakTrend && (
                         <div className={`text-xs ${weakTrend.color} flex items-center gap-1`}>
                           <weakTrend.icon size={12} />
@@ -137,7 +133,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                     </div>
                     <div className="bg-gray-900/50 p-3 rounded-lg">
                       <div className="text-2xl font-bold text-orange-400">{scan.reused_passwords_count}</div>
-                      <div className="text-xs text-gray-400 mb-1">Reused Passwords</div>
+                      <div className="text-xs text-gray-400 mb-1">Reused</div>
                       {reusedTrend && (
                         <div className={`text-xs ${reusedTrend.color} flex items-center gap-1`}>
                           <reusedTrend.icon size={12} />
@@ -147,7 +143,7 @@ export const ScanHistory: React.FC<ScanHistoryProps> = ({ userId, onClose }) => 
                     </div>
                     <div className="bg-gray-900/50 p-3 rounded-lg">
                       <div className="text-2xl font-bold text-red-500">{scan.compromised_passwords_count || 0}</div>
-                      <div className="text-xs text-gray-400">Compromised</div>
+                      <div className="text-xs text-gray-400">Leaked</div>
                     </div>
                   </div>
                 </div>

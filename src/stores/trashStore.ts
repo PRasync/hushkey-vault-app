@@ -9,6 +9,7 @@ import DatabaseService from '../services/database';
 import EncryptionService from '../services/encryption';
 import IndexedDBService from '../services/indexedDB';
 import { useAuthStore } from './auth';
+import { clearOnLock } from './clearOnLock';
 import { SoundService } from '../services/soundService';
 import type { Vault, Item } from '../../types';
 
@@ -301,3 +302,5 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
     }
   }
 }));
+
+clearOnLock(useTrashStore, { deletedItems: [], deletedVaults: [] });

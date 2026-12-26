@@ -5,7 +5,7 @@ import IndexedDBService from "./indexedDB";
 import SyncService from "./syncService";
 import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { processInBatches } from "../utils/batchUtils";
-import type { Item, Vault } from "../../types";
+import type { Category, Item, Vault } from "../../types";
 
 /** Replace the copy of all items, or of one vault */
 export async function saveItemCache(
@@ -63,7 +63,7 @@ export async function readItemCache(
 
   return SyncService.applyPending(
     cached.filter((item): item is Item => !!item),
-    await SyncService.getPending("item"),
+    await SyncService.getPending("item", masterKey),
     itemFromChange
   )
     .filter((item) => !vaultId || item.vaultId === vaultId)
@@ -104,7 +104,15 @@ export async function readVaultCache(userId: string, masterKey: Uint8Array): Pro
   }));
   return SyncService.applyPending<Vault>(
     vaults,
-    await SyncService.getPending("vault"),
+    await SyncService.getPending("vault", masterKey),
     vaultFromChange
   );
+}
+
+export async function readCategoryCache(userId: string, masterKey: Uint8Array): Promise<Category[]> {
+  return processInBatches(await IndexedDBService.getCategories(userId), async (c) => ({
+    id: c.id,
+    name: await EncryptionService.decrypt(c.nameEncrypted, masterKey),
+    color: c.color,
+  }));
 }

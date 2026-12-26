@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Category } from '../../types';
 import DatabaseService from '../services/database';
 import { useAuthStore } from './auth';
+import { clearOnLock } from './clearOnLock';
 
 interface CategoryStore {
   categories: Category[];
@@ -57,3 +58,5 @@ export const useCategoryStore = create<CategoryStore>((set, get) => ({
 
   clearCategories: () => set({ categories: [], isLoading: false }),
 }));
+
+clearOnLock(useCategoryStore, { categories: [] });

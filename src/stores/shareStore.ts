@@ -3,6 +3,7 @@ import { Share } from "../../types";
 import { supabase } from "../supabaseClient";
 import ShareEncryptionService from "../services/shareEncryption";
 import EncryptionService from "../services/encryption";
+import { clearOnLock } from "./clearOnLock";
 
 export interface ShareInfo {
   share_type: "item" | "vault";
@@ -218,3 +219,5 @@ export const useShareStore = create<ShareState & ShareActions>((set, get) => ({
     return `${window.location.origin}/#/share/${share.shareToken}#${shareKeyString}`;
   },
 }));
+
+clearOnLock(useShareStore, { shares: [] });

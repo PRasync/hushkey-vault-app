@@ -85,11 +85,7 @@ const Items: React.FC = () => {
     navigate(`/items/new?type=${type}${vault ? `&vault=${vault.id}` : ""}`);
 
   const duplicate = (item: Item) =>
-    navigate(`/items/new?type=${item.type}`, {
-      state: {
-        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined, archivedAt: undefined },
-      },
-    });
+    navigate(`/items/new?type=${item.type}&copy=${item.id}`);
 
   const remove = async (item: Item) => {
     const sure = await ask({

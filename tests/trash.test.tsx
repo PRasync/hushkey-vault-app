@@ -92,3 +92,32 @@ it("says on the page that the vault came back too", async () => {
   await vi.waitFor(() => expect(useFeedback.getState().toasts.map(({ text }) => text)).toEqual(["Restored, with its vault “Family”"]));
   expect(screen.queryByRole("button", { name: "Restore Family" })).toBeNull();
 });
+
+it("clean-up deletes only what is in the trash for longer than the chosen days", async () => {
+  await trashedVault("Old", ["Old item"], 31);
+  await trashedVault("New", ["New item"], 29);
+  const home = await DatabaseService.createVault(ANN, "Home", "User", key);
+  await DatabaseService.createItem(home.id, login("In use"), key);
+  const single = await DatabaseService.createItem(home.id, login("Old single"), key);
+  await DatabaseService.deleteItem(single.id);
+  row("items", single.id)!.deleted_at = new Date(Date.now() - 31 * DAY).toISOString();
+
+  await trash().cleanupExpiredTrash(30);
+  await trash().loadTrash();
+  expect(trash().deletedVaults.map(({ name }) => name)).toEqual(["New"]);
+  expect(trash().deletedItems.map(({ name }) => name)).toEqual(["New item"]);
+  expect(await visible()).toEqual(["In use"]);
+  expect(await visibleVaults()).toEqual(["Home"]);
+  expect(server.rows("vaults")).toHaveLength(2);
+  expect(server.rows("items")).toHaveLength(2);
+});
+
+it("clean-up deletes nothing when it is turned off, or of another user", async () => {
+  await trashedVault("Old", ["Old item"], 400);
+  await trash().cleanupExpiredTrash(0);
+  expect(server.rows("items")).toHaveLength(1);
+  unlock("user-2");
+  await trash().cleanupExpiredTrash(30);
+  expect(server.rows("items")).toHaveLength(1);
+  expect(server.rows("vaults")).toHaveLength(1);
+});

@@ -23,19 +23,34 @@ const Field: React.FC<React.InputHTMLAttributes<HTMLInputElement> & { id: string
 const formClass = "p-5 space-y-5 overflow-y-auto";
 
 const PasswordStep: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const email = useAuthStore((state) => state.user?.email ?? "");
+  const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
-  const [error, setError] = useState<{ password?: string; again?: string }>({});
+  const [error, setError] = useState<{ current?: string; password?: string; again?: string }>({});
   const [busy, setBusy] = useState(false);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!current) return setError({ current: "Enter your current password" });
     if (password.length < 8) return setError({ password: "Use at least 8 characters" });
     if (password !== again) return setError({ again: "The two passwords are different" });
+    if (password === current) return setError({ password: "Choose a password that is different from the old one" });
     setError({});
     setBusy(true);
     try {
-      const { error: problem } = await supabase.auth.updateUser({ password });
+      // An open app alone must not be enough to take over the account
+      const { error: wrong } = await supabase.auth.signInWithPassword({ email, password: current });
+      if (wrong) {
+        setError({
+          current: wrong.code === "invalid_credentials" ? "This is not your current password"
+            : wrong.code === "over_request_rate_limit" ? "Too many tries. Please wait a few minutes."
+            : "This could not be checked. Check your connection and try again.",
+        });
+        setBusy(false);
+        return;
+      }
+      const { error: problem } = await supabase.auth.updateUser({ password, current_password: current });
       if (problem) throw problem;
       // Someone who knew the old password must not stay signed in
       await supabase.auth.signOut({ scope: "others" });
@@ -49,7 +64,9 @@ const PasswordStep: React.FC<{ onDone: () => void }> = ({ onDone }) => {
 
   return (
     <form onSubmit={save} noValidate className={formClass}>
-      <Field id="new-password" label="New password" type="password" autoComplete="new-password" autoFocus
+      <Field id="current-password" label="Current password" type="password" autoComplete="current-password" autoFocus
+        value={current} error={error.current} onChange={(event) => setCurrent(event.target.value)} />
+      <Field id="new-password" label="New password" type="password" autoComplete="new-password"
         value={password} error={error.password} onChange={(event) => setPassword(event.target.value)} />
       <Field id="confirm-password" label="Repeat password" type="password" autoComplete="new-password"
         value={again} error={error.again} onChange={(event) => setAgain(event.target.value)} />

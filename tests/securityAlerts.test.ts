@@ -1,4 +1,6 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { webcrypto } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDatabase } from "./database";
 import { resetApp } from "./helpers";
 import { network } from "./setup";
@@ -178,4 +180,64 @@ it("names devices in plain words", () => {
   expect(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 Version/18.4 Mobile/15E148 Safari/604.1")).toBe("Safari on iPhone");
   expect(describeDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0")).toBe("Edge on Windows");
   expect(describeDevice("")).toBe("Unknown device");
+});
+
+describe("notifications of the device", () => {
+  const show = vi.fn(async () => {});
+  /** Chrome on Android has Notification, but only the service worker may use it */
+  const android = () => {
+    const refuses: any = function () { throw new TypeError("Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead."); };
+    refuses.permission = "granted";
+    vi.stubGlobal("Notification", refuses);
+  };
+  const worker = (value: unknown) =>
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value });
+
+  beforeEach(async () => {
+    show.mockClear();
+    await newUser();
+    setting({ notify_push_notifications: true, notify_email_notifications: true });
+    server.tables.app_notifications = [];
+    invoke.mockClear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.stubGlobal("crypto", webcrypto);
+    delete (navigator as any).serviceWorker;
+  });
+
+  it("go through the service worker on Android, and the email is sent too", async () => {
+    android();
+    worker({ getRegistration: async () => ({ showNotification: show }) });
+    await sendSecurityAlert(auth().user!.id, "new_device");
+    await settled();
+    expect(emails()).toEqual(["send-email:new_device"]);
+    expect(bell()).toEqual(["New sign-in"]);
+    expect(show).toHaveBeenCalledWith("New sign-in", expect.objectContaining({ body: expect.stringContaining("new device") }));
+  });
+
+  it("never stop the email, also when nothing can show them", async () => {
+    android();
+    const broken = [undefined, { getRegistration: async () => undefined }, { getRegistration: async () => { throw new Error("no"); } }];
+    for (const value of broken) {
+      worker(value);
+      invoke.mockClear();
+      await sendSecurityAlert(auth().user!.id, "recovery_used");
+      await settled();
+      expect(emails()).toEqual(["send-email:recovery_used"]);
+    }
+  });
+
+  it("use the normal way on computers, with a picture that exists", async () => {
+    const shown: any[] = [];
+    const normal: any = function (title: string, options: object) { shown.push([title, options]); };
+    normal.permission = "granted";
+    vi.stubGlobal("Notification", normal);
+    worker({ getRegistration: async () => ({ showNotification: show }) });
+    await sendSecurityAlert(auth().user!.id, "new_device");
+    await settled();
+    expect(shown).toHaveLength(1);
+    expect(show).not.toHaveBeenCalled();
+    expect(existsSync(`public${shown[0][1].icon}`)).toBe(true);
+  });
 });

@@ -15,13 +15,18 @@ export const requestClipboardPermission = async (): Promise<boolean> => {
   }
 };
 
-export const sendPushNotification = (title: string, options?: NotificationOptions) => {
-  if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification(title, {
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      ...options
-    });
+/** Never throws: an alert also goes out by email, and that must not stop here. */
+export const sendPushNotification = (title: string, options?: NotificationOptions): void => {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const icon = '/AppImages/android/android-launchericon-192-192.png';
+  const all = { icon, badge: icon, ...options };
+  try {
+    new Notification(title, all);
+  } catch {
+    // Chrome on Android allows only the service worker to show them
+    navigator.serviceWorker?.getRegistration()
+      .then((registration) => registration?.showNotification(title, all))
+      .catch((error) => console.warn('The notification was not shown:', error));
   }
 };
 

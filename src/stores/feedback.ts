@@ -46,3 +46,9 @@ export const ask = (question: Question) =>
       },
     });
   });
+
+/** For the lock: messages can hold names, and an open question must not work any more */
+export function closeAll() {
+  useFeedback.getState().question?.answer(false);
+  useFeedback.setState({ toasts: [] });
+}

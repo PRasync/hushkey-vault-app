@@ -70,6 +70,10 @@ class Query implements PromiseLike<any> {
     this.filters.push((row) => (row[column] ?? null) === value);
     return this;
   }
+  lt(column: string, value: string) {
+    this.filters.push((row) => row[column] != null && row[column] < value);
+    return this;
+  }
   in(column: string, values: any[]) {
     this.filters.push((row) => values.includes(row[column]));
     return this;
@@ -168,7 +172,7 @@ export const supabase = {
     getSession: async () => ({
       data: {
         session: server.sessionUserId
-          ? { user: { id: server.sessionUserId, email: "a@example.com" } }
+          ? { user: { id: server.sessionUserId, email: "a@example.com" }, access_token: "login-token" }
           : null,
       },
     }),

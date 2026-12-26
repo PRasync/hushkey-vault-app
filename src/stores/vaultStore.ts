@@ -12,6 +12,7 @@ import SyncService from "../services/syncService";
 import { readItemCache, readVaultCache } from "../services/itemCache";
 import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
+import { clearOnLock } from "./clearOnLock";
 import type { Vault, Item, Category } from "../../types";
 import { processInBatches } from "../utils/batchUtils";
 
@@ -819,6 +820,8 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
     }
   },
 }));
+
+clearOnLock(useVaultStore, { vaults: [], items: [], categories: [], favoriteItems: [] });
 
 // Listen for online/offline events
 if (typeof window !== "undefined") {

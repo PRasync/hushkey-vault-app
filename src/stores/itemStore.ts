@@ -9,9 +9,10 @@ import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
 import SyncService from "../services/syncService";
-import { readItemCache, readVaultCache, saveItemCache } from "../services/itemCache";
+import { readCategoryCache, readItemCache, readVaultCache, saveItemCache } from "../services/itemCache";
 import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
+import { clearOnLock } from "./clearOnLock";
 import { SoundService } from "../services/soundService";
 import { processInBatches } from "../utils/batchUtils";
 import type { Item, Vault, Category } from "../../types";
@@ -337,13 +338,7 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
         );
       } else {
         // Offline: Load from IndexedDB
-        const cachedCategories = await IndexedDBService.getCategories(user.id);
-        const categories = await processInBatches(cachedCategories, async (c) => ({
-            id: c.id,
-            name: await EncryptionService.decrypt(c.nameEncrypted, masterKey),
-            color: c.color,
-          }));
-        set({ categories });
+        set({ categories: await readCategoryCache(user.id, masterKey) });
       }
     } catch (error) {
       console.error("Failed to load categories:", error);
@@ -378,6 +373,8 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
     set({ typeFilter: filter });
   },
 }));
+
+clearOnLock(useItemStore, { items: [], vaults: [], categories: [] });
 
 // Listen for online/offline events
 if (typeof window !== "undefined") {

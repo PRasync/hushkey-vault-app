@@ -32,7 +32,7 @@ import { BiometricService } from "../services/biometric";
 import { SoundService } from "../services/soundService";
 import { sendSecurityAlert } from "../services/securityAlerts";
 import { describeDevice } from "../utils/device";
-import { toast } from "./feedback";
+import { closeAll, toast } from "./feedback";
 
 interface User {
   id: string;
@@ -264,6 +264,14 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         await IntegrityCheckerService.initialize(masterKey);
         IndexedDBService.setMasterKey(masterKey, user.id);
 
+        // At the same time as the requests below, so that it costs no time
+        const deviceCopy = import("./deviceCopy")
+          .then(({ readDeviceCopy }) => readDeviceCopy(user.id, masterKey))
+          .catch((error) => {
+            console.warn("The copy on this device was not read:", error);
+            return null;
+          });
+
         let { account } = get();
         let settings = await IndexedDBService.getSettings(user.id).catch(() => null);
         if (navigator.onLine) {
@@ -288,6 +296,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           }
         }
 
+        const showDeviceCopy = await atMost(1000, deviceCopy).catch(() => null);
         SoundService.playVaultUnlock();
         set({
           user,
@@ -301,6 +310,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           deviceSetup: null,
           ...next,
         });
+        showDeviceCopy?.();
 
         // Not needed to enter, so a problem here must not stop the unlock
         void (async () => {
@@ -391,6 +401,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           IntegrityCheckerService.clear();
           IndexedDBService.clearMasterKey();
           set({ ...LOCKED, lastActivity: Date.now() });
+          closeAll();
           SoundService.playVaultLock();
           if (user) await log(user.id, "LOCK", "Vault locked");
         },

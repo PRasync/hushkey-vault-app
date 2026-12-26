@@ -14,6 +14,10 @@ dev-dist
 dev-docs
 *.local
 
+# Keys and settings of a real server
+.env*
+!.env.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

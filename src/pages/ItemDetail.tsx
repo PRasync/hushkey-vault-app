@@ -31,6 +31,10 @@ const panelClass = `${cardClass} p-5 md:p-6`;
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
+/** What a duplicate starts with */
+const copyOf = ({ id: _id, lastUpdated: _changed, archivedAt: _archived, deletedAt: _deleted, ...rest }: Item): Partial<Item> =>
+  clone({ ...rest, name: `${rest.name} (copy)` });
+
 /** "Change this password: it is 95 days old" when the chosen time is over, or almost */
 function passwordReminder({ data, lastUpdated }: Partial<Item>): string | null {
   const interval = data?.passwordExpiryInterval;
@@ -121,30 +125,28 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
   }, [loadVaults, loadCategories]);
 
   useEffect(() => {
-    const state = location.state as { duplicateData?: Partial<Item>; isEditing?: boolean } | null;
-    if (isNew) {
-      start(
-        state?.duplicateData ?? {
-          type: (searchParams.get("type") as ItemType) || ItemType.LOGIN,
-          vaultId: searchParams.get("vault") || "",
-          categoryId: "",
-          name: "",
-          data: {} as Item["data"],
-        }
-      );
+    const copyId = isNew ? searchParams.get("copy") : null;
+    if (isNew && !copyId) {
+      start({
+        type: (searchParams.get("type") as ItemType) || ItemType.LOGIN,
+        vaultId: searchParams.get("vault") || "",
+        categoryId: "",
+        name: "",
+        data: {} as Item["data"],
+      });
       setIsEditing(true);
       return;
     }
     let active = true;
-    getItem(itemId!).then((found) => {
+    getItem(copyId ?? itemId!).then((found) => {
       if (!active) return;
       if (!found) {
         toastError("This item is not here any more.");
         navigate("/items", { replace: true });
         return;
       }
-      start(clone(found));
-      setIsEditing(!!state?.isEditing);
+      start(copyId ? copyOf(found) : clone(found));
+      setIsEditing(isNew || !!(location.state as { isEditing?: boolean } | null)?.isEditing);
     });
     return () => { active = false; };
     // Not again while the user types, for example when the vaults arrive
@@ -273,11 +275,8 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
   };
 
   const duplicate = () =>
-    navigate(`/items/new?type=${item.type}`, {
-      state: {
-        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined, archivedAt: undefined },
-      },
-    });
+    // Only the id: the browser keeps its history, also when the vault is locked
+    navigate(`/items/new?type=${item.type}&copy=${itemId}`);
 
   const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
   const icon = (

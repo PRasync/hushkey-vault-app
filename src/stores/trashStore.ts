@@ -9,6 +9,7 @@ import DatabaseService from '../services/database';
 import EncryptionService from '../services/encryption';
 import IndexedDBService from '../services/indexedDB';
 import { useAuthStore } from './auth';
+import { clearOnLock } from './clearOnLock';
 import { SoundService } from '../services/soundService';
 import type { Vault, Item } from '../../types';
 
@@ -21,7 +22,8 @@ interface TrashState {
 
 interface TrashActions {
   loadTrash: () => Promise<void>;
-  restoreItem: (itemId: string) => Promise<void>;
+  /** Returns the name of its vault, when that had to come back too */
+  restoreItem: (itemId: string) => Promise<string | null>;
   restoreVault: (vaultId: string, restoreItems: boolean) => Promise<void>;
   permanentDeleteItem: (itemId: string) => Promise<void>;
   permanentDeleteVault: (vaultId: string) => Promise<void>;
@@ -103,11 +105,13 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
 
   async restoreItem(itemId: string) {
     try {
-      await DatabaseService.restoreItem(itemId);
-      
+      const vaultId = await DatabaseService.restoreItem(itemId);
+      const vaultName = get().deletedVaults.find(v => v.id === vaultId)?.name ?? null;
+
       // Update local state
       set(state => ({
-        deletedItems: state.deletedItems.filter(i => i.id !== itemId)
+        deletedItems: state.deletedItems.filter(i => i.id !== itemId),
+        deletedVaults: state.deletedVaults.filter(v => v.id !== vaultId)
       }));
 
       // Log activity
@@ -115,6 +119,7 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
       if (user) {
         await DatabaseService.logActivity(user.id, 'RESTORE', `Restored item from trash`);
       }
+      return vaultName;
     } catch (error) {
       console.error('Failed to restore item:', error);
       throw error;
@@ -297,3 +302,5 @@ export const useTrashStore = create<TrashState & TrashActions>((set, get) => ({
     }
   }
 }));
+
+clearOnLock(useTrashStore, { deletedItems: [], deletedVaults: [] });

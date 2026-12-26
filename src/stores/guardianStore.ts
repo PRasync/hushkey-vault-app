@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { supabase } from '../supabaseClient';
 import { runSecurityScan, runBreachCheck, ScanResult } from '../services/guardianScanner';
 import type { Item } from '../../types';
+import { clearOnLock } from './clearOnLock';
 
 interface GuardianFinding {
   id: string;
@@ -196,3 +197,5 @@ export const useGuardianStore = create<GuardianState & GuardianActions>((set, ge
     }
   }
 }));
+
+clearOnLock(useGuardianStore, { lastScan: null, findings: [], compromisedCount: 0, breachCheck: null });

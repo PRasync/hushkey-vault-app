@@ -244,9 +244,9 @@ class SyncService {
    * the server, then pass them to applyPending, so nothing slips between.
    */
   async getPending(
-    entityType: SyncQueueRecord["entityType"]
+    entityType: SyncQueueRecord["entityType"],
+    masterKey = useAuthStore.getState().masterKey
   ): Promise<PendingChange[]> {
-    const { masterKey } = useAuthStore.getState();
     if (!masterKey) return [];
 
     const pending: PendingChange[] = [];

@@ -4,6 +4,7 @@
  */
 import { create } from "zustand";
 import IndexedDBService from "../services/indexedDB";
+import { supabase } from "../supabaseClient";
 import { websiteUrl } from "../utils/website";
 import { useAuthStore } from "./auth";
 import { isPublicHost } from "../../api/_publicHost.js";
@@ -54,12 +55,17 @@ export const useIconStore = create<IconState>((set, get) => {
       return !entry || !isFresh(entry);
     });
     waiting.clear();
+    if (hosts.length === 0) return;
+    // Without a login the server does not answer. The icons can wait for the next time.
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return;
     for (let i = 0; i < hosts.length && failures < 2 && navigator.onLine; i += BATCH) {
       const batch = hosts.slice(i, i + BATCH);
       try {
         const response = await fetch("/api/icons", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
           body: JSON.stringify({ hosts: batch }),
         });
         if (!response.ok) throw new Error(`Icons: ${response.status}`);

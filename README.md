@@ -116,7 +116,7 @@ Names, passwords, notes, files and file names are encrypted on your device. The 
 - results of a security scan: which entry (by id) has a weak, reused or breached password, never the password
 - shares: when they end and how often they were opened, not their content
 
-**Website icons** come through `api/icons.js`. It asks Google and DuckDuckGo, which see our server and not you. The names of the sites are not stored or logged there. Addresses in your own network are never asked for.
+**Website icons** come through `api/icons.js`. It asks Google and DuckDuckGo, which see our server and not you. The names of the sites are not stored or logged there. Addresses in your own network are never asked for. Only signed-in users can use it, so it needs the same `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as the app.
 
 ## 🐳 Self-Hosting
 

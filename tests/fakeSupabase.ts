@@ -172,7 +172,7 @@ export const supabase = {
     getSession: async () => ({
       data: {
         session: server.sessionUserId
-          ? { user: { id: server.sessionUserId, email: "a@example.com" } }
+          ? { user: { id: server.sessionUserId, email: "a@example.com" }, access_token: "login-token" }
           : null,
       },
     }),

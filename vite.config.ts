@@ -28,13 +28,16 @@ const pageCsp = (serverUrl?: string) => {
 };
 
 /** On Vercel, the files in api/ run on the server. Do the same here. */
-const runIcons: Connect.NextHandleFunction = async (req, res) => {
+const runIcons = (env: Record<string, string>): Connect.NextHandleFunction => async (req, res) => {
+  process.env.VITE_SUPABASE_URL ??= env.VITE_SUPABASE_URL;
+  process.env.VITE_SUPABASE_ANON_KEY ??= env.VITE_SUPABASE_ANON_KEY;
   const { default: icons } = await import("./api/icons.js");
   const body: Buffer[] = [];
   for await (const chunk of req) body.push(chunk as Buffer);
   const answer = await icons.fetch(
     new Request("http://localhost/api/icons", {
       method: req.method,
+      headers: { authorization: req.headers.authorization ?? "" },
       body: req.method === "POST" ? Buffer.concat(body) : undefined,
     })
   );
@@ -57,8 +60,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         name: "api",
-        configureServer: (server) => { server.middlewares.use("/api/icons", runIcons); },
-        configurePreviewServer: (server) => { server.middlewares.use("/api/icons", runIcons); },
+        configureServer: (server) => { server.middlewares.use("/api/icons", runIcons(env)); },
+        configurePreviewServer: (server) => { server.middlewares.use("/api/icons", runIcons(env)); },
       },
       {
         name: "csp-tag",

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, resetApp, unlock } from "./helpers";
+import { server } from "./fakeSupabase";
 import { network } from "./setup";
 import icons, { hostsToTry } from "../api/icons.js";
 import { isPublicHost } from "../api/_publicHost.js";
@@ -17,11 +18,26 @@ const image = (text = "img", type = "image/png") =>
   new Response(text, { headers: { "content-type": type } });
 const none = () => new Response("globe", { status: 404, headers: { "content-type": "image/png" } });
 const asked = () => fetchMock.mock.calls.map(([url]) => String(url));
+const LOGIN = "https://login.invalid/auth/v1/user";
+vi.stubEnv("VITE_SUPABASE_URL", "https://login.invalid");
+vi.stubEnv("VITE_SUPABASE_ANON_KEY", "public-key");
 
 describe("the icon function on our server", () => {
-  const ask = async (body: unknown, init: RequestInit = {}) => {
+  /** What the login service answers. The other requests go to fetchMock. */
+  let login: () => Promise<Response>;
+  const loginCalls: RequestInit[] = [];
+  beforeEach(() => {
+    login = async () => Response.json({ id: "user-1" });
+    loginCalls.length = 0;
+    vi.stubGlobal("fetch", (url: string | URL, init: RequestInit) => {
+      if (String(url) !== LOGIN) return fetchMock(url, init);
+      loginCalls.push(init);
+      return login();
+    });
+  });
+  const ask = async (body: unknown, headers: Record<string, string> = {}) => {
     const answer = await icons.fetch(new Request("https://app/api/icons", {
-      method: "POST", body: JSON.stringify(body), ...init,
+      method: "POST", body: JSON.stringify(body), headers: { authorization: "Bearer good", ...headers },
     }));
     return { status: answer.status, body: await answer.json(), cache: answer.headers.get("cache-control") };
   };
@@ -65,12 +81,45 @@ describe("the icon function on our server", () => {
   });
 
   it("refuses other pages and wrong requests", async () => {
-    expect((await ask({ hosts: ["a.com"] }, { headers: { "sec-fetch-site": "cross-site" } })).status).toBe(403);
+    expect((await ask({ hosts: ["a.com"] }, { "sec-fetch-site": "cross-site" })).status).toBe(403);
     expect((await ask({ hosts: Array(21).fill("a.com") })).status).toBe(400);
     expect((await ask({ hosts: [1] })).status).toBe(400);
     expect((await ask(null)).status).toBe(400);
     expect((await icons.fetch(new Request("https://app/api/icons"))).status).toBe(405);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers only signed-in users", async () => {
+    fetchMock.mockImplementation(async () => image());
+    for (const authorization of ["", "Bearer", "Basic abc"]) {
+      expect((await ask({ hosts: ["a.com"] }, { authorization })).status).toBe(401);
+    }
+    expect(loginCalls).toHaveLength(0);
+
+    login = async () => new Response("", { status: 403 });
+    expect((await ask({ hosts: ["a.com"] })).status).toBe(401);
+    login = async () => { throw new Error("offline"); };
+    expect((await ask({ hosts: ["a.com"] })).status).toBe(503);
+    login = async () => new Response("", { status: 500 });
+    expect((await ask({ hosts: ["a.com"] })).status).toBe(503);
+    vi.stubEnv("VITE_SUPABASE_URL", "");
+    expect((await ask({ hosts: ["a.com"] })).status).toBe(503);
+    vi.stubEnv("VITE_SUPABASE_URL", "https://login.invalid");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    login = async () => Response.json({ id: "user-1" });
+    expect((await ask({ hosts: ["a.com"] })).status).toBe(200);
+    expect(loginCalls.at(-1)!.headers).toEqual({ apikey: "public-key", authorization: "Bearer good" });
+    // The icon services never see the login
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toMatch(/good|public-key/);
+  });
+
+  it("does little work for one request, also with very long names", async () => {
+    const long = `${"a.".repeat(120)}example.com`;
+    expect(hostsToTry(long)).toEqual([long, "a.example.com", "example.com"]);
+    fetchMock.mockImplementation(async () => none());
+    await ask({ hosts: Array.from({ length: 20 }, (_, i) => `${"a.".repeat(100)}example${i}.com`) });
+    expect(fetchMock).toHaveBeenCalledTimes(20 * 3 * 2);
   });
 });
 
@@ -91,6 +140,7 @@ describe("icons in the app", () => {
     await done();
     expect(asked()).toEqual(["/api/icons"]);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ hosts: ["github.com", "none.com"] });
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer login-token");
     expect(store().icons["github.com"].icon).toMatch(/^data:/);
     expect(JSON.stringify(await db.metadata.toArray())).not.toMatch(/github|aW1n/);
 
@@ -122,6 +172,18 @@ describe("icons in the app", () => {
       await done();
     }
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for the next time when there is no login, for example after a long time offline", async () => {
+    server.sessionUserId = null;
+    store().request("github.com");
+    await done();
+    expect(fetchMock).not.toHaveBeenCalled();
+    server.sessionUserId = "user-1";
+    fetchMock.mockImplementation(async () => reply({ "github.com": "data:image/png;base64,aW1n" }));
+    store().request("github.com");
+    await done();
+    expect(store().icons["github.com"].icon).toMatch(/^data:/);
   });
 
   it("never asks for addresses at home", () => {

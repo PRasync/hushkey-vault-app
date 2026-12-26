@@ -1,208 +1,92 @@
-/**
- * Findings Manager Component - Phase 2 Guardian Feature
- * Manages security findings with resolution workflow
- */
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CheckCircle } from "lucide-react";
+import { toastError } from "../stores/feedback";
+import { useItemStore } from "../stores/itemStore";
+import { supabase } from "../supabaseClient";
+import { Button } from "./ui/Button";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { Skeleton } from "./ui/Skeleton";
+import { Tabs } from "./ui/Tabs";
 
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '../supabaseClient';
-import { useItemStore } from '../stores/itemStore';
-import { 
-  AlertTriangle, 
-  CheckCircle, 
-  XCircle, 
-  Clock, 
-  X, 
-  Loader2,
-  Wrench,
-  XOctagon
-} from 'lucide-react';
-import { Dialog } from "./ui/Dialog";
+type Filter = "open" | "resolved" | "all";
 
-interface FindingsManagerProps {
-  userId: string;
-  scanId?: string;
-  onClose: () => void;
-}
+const describe = ({ finding_type: type, details }: any) =>
+  type === "weak" ? "Weak password"
+  : type === "reused" ? `Same password on ${details?.reused_count ?? "more"} items`
+  : type === "compromised" ? (details?.breach_count ? `Seen ${details.breach_count.toLocaleString()} times in leaks` : "Seen in a leak")
+  : "Needs a look";
 
-export const FindingsManager: React.FC<FindingsManagerProps> = ({ 
-  userId, 
-  scanId, 
-  onClose 
-}) => {
-  const [findings, setFindings] = useState<any[]>([]);
-  const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('open');
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const { items } = useItemStore();
-  
+/** What the scans found. A finding goes away when it is fixed or hidden. */
+export const FindingsManager: React.FC<{ userId: string; onClose: () => void }> = ({ userId, onClose }) => {
+  const items = useItemStore((state) => state.items);
+  const [findings, setFindings] = useState<any[] | null>(null);
+  const [filter, setFilter] = useState<Filter>("open");
+
   useEffect(() => {
-    if (userId) {
-      fetchFindings();
-    }
-  }, [userId, scanId, filter]);
-  
-  const fetchFindings = async () => {
-    setLoading(true);
-    try {
-      let query = supabase
-        .from('guardian_findings')
-        .select('*')
-        .eq('user_id', userId);
-      
-      if (scanId) query = query.eq('scan_id', scanId);
-      
-      if (filter === 'open') {
-        query = query.eq('resolved', false).eq('obsolete', false);
-      } else if (filter === 'resolved') {
-        query = query.eq('resolved', true);
-      }
-      // 'all' includes obsolete findings
-      
-      const { data, error } = await query.order('created_at', { ascending: false });
-      
-      setFindings(data || []);
-    } catch (error) {
-      console.error('Failed to fetch findings:', error);
-    } finally {
-      setLoading(false);
-    }
+    let active = true;
+    const load = async () => {
+      let query = supabase.from("guardian_findings").select("*").eq("user_id", userId);
+      if (filter === "open") query = query.eq("resolved", false).eq("obsolete", false);
+      if (filter === "resolved") query = query.eq("resolved", true);
+      const { data, error } = await query.order("created_at", { ascending: false });
+      if (error) throw error;
+      if (active) setFindings(data ?? []);
+    };
+    setFindings(null);
+    load().catch((error) => {
+      console.error("Findings:", error);
+      if (active) setFindings([]);
+      toastError("The findings cannot be loaded. Check your connection.");
+    });
+    return () => { active = false; };
+  }, [userId, filter]);
+
+  const hide = async (id: string) => {
+    const { error } = await supabase
+      .from("guardian_findings")
+      .update({ resolved: true, resolved_at: new Date().toISOString() })
+      .eq("id", id);
+    if (error) return toastError("This did not work. Check your connection and try again.");
+    setFindings((all) => all!.flatMap((finding) =>
+      finding.id !== id ? [finding] : filter === "open" ? [] : [{ ...finding, resolved: true }]));
   };
-  
-  const resolveFinding = async (findingId: string, resolution: string) => {
-    try {
-      await supabase
-        .from('guardian_findings')
-        .update({
-          resolved: true,
-          resolved_at: new Date().toISOString()
-        })
-        .eq('id', findingId);
-      
-      fetchFindings();
-    } catch (error) {
-      console.error('Failed to resolve finding:', error);
-    }
-  };
-  
-  const getSeverityIcon = (severity: string) => {
-    switch (severity) {
-      case 'critical': return <XCircle className="text-red-500" size={16} />;
-      case 'high': return <AlertTriangle className="text-orange-500" size={16} />;
-      case 'medium': return <AlertTriangle className="text-yellow-500" size={16} />;
-      default: return <Clock className="text-blue-500" size={16} />;
-    }
-  };
-  
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      case 'critical': return 'border-red-500/50 bg-red-900/10';
-      case 'high': return 'border-orange-500/50 bg-orange-900/10';
-      case 'medium': return 'border-yellow-500/50 bg-yellow-900/10';
-      default: return 'border-blue-500/50 bg-blue-900/10';
-    }
-  };
-  
+
   return (
-    <Dialog label="Findings" onClose={onClose} closeOnBackdrop={false} className="max-w-4xl overflow-y-auto">
-      <div className="p-6 border-b border-gray-800 flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <AlertTriangle size={24} className="text-primary-400" /> Findings
-        </h2>
-        <button aria-label="Close" onClick={onClose} className="tap text-gray-400 hover:text-white">
-          <X size={20} />
-        </button>
-      </div>
-      
-      <div className="p-6">
-        <div className="flex gap-2 mb-6">
-          {(['all', 'open', 'resolved'] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-sm capitalize transition-colors ${
-                filter === f ? 'bg-primary-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-              }`}
-            >
-              {f} {f === 'open' && findings.filter(f => !f.resolved).length > 0 && `(${findings.filter(f => !f.resolved).length})`}
-            </button>
-          ))}
-        </div>
-        
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 size={32} className="animate-spin text-primary-400" />
-          </div>
+    <Dialog side label="Findings" onClose={onClose}>
+      <DialogHeader title="Findings" onClose={onClose} />
+      <div className="p-5 space-y-4 overflow-y-auto">
+        <Tabs label="Show" full value={filter} onChange={setFilter}
+          tabs={[{ value: "open", label: "Open" }, { value: "resolved", label: "Done" }, { value: "all", label: "All" }]} />
+        {!findings ? (
+          <Skeleton rows={4} />
         ) : findings.length === 0 ? (
-          <div className="text-center py-8 text-gray-400">
-            <CheckCircle size={48} className="mx-auto mb-4 text-green-500" />
-            <p>No {filter === 'all' ? '' : filter} findings</p>
-          </div>
+          <p className="py-8 flex flex-col items-center gap-3 text-gray-300">
+            <CheckCircle size={24} className="text-green-400" /> Nothing here
+          </p>
         ) : (
-          <div className="space-y-3">
-            {findings.map(finding => (
-              <div key={finding.id} className={`border rounded-xl p-3 md:p-4 ${getSeverityColor(finding.severity)}`}>
-                <div className="flex items-start gap-3">
-                  <div className="p-2 bg-gray-900 rounded-lg shrink-0">
-                    {getSeverityIcon(finding.severity)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-white text-sm md:text-base truncate">{items.find(i => i.id === finding.item_id)?.name || 'Deleted item'}</div>
-                    <div className="text-xs md:text-sm text-gray-400 mt-1">
-                      {finding.finding_type === 'weak' && `Weak password (score: ${finding.details?.score})`}
-                      {finding.finding_type === 'reused' && `Used on ${finding.details?.reused_count || 'multiple'} accounts`}
-                      {finding.finding_type === 'compromised' && `Seen ${finding.details?.breach_count ?? 'several'} times in leaks`}
-                    </div>
-                    <div className="flex items-center gap-2 mt-2 flex-wrap">
-                      <span className={`text-xs px-2 py-0.5 md:py-1 rounded-full capitalize ${
-                        finding.severity === 'critical' ? 'bg-red-500/20 text-red-400' :
-                        finding.severity === 'high' ? 'bg-orange-500/20 text-orange-400' :
-                        finding.severity === 'medium' ? 'bg-yellow-500/20 text-yellow-400' :
-                        'bg-blue-500/20 text-blue-400'
-                      }`}>
-                        {finding.severity}
-                      </span>
-                      {finding.obsolete && (
-                        <span className="text-xs px-2 py-0.5 md:py-1 rounded-full bg-gray-700/50 text-gray-400">
-                          Replaced by a newer scan
-                        </span>
-                      )}
-                      <span className="text-xs text-gray-400">
-                        {new Date(finding.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex gap-1.5 md:gap-2 shrink-0">
-                    {!finding.resolved ? (
-                      <>
-                        <button
-                          onClick={() => navigate(`/items/${finding.item_id}`)}
-                          className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-primary-600 hover:bg-primary-700 text-white text-xs md:text-sm rounded-lg transition-colors"
-                          title="Fix Now"
-                        >
-                          <Wrench size={14} className="md:w-4 md:h-4" />
-                          <span className="hidden md:inline">Fix</span>
-                        </button>
-                        <button
-                          onClick={() => resolveFinding(finding.id, 'dismissed')}
-                          className="flex items-center gap-1.5 px-2 md:px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs md:text-sm rounded-lg transition-colors"
-                          title="Dismiss"
-                        >
-                          <XOctagon size={14} className="md:w-4 md:h-4" />
-                          <span className="hidden md:inline">Dismiss</span>
-                        </button>
-                      </>
+          <ul className="border border-gray-800 rounded-2xl divide-y divide-gray-800">
+            {findings.map((finding) => {
+              const item = items.find(({ id }) => id === finding.item_id);
+              return (
+                <li key={finding.id} className="flex items-center gap-2 pr-3">
+                  <div className="flex-1 min-w-0 px-4 py-3">
+                    {item ? (
+                      <Link to={`/items/${item.id}`} className="tap font-medium text-white hover:text-primary-300 break-words">{item.name}</Link>
                     ) : (
-                      <div className="flex items-center gap-1 text-green-500">
-                        <CheckCircle size={14} className="md:w-4 md:h-4" />
-                        <span className="text-xs md:text-sm hidden md:inline">Resolved</span>
-                      </div>
+                      <span className="font-medium text-gray-300">Deleted item</span>
                     )}
+                    <p className="text-xs text-gray-400">
+                      {describe(finding)}, {new Date(finding.created_at).toLocaleDateString()}
+                    </p>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                  {!finding.resolved && !finding.obsolete && (
+                    <Button variant="ghost" onClick={() => void hide(finding.id)}>Hide</Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
     </Dialog>

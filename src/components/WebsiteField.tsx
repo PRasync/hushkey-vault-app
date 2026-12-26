@@ -11,12 +11,14 @@ interface WebsiteFieldProps {
   onChange: (value: string) => void;
   isEditing: boolean;
   labelClass: string;
+  /** Takes half of the row, when it only shows the address */
+  half?: boolean;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
 
 /** A website address. https:// is a button next to it, never part of the text. */
 export const WebsiteField: React.FC<WebsiteFieldProps> = ({
-  label, value = "", onChange, isEditing, labelClass, inputProps,
+  label, value = "", onChange, isEditing, labelClass, half, inputProps,
 }) => {
   const id = useId();
   const site = parseWebsite(value);
@@ -28,9 +30,9 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
 
   if (!isEditing) {
     return (
-      <div className="space-y-1 sm:col-span-2">
+      <div className={half ? "" : "sm:col-span-2"}>
         <dt className={labelClass}>{label}</dt>
-        <dd className="flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-xl p-3">
+        <dd className="mt-1 flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-lg px-3 py-1.5">
           <span className="w-5 h-5 shrink-0 text-gray-400">
             <SiteIcon url={value} fallback={<Globe size={20} />} />
           </span>
@@ -69,7 +71,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
   return (
     <div className="space-y-1">
       <label htmlFor={id} className={labelClass}>{label}</label>
-      <div className={`flex items-center bg-gray-950 border rounded-xl focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-700"}`}>
+      <div className={`flex items-center bg-gray-950 border rounded-lg focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-700"}`}>
         <span className="w-5 h-5 ml-3 shrink-0 text-gray-400">
           <SiteIcon url={value} fallback={<Globe size={20} />} />
         </span>
@@ -81,7 +83,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
             onChange(toUrl({ scheme: next, rest: site.rest }));
           }}
           title={scheme === "https" ? "Change to http://, for devices at home" : "Change to https://"}
-          className={`pl-2 pr-1 py-3 shrink-0 select-none hover:text-white ${scheme === "http" ? "text-amber-400" : "text-gray-400"}`}
+          className={`pl-2 pr-1 py-2 shrink-0 select-none hover:text-white ${scheme === "http" ? "text-amber-400" : "text-gray-400"}`}
         >
           {scheme}://
         </button>
@@ -112,14 +114,14 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
           onBlur={() => setIsFocused(false)}
           placeholder="example.com"
           aria-invalid={!!error}
-          className="flex-1 min-w-0 bg-transparent border-none outline-none py-3 pr-2 text-white placeholder-gray-400"
+          className="flex-1 min-w-0 bg-transparent border-none outline-none py-2 pr-2 text-white placeholder-gray-400"
         />
         {site.rest && (
           <button
             type="button"
             onClick={() => onChange("")}
             aria-label="Clear website"
-            className="p-3 shrink-0 text-gray-400 hover:text-white"
+            className="tap px-3 py-2 shrink-0 text-gray-400 hover:text-white"
           >
             <X size={16} />
           </button>
@@ -133,7 +135,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
               type="button"
               onMouseDown={(e) => e.preventDefault()} // keep the cursor in the field
               onClick={() => onChange(toUrl({ scheme, rest: `${name}.${ending}` }))}
-              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-sm"
+              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700"
             >
               <span className="text-gray-400">{name}</span>
               <span className="text-primary-400">.{ending}</span>
@@ -142,7 +144,7 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
         </div>
       )}
       {error && (
-        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-sm" role="alert">
+        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-xs" role="alert">
           <AlertCircle size={12} /> {error}
         </p>
       )}

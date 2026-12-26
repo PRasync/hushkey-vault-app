@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { getWordHelp, replaceWord } from "../../services/wordHelp";
-import { inputClass } from "./AuthCard";
+import {  } from "./AuthCard";
+import { inputClass } from "../ui/styles";
 
 interface PassphraseInputProps {
   value: string;
@@ -67,7 +68,7 @@ export const PassphraseInput: React.FC<PassphraseInputProps> = ({
         <button
           type="button"
           onClick={() => { setShow(true); input.current?.focus(); }}
-          className="tap mt-2 text-sm text-primary-300 hover:text-primary-200"
+          className="tap mt-2 text-primary-300 hover:text-primary-200"
         >
           Show it and get help with spelling
         </button>
@@ -75,14 +76,14 @@ export const PassphraseInput: React.FC<PassphraseInputProps> = ({
       {help && (
         <div className="mt-2 flex flex-wrap items-center gap-2" aria-live="polite">
           {help.kind === "correct" && (
-            <span className="text-sm text-amber-300">Did you mean</span>
+            <span className="text-amber-300">Did you mean</span>
           )}
           {help.options.map((word) => (
             <button
               key={word}
               type="button"
               onClick={() => choose(word)}
-              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-sm text-white"
+              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white"
             >
               {word}
             </button>

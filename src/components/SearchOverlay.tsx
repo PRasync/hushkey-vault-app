@@ -91,24 +91,24 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
           {/* Results */}
           <div 
             ref={resultsRef}
-            className="overflow-y-auto custom-scrollbar"
+            className="overflow-y-auto"
           >
             {!query.trim() ? (
               <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
-                <p className="text-sm">Type a name, website or username</p>
+                <p >Type a name, website or username</p>
               </div>
             ) : totalResults === 0 ? (
               <div className="p-6 md:p-8 text-center text-gray-400">
                 <Search size={32} className="mx-auto mb-3 opacity-50" />
-                <p className="text-sm" role="status">Nothing found for “{query}”</p>
+                <p  role="status">Nothing found for “{query}”</p>
               </div>
             ) : (
               <div className="py-2">
                 {/* Vaults section */}
                 {searchResults.vaults.length > 0 && (
                   <>
-                    <div className="px-4 py-2 text-xs font-semibold text-gray-400">
+                    <div className="px-4 py-2 text-xs font-medium text-gray-400">
                       Vaults ({searchResults.vaults.length})
                     </div>
                     {searchResults.vaults.map((vault, index) => (
@@ -147,7 +147,7 @@ const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, items, v
                 {/* Items section */}
                 {searchResults.items.length > 0 && (
                   <>
-                    <div className="px-4 py-2 text-xs font-semibold text-gray-400">
+                    <div className="px-4 py-2 text-xs font-medium text-gray-400">
                       Items ({searchResults.items.length})
                     </div>
                     {searchResults.items.map((item, index) => {

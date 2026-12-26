@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ArrowLeft, X } from "lucide-react";
+import { IconButton } from "./IconButton";
 
 interface DialogProps {
   /** Read out by screen readers */
@@ -10,6 +12,8 @@ interface DialogProps {
   closeOnBackdrop?: boolean;
   /** At the top of the screen, so that a keyboard does not cover it */
   top?: boolean;
+  /** A panel at the right side, for tasks with steps. It covers a phone completely. */
+  side?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -25,7 +29,7 @@ const open: HTMLElement[] = [];
  * The element with `data-autofocus` gets the focus.
  */
 export const Dialog: React.FC<DialogProps> = ({
-  label, onClose, closeOnBackdrop = true, top = false, className = "max-w-md", children,
+  label, onClose, closeOnBackdrop = true, top = false, side = false, className = "max-w-md", children,
 }) => {
   const panel = useRef<HTMLDivElement>(null);
   // Read this while drawing: afterwards an autoFocus field already has the focus
@@ -69,8 +73,10 @@ export const Dialog: React.FC<DialogProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex justify-center p-4 bg-black/75 animate-fade ${
-        top ? "items-start pt-[calc(1rem+env(safe-area-inset-top))] md:pt-24" : "items-center"
+      className={`fixed inset-0 z-[60] flex bg-black/75 animate-fade ${
+        side ? "justify-end"
+        : top ? "justify-center p-4 items-start pt-[calc(1rem+env(safe-area-inset-top))] md:pt-24"
+        : "justify-center p-4 items-center"
       }`}
       // React sends events of a portal to its parents: a click here is not a click there
       onClick={(event) => event.stopPropagation()}
@@ -84,7 +90,11 @@ export const Dialog: React.FC<DialogProps> = ({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`relative flex flex-col w-full max-h-[90dvh] overflow-hidden bg-gray-900 border border-gray-800 rounded-2xl shadow-2xl outline-none animate-fade-in ${className}`}
+        className={`relative flex flex-col w-full bg-gray-900 border-gray-800 shadow-2xl outline-none ${
+          side
+            ? "h-full sm:max-w-md sm:border-l pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-slide-in"
+            : `max-h-[90dvh] overflow-hidden border rounded-2xl animate-fade-in ${className}`
+        }`}
       >
         {children}
       </div>
@@ -92,3 +102,21 @@ export const Dialog: React.FC<DialogProps> = ({
     document.body
   );
 };
+
+/** The top of a dialog. With `onBack`, it leads to the step before. */
+export const DialogHeader: React.FC<{
+  title: string;
+  /** What it is about, for example the name of the item */
+  text?: string;
+  onClose: () => void;
+  onBack?: () => void;
+}> = ({ title, text, onClose, onBack }) => (
+  <div className={`shrink-0 pr-3 py-2.5 border-b border-gray-800 flex items-center gap-2 ${onBack ? "pl-3" : "pl-5"}`}>
+    {onBack && <IconButton label="Back" onClick={onBack}><ArrowLeft size={20} /></IconButton>}
+    <div className="flex-1 min-w-0">
+      <h2 className="text-lg font-bold text-white">{title}</h2>
+      {text && <p className="text-xs text-gray-400 truncate">{text}</p>}
+    </div>
+    <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
+  </div>
+);

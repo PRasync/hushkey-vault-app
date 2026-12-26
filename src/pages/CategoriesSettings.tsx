@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Check, Loader2, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import { useCategoryStore } from "../stores/categoryStore";
 import { ask, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
 import type { Category } from "../../types";
 import { IconButton } from "../components/ui/IconButton";
+import { Skeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass, inputClass, labelClass } from "../components/ui/styles";
 
 // The class is what is saved with the category
 const COLORS = [
@@ -15,15 +18,16 @@ const COLORS = [
 ];
 
 const CategoriesSettings: React.FC = () => {
-  const { categories, loadCategories, addCategory, deleteCategory, isLoading } = useCategoryStore();
+  const { categories, loadCategories, addCategory, deleteCategory } = useCategoryStore();
   const items = useItemStore((state) => state.items);
+  const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLORS[0][0]);
   const [error, setError] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
   useEffect(() => {
-    void loadCategories();
+    void loadCategories().finally(() => setReady(true));
     void useItemStore.getState().loadItems();
   }, [loadCategories]);
 
@@ -70,9 +74,9 @@ const CategoriesSettings: React.FC = () => {
     <div className="max-w-2xl mx-auto space-y-6">
       <PageHeader title="Categories" backTo="/settings" backLabel="Settings" />
 
-      <form onSubmit={add} noValidate className="p-5 bg-gray-900 border border-gray-800 rounded-2xl space-y-5">
+      <form onSubmit={add} noValidate className={`${cardClass} p-5 space-y-5`}>
         <div>
-          <label htmlFor="category-name" className="block mb-1.5 text-sm font-medium text-gray-200">New category</label>
+          <label htmlFor="category-name" className={labelClass}>New category</label>
           <input
             id="category-name"
             value={name}
@@ -81,12 +85,12 @@ const CategoriesSettings: React.FC = () => {
             maxLength={50}
             aria-invalid={!!error}
             aria-describedby={error ? "category-error" : undefined}
-            className="w-full bg-gray-950 border border-gray-700 aria-[invalid=true]:border-red-500 rounded-xl px-3 py-2.5 text-white placeholder-gray-400 focus:border-primary-500 outline-none"
+            className={inputClass}
           />
-          {error && <p id="category-error" role="alert" className="mt-1.5 text-sm text-red-400">{error}</p>}
+          {error && <p id="category-error" role="alert" className="mt-1.5 text-xs text-red-400">{error}</p>}
         </div>
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-gray-200">Colour</legend>
+          <legend className={labelClass}>Colour</legend>
           <div className="flex flex-wrap gap-3">
             {COLORS.map(([className, label]) => (
               <button
@@ -95,24 +99,24 @@ const CategoriesSettings: React.FC = () => {
                 aria-label={label}
                 aria-pressed={color === className}
                 onClick={() => setColor(className)}
-                className={`tap w-10 h-10 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
+                className={`tap w-8 h-8 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
               >
                 {color === className && <Check size={18} className="text-gray-950" />}
               </button>
             ))}
           </div>
         </fieldset>
-        <button type="submit" disabled={isAdding} className="h-11 px-6 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium inline-flex items-center gap-2 disabled:opacity-70 transition-colors">
-          {isAdding && <Loader2 size={18} className="animate-spin" />} Add
-        </button>
+        <Button variant="primary" busy={isAdding} type="submit">
+          Add
+        </Button>
       </form>
 
-      {isLoading && categories.length === 0 ? (
-        <div className="h-20 bg-gray-900 rounded-2xl animate-pulse" aria-label="Loading" />
+      {!ready && categories.length === 0 ? (
+        <Skeleton rows={3} />
       ) : categories.length === 0 ? (
         <p className="px-1 text-gray-400">You have no categories yet.</p>
       ) : (
-        <ul className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800">
+        <ul className={`${cardClass} divide-y divide-gray-800`}>
           {categories.map((category) => {
             const count = countOf(category);
             return (
@@ -120,7 +124,7 @@ const CategoriesSettings: React.FC = () => {
                 <span className={`w-4 h-4 rounded-full shrink-0 ${category.color}`} aria-hidden="true" />
                 <span className="flex-1 min-w-0">
                   <span className="block font-medium text-white break-words">{category.name}</span>
-                  <span className="block text-sm text-gray-400">{count === 1 ? "1 item" : `${count} items`}</span>
+                  <span className="block text-xs text-gray-400">{count === 1 ? "1 item" : `${count} items`}</span>
                 </span>
                 <IconButton label={`Delete ${category.name}`} onClick={() => void remove(category)}><Trash2 size={18} /></IconButton>
               </li>

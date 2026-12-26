@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Folder, RotateCcw, Trash2 } from "lucide-react";
 import DatabaseService from "../services/database";
 import { useAuthStore } from "../stores/auth";
@@ -7,12 +8,13 @@ import { useTrashStore } from "../stores/trashStore";
 import type { Vault } from "../../types";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { ItemTypeIcon, typeLabel } from "../components/itemTypes";
-import { Link } from "react-router-dom";
+import { Skeleton } from "../components/ui/Skeleton";
+import { BackLink } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 const DAY = 24 * 60 * 60 * 1000;
 const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
-
-const actionClass = "min-h-[44px] flex-1 sm:flex-none px-4 rounded-xl text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors";
 
 const Row: React.FC<{
   icon: React.ReactNode;
@@ -26,30 +28,31 @@ const Row: React.FC<{
       <span className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center shrink-0">{icon}</span>
       <span className="min-w-0">
         <span className="block font-medium text-white break-words">{name}</span>
-        <span className="block text-sm text-gray-400">{text}</span>
+        <span className="block text-xs text-gray-400">{text}</span>
       </span>
     </div>
     <div className="flex gap-2">
-      <button onClick={onRestore} aria-label={`Restore ${name}`} className={`${actionClass} bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white`}>
+      <Button className="flex-1 sm:flex-none" onClick={onRestore} aria-label={`Restore ${name}`}>
         <RotateCcw size={16} /> Restore
-      </button>
-      <button onClick={onDelete} aria-label={`Delete forever: ${name}`} className={`${actionClass} border border-red-500/40 text-red-300 hover:bg-red-950/60`}>
+      </Button>
+      <Button variant="dangerOutline" className="flex-1 sm:flex-none" onClick={onDelete} aria-label={`Delete forever: ${name}`}>
         <Trash2 size={16} /> Delete forever
-      </button>
+      </Button>
     </div>
   </li>
 );
 
 const Trash: React.FC = () => {
   const {
-    deletedItems, deletedVaults, loadTrash, restoreItem, restoreVault, permanentDeleteItem, permanentDeleteVault, emptyTrash, isLoading,
+    deletedItems, deletedVaults, loadTrash, restoreItem, restoreVault, permanentDeleteItem, permanentDeleteVault, emptyTrash,
   } = useTrashStore();
   const userId = useAuthStore((state) => state.user?.id);
+  const [ready, setReady] = useState(false);
   const [days, setDays] = useState<number | null>(null);
   const [restoring, setRestoring] = useState<Vault | null>(null);
 
   useEffect(() => {
-    void loadTrash();
+    void loadTrash().finally(() => setReady(true));
     if (userId) DatabaseService.getAutoDeleteDays(userId).then(setDays, () => {});
   }, [loadTrash, userId]);
 
@@ -106,22 +109,21 @@ const Trash: React.FC = () => {
         confirmText="Restore all"
         type="info"
       >
-        <button
+        <Button variant="ghost" className="w-full mt-3"
           onClick={() => {
             const vault = restoring!;
             setRestoring(null);
             void run(() => restoreVault(vault.id, false), "Restored without its items");
-          }}
-          className="w-full mt-3 h-12 rounded-xl text-gray-300 hover:text-white font-medium"
-        >
+          }}>
           Only the empty vault
-        </button>
+        </Button>
       </ConfirmationModal>
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="mr-auto">
-          <h1 className="text-2xl md:text-3xl font-bold text-white">Trash</h1>
-          <p className="mt-1 text-sm text-gray-400">
+          <span className="md:hidden"><BackLink to="/settings">Settings</BackLink></span>
+          <h1 className="text-xl md:text-2xl font-bold text-white">Trash</h1>
+          <p className="mt-1 text-xs text-gray-400">
             {days === 0 ? "Stays here until you delete it."
               : days ? `Gone for good after ${count(days, "day")}.`
               : "Deleted items and vaults."}{" "}
@@ -129,21 +131,19 @@ const Trash: React.FC = () => {
           </p>
         </div>
         {!isEmpty && (
-          <button onClick={empty} className="h-11 px-5 rounded-xl border border-red-500/40 text-red-300 hover:bg-red-950/60 font-medium transition-colors">
+          <Button variant="dangerOutline" onClick={empty}>
             Empty trash
-          </button>
+          </Button>
         )}
       </div>
 
-      {isLoading && isEmpty ? (
-        <div className="space-y-3" aria-label="Loading">
-          {Array.from({ length: 3 }, (_, i) => <div key={i} className="h-20 bg-gray-900 rounded-2xl animate-pulse" />)}
-        </div>
+      {!ready && isEmpty ? (
+        <Skeleton rows={3} />
       ) : isEmpty ? (
-        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        <div className={`${cardClass} p-6 md:p-8`}>
           <Trash2 size={24} className="mb-3 text-primary-300" />
           <p className="font-medium text-white">The trash is empty</p>
-          <p className="mt-1 text-sm text-gray-400">Things you delete come here first.</p>
+          <p className="mt-1 text-xs text-gray-400">Things you delete come here first.</p>
         </div>
       ) : (
         <>

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { KeyRound, Loader2, Sparkles } from "lucide-react";
+import { KeyRound, Sparkles } from "lucide-react";
 import { checkPassphrase, cleanPassphrase, suggestPassphrase } from "../../services/vaultKey";
-import { buttonClass, secondaryButtonClass, StepHeader } from "./AuthCard";
+import { StepHeader } from "./AuthCard";
 import { PassphraseInput } from "./PassphraseInput";
+import { Button } from "../ui/Button";
 
 interface NewPassphraseProps {
   onDone: (passphrase: string) => void | Promise<void>;
@@ -52,13 +53,13 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         {children ??
           "You type it once on each new device. Capital letters do not matter. Do not use the password you sign in with."}
       </StepHeader>
-      <button type="button" onClick={suggest} className={secondaryButtonClass}>
+      <Button large className="w-full" onClick={suggest}>
         <Sparkles size={16} /> {suggested ? "Suggest another" : "Suggest a strong one"}
-      </button>
+      </Button>
       {suggested && suggested === passphrase && (
         <div className="bg-gray-950 border border-gray-700 rounded-lg p-4 text-center">
           <p data-testid="suggested" className="text-lg text-white select-all">{suggested}</p>
-          <p className="text-sm text-amber-300 mt-2">
+          <p className="text-amber-300 mt-2">
             Write these words down on paper before you go on.
           </p>
         </div>
@@ -76,11 +77,10 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         wordHelp={!!suggested}
         disabled={busy}
       />
-      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
-      <button type="submit" disabled={busy || !passphrase || !again} className={buttonClass}>
-        {busy && <Loader2 size={18} className="animate-spin" />}
+      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!passphrase || !again}>
         {button}
-      </button>
+      </Button>
     </form>
   );
 };

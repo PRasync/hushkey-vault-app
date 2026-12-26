@@ -7,7 +7,10 @@ import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
 import { withNames } from "../utils/logNames";
 import { ITEM_TYPES, typeInText } from "../components/itemTypes";
+import { Skeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 const ACTIONS: Record<string, { label: string; icon: React.ElementType; color: string }> = {
   LOGIN: { label: "Unlocked", icon: LogIn, color: "text-blue-400" },
@@ -92,37 +95,33 @@ const AuditLogsSettings: React.FC = () => {
             placeholder="Search"
             value={search}
             onChange={(event) => { setSearch(event.target.value); setLimit(PAGE); }}
-            className="w-full h-11 pl-11 pr-3 bg-gray-900 border border-gray-700 rounded-xl text-white placeholder-gray-400 focus:border-primary-500 outline-none"
+            className="w-full h-9 pl-11 pr-3 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:border-primary-500 outline-none"
           />
         </div>
         <select
           aria-label="Show"
           value={action}
           onChange={(event) => { setAction(event.target.value); setLimit(PAGE); }}
-          className="h-11 px-3 rounded-xl bg-gray-800 border border-gray-700 text-white text-sm font-medium"
+          className="tap h-9 px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
         >
           <option value="">Everything</option>
           {actions.map((name) => <option key={name} value={name}>{describe(name).label}</option>)}
         </select>
-        <button
+        <Button
           onClick={download}
-          disabled={found.length === 0}
-          className="h-11 px-4 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50 transition-colors"
-        >
+          disabled={found.length === 0}>
           <FileDown size={18} /> Save as CSV
-        </button>
+        </Button>
       </div>
 
       {failed ? (
-        <p role="alert" className="p-5 rounded-2xl bg-gray-900 border border-gray-800 text-gray-300">
+        <p role="alert" className={`${cardClass} p-5 text-gray-300`}>
           The activity cannot be loaded. Check your connection and open this page again.
         </p>
       ) : !logs ? (
-        <div className="space-y-2" aria-label="Loading">
-          {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-16 bg-gray-900 rounded-xl animate-pulse" />)}
-        </div>
+        <Skeleton rows={8} />
       ) : found.length === 0 ? (
-        <p className="p-5 rounded-2xl bg-gray-900 border border-gray-800 text-gray-300">
+        <p className={`${cardClass} p-5 text-gray-300`}>
           {logs.length === 0 ? "Nothing happened yet." : "Nothing matches."}
         </p>
       ) : (
@@ -140,9 +139,9 @@ const AuditLogsSettings: React.FC = () => {
                   <Icon size={18} className={`mt-1 shrink-0 ${color}`} />
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-white">{label}</p>
-                    <p className="text-sm text-gray-300 [overflow-wrap:anywhere]">{log.details}</p>
+                    <p className="text-gray-300 [overflow-wrap:anywhere]">{log.details}</p>
                   </div>
-                  <time dateTime={log.created_at} className="mt-0.5 text-sm text-gray-400 tabular-nums whitespace-nowrap">
+                  <time dateTime={log.created_at} className="mt-0.5 text-xs text-gray-400 tabular-nums whitespace-nowrap">
                     {time.toLocaleTimeString(undefined, { timeStyle: "short" })}
                   </time>
                 </div>
@@ -153,9 +152,9 @@ const AuditLogsSettings: React.FC = () => {
       )}
 
       {found.length > limit && (
-        <button onClick={() => setLimit(limit + PAGE)} className="w-full h-11 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium">
+        <Button className="w-full" onClick={() => setLimit(limit + PAGE)}>
           Show more
-        </button>
+        </Button>
       )}
     </div>
   );

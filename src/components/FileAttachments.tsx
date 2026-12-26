@@ -3,25 +3,18 @@
  * Upload, view, download, and delete file attachments
  * Deletions are staged during editing and committed by the parent on save.
  */
-
 import React, { useState, useRef, useEffect } from "react";
-import {
-  Download,
-  Eye,
-  Trash2,
-  File,
-  AlertTriangle,
-  X,
-  Plus,
-  Undo2,
-} from "lucide-react";
+import { Download, Eye, Trash2, File, Plus, Undo2 } from "lucide-react";
 import AttachmentsService, {
   FileMetadata,
   UploadProgress,
 } from "../services/attachmentsService";
 import { useAuthStore } from "../stores/auth";
 import { ItemType } from "../../types";
-import { Dialog } from "./ui/Dialog";
+import ConfirmationModal from "./ConfirmationModal";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
+
 
 interface FileAttachmentsProps {
   itemId: string;
@@ -109,7 +102,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
           (progress) => setUploadProgress(progress)
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Upload failed");
+        setError(err instanceof Error ? err.message : "The file was not added");
         break;
       }
     }
@@ -133,7 +126,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       setViewingFile(url);
       setViewingMimeType(mimeType);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Cannot view file");
+      setError(err instanceof Error ? err.message : "The file does not open");
     }
   };
 
@@ -157,7 +150,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       URL.revokeObjectURL(url);
       setShowDownloadWarning(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Download failed");
+      setError(err instanceof Error ? err.message : "The file was not downloaded");
     }
   };
 
@@ -182,16 +175,9 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       <div className="flex items-center justify-between">
         <h2 className="font-bold text-white">Attachments</h2>
         {isEditing && (
-          <button
-            type="button"
-            aria-label="Add files"
-            title="Add files"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="tap p-2 rounded-lg text-gray-300 hover:text-white hover:bg-gray-800 disabled:opacity-50"
-          >
+          <IconButton label="Add files" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             <Plus size={20} />
-          </button>
+          </IconButton>
         )}
       </div>
       <input
@@ -203,7 +189,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       />
 
       {error && (
-        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
+        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400">
           {error}
         </div>
       )}
@@ -211,8 +197,8 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       {uploading && uploadProgress && (
         <div className="p-4 bg-gray-800 rounded-lg">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-300">Uploading...</span>
-            <span className="text-sm text-gray-400">
+            <span className="text-gray-300">Uploading</span>
+            <span className="text-xs text-gray-400">
               {uploadProgress.percentage}%
             </span>
           </div>
@@ -234,7 +220,7 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <File className="w-5 h-5 text-gray-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-gray-200 truncate">{file.name}</p>
+                <p className="text-gray-200 truncate">{file.name}</p>
                 <p className="text-xs text-gray-400">
                   {(file.size / 1024).toFixed(1)} KB
                 </p>
@@ -245,31 +231,19 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 (file.mimeType.startsWith("image/") ||
                   file.mimeType === "application/pdf" ||
                   file.mimeType === "text/plain") && (
-                  <button type="button" aria-label={`View ${file.name}`}
-                    onClick={() => handleView(file.id, file.mimeType)}
-                    className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
-                    title="View"
-                  >
-                    <Eye className="w-4 h-4 text-gray-400" />
-                  </button>
+                  <IconButton label={`View ${file.name}`} className="hover:bg-gray-700" onClick={() => handleView(file.id, file.mimeType)}>
+                  <Eye size={16} />
+                </IconButton>
                 )}
               {!isEditing && (
-                <button type="button" aria-label={`Download ${file.name}`}
-                  onClick={() => handleDownload(file.id, file.name)}
-                  className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
-                  title="Download"
-                >
-                  <Download className="w-4 h-4 text-gray-400" />
-                </button>
+                <IconButton label={`Download ${file.name}`} className="hover:bg-gray-700" onClick={() => handleDownload(file.id, file.name)}>
+                  <Download size={16} />
+                </IconButton>
               )}
               {isEditing && (
-                <button type="button" aria-label={`Delete ${file.name}`}
-                  onClick={() => stageDelete(file.id)}
-                  className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
-                  title="Delete"
-                >
-                  <Trash2 className="w-4 h-4 text-red-400" />
-                </button>
+                <IconButton label={`Delete ${file.name}`} className="hover:bg-gray-700 !text-red-400" onClick={() => stageDelete(file.id)}>
+                  <Trash2 size={16} />
+                </IconButton>
               )}
             </div>
           </div>
@@ -284,43 +258,31 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
             <div className="flex items-center gap-3 flex-1 min-w-0">
               <File className="w-5 h-5 text-red-400 flex-shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-red-300 truncate line-through">{file.name}</p>
-                <p className="text-xs text-red-400/60">Will be deleted on save</p>
+                <p className="text-red-300 truncate line-through">{file.name}</p>
+                <p className="text-xs text-red-300">Goes away when you save</p>
               </div>
             </div>
-            <button type="button" aria-label={`Keep ${file.name}`}
-              onClick={() => unstageDelete(file.id)}
-              className="tap p-2 hover:bg-gray-700 rounded-lg transition-colors"
-              title="Undo delete"
-            >
-              <Undo2 className="w-4 h-4 text-gray-400" />
-            </button>
+            <IconButton label={`Keep ${file.name}`} className="hover:bg-gray-700" onClick={() => unstageDelete(file.id)}>
+                  <Undo2 size={16} />
+                </IconButton>
           </div>
         ))}
 
         {attachments.length === 0 && !isEditing && (
-          <div className="text-center py-2 text-gray-400 text-sm">
+          <div className="text-center py-2 text-gray-400 text-xs">
             No files
           </div>
         )}
       </div>
 
       {viewingFile && (
-        <Dialog label="File Preview" onClose={closePreview} className="max-w-4xl">
-          <div className="flex items-center justify-between p-4 border-b border-gray-800">
-            <h3 className="text-lg font-medium text-white">File Preview</h3>
-            <button type="button" aria-label="Close"
-              onClick={closePreview}
-              className="tap p-2 hover:bg-gray-800 rounded-lg transition-colors"
-            >
-              <X className="w-5 h-5 text-gray-400" />
-            </button>
-          </div>
+        <Dialog label="Preview" onClose={closePreview} className="max-w-4xl">
+          <DialogHeader title="Preview" onClose={closePreview} />
           <div className="p-4">
             {viewingMimeType?.startsWith("image/") ? (
               <img
                 src={viewingFile}
-                alt="File preview"
+                alt="Preview"
                 className="w-full h-auto max-h-[70vh] object-contain rounded-lg"
               />
             ) : viewingMimeType === "text/plain" ? (
@@ -328,54 +290,33 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
                 src={viewingFile}
                 className="w-full h-[70vh] rounded-lg bg-white"
                 sandbox="allow-same-origin"
-                title="File preview"
+                title="Preview"
               />
             ) : viewingMimeType === "application/pdf" ? (
               <iframe
                 src={viewingFile}
                 className="w-full h-[70vh] rounded-lg bg-white"
                 sandbox="allow-same-origin"
-                title="PDF preview"
+                title="Preview"
               />
             ) : (
               <div className="flex items-center justify-center h-[70vh] text-gray-400">
-                <p>Cannot render this file type</p>
+                <p>This file has no preview</p>
               </div>
             )}
           </div>
         </Dialog>
       )}
 
-      {showDownloadWarning && (
-        <Dialog label="Security Warning" onClose={() => setShowDownloadWarning(null)} className="max-w-md p-6">
-          <div className="flex items-start gap-4">
-            <AlertTriangle className="w-6 h-6 text-amber-500 flex-shrink-0 mt-1" />
-            <div className="flex-1">
-              <h3 className="text-lg font-medium text-white mb-2">
-                Security Warning
-              </h3>
-              <p className="text-sm text-gray-400 mb-4">
-                Downloading this file will save it unprotected on your device.
-                Make sure you're in a secure location.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => performDownload(showDownloadWarning)}
-                  className="flex-1 px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-lg transition-colors"
-                >
-                  Download Anyway
-                </button>
-                <button
-                  onClick={() => setShowDownloadWarning(null)}
-                  className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </Dialog>
-      )}
+      <ConfirmationModal
+        isOpen={!!showDownloadWarning}
+        onClose={() => setShowDownloadWarning(null)}
+        onConfirm={() => void performDownload(showDownloadWarning!)}
+        title="Download this file?"
+        message="The copy on your device is not protected."
+        confirmText="Download"
+        type="warning"
+      />
     </div>
   );
 };

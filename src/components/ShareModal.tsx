@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { X, Copy, Clock, Check, Scan, Lock, AlertCircle } from 'lucide-react';
+import { Copy, Check, Scan, Lock, AlertCircle } from 'lucide-react';
 import { Item, Vault } from '../../types';
 import { useShareStore } from '../stores/shareStore';
 import { useAuthStore } from '../stores/auth';
 import { buildVaultShare, EMPTY_VAULT } from '../services/vaultShare';
 import { QRCodeSVG } from 'qrcode.react';
-import { Dialog } from "./ui/Dialog";
-import { IconButton } from "./ui/IconButton";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { Button } from "./ui/Button";
+import { inputClass, labelClass } from "./ui/styles";
 
 interface ShareModalProps {
   isOpen: boolean;
@@ -106,17 +107,11 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
   return (
     <Dialog label={`Share ${item.name}`} onClose={onClose} className="max-w-md">
       
-      <div className="pl-5 pr-3 py-3 border-b border-gray-800 flex justify-between items-center gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold text-white">Share {type === 'vault' ? 'vault' : 'item'}</h2>
-          <p className="text-sm text-gray-400 truncate">{item.name}</p>
-        </div>
-        <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
-      </div>
+      <DialogHeader title={type === 'vault' ? 'Share vault' : 'Share item'} text={item.name} onClose={onClose} />
 
       <div className="p-6 space-y-4 overflow-y-auto">
         {error && (
-          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-2 text-red-400 text-sm">
+          <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-2 text-red-400">
             <AlertCircle size={16} />
             {error}
           </div>
@@ -124,31 +119,25 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
 
         {!shareUrl ? (
           <>
-            <p className="text-sm text-gray-300">
-              Makes a link that opens this {type} without an account. Anyone who has the link can use it.
+            <p className="text-gray-200">
+              {type === 'vault' ? 'Anyone with the link can see every password in this vault.' : 'Anyone with the link can see this item.'}
             </p>
-            {type === 'vault' && (
-              <p className="text-sm text-amber-300">It shows every item in this vault, with passwords. Later changes are not added.</p>
-            )}
 
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="expires-in" className="text-sm text-gray-300">Ends after</label>
-                  <div className="relative mt-1">
-                    <select id="expires-in" value={expiry} onChange={(e) => setExpiry(e.target.value)} className="w-full bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-white appearance-none focus:border-primary-500 outline-none">
+                  <label htmlFor="expires-in" className={labelClass}>Ends after</label>
+                  <select id="expires-in" value={expiry} onChange={(e) => setExpiry(e.target.value)} className={inputClass}>
                       <option value="1h">1 hour</option>
                       <option value="24h">24 hours</option>
                       <option value="7d">7 days</option>
                       <option value="30d">30 days</option>
                     </select>
-                    <Clock size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-                  </div>
                 </div>
 
                 <div>
-                  <label htmlFor="max-views" className="text-sm text-gray-300">Can be opened</label>
-                  <select id="max-views" value={maxViews || ''} onChange={(e) => setMaxViews(e.target.value ? Number(e.target.value) : undefined)} className="w-full mt-1 bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-white focus:border-primary-500 outline-none">
+                  <label htmlFor="max-views" className={labelClass}>Can be opened</label>
+                  <select id="max-views" value={maxViews || ''} onChange={(e) => setMaxViews(e.target.value ? Number(e.target.value) : undefined)} className={inputClass}>
                     <option value="">No limit</option>
                     <option value="1">1 time</option>
                     <option value="5">5 times</option>
@@ -161,16 +150,14 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
                 <label className="flex items-center gap-3 cursor-pointer p-3 bg-gray-950 border border-gray-800 rounded-lg hover:border-gray-700 transition-colors">
                   <input type="checkbox" checked={oneTimeAccess} onChange={(e) => setOneTimeAccess(e.target.checked)} className="w-4 h-4 accent-primary-500" />
                   <div className="flex-1">
-                    <span className="text-sm font-medium text-gray-200">Only once</span>
-                    <p className="text-xs text-gray-400">The link stops after it is opened</p>
+                    <span className="font-medium text-gray-200">Works only once</span>
                   </div>
                 </label>
 
                 <label className="flex items-center gap-3 cursor-pointer p-3 bg-gray-950 border border-gray-800 rounded-lg hover:border-gray-700 transition-colors">
                   <input type="checkbox" checked={passwordProtected} onChange={(e) => setPasswordProtected(e.target.checked)} className="w-4 h-4 accent-primary-500" />
                   <div className="flex-1">
-                    <span className="text-sm font-medium text-gray-200">Ask for a password</span>
-                    <p className="text-xs text-gray-400">Send it in another way than the link</p>
+                    <span className="font-medium text-gray-200">Ask for a password</span>
                   </div>
                 </label>
               </div>
@@ -178,18 +165,18 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
               {passwordProtected && (
                 <div className="relative">
                   <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input type="password" aria-label="Password for the link" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password for the link" className="w-full bg-gray-950 border border-gray-800 rounded-lg pl-10 pr-3 py-2.5 text-white focus:border-primary-500 outline-none" />
+                  <input type="password" aria-label="Password for the link" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password for the link" className={`${inputClass} pl-10`} />
                 </div>
               )}
             </div>
 
-            <button onClick={generateLink} disabled={isGenerating} className="w-full py-3 bg-primary-600 hover:bg-primary-700 disabled:opacity-50 text-white rounded-lg font-medium shadow-lg transition active:scale-95">
-              {isGenerating ? 'Making the link…' : 'Make link'}
-            </button>
+            <Button variant="primary" className="w-full" onClick={generateLink} busy={isGenerating}>
+              Make link
+            </Button>
           </>
         ) : (
           <>
-            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl shadow-xl border-4 border-white">
+            <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl">
               <QRCodeSVG value={shareUrl} size={200} />
               <div className="text-black text-xs font-bold mt-4 flex items-center gap-1.5 bg-gray-100 px-3 py-1 rounded-full">
                 <Scan size={14} /> Scan to open
@@ -198,16 +185,16 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
 
             <div className="space-y-2">
               <div className="flex gap-2">
-                <div className="flex-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-sm text-gray-300 truncate font-mono select-all">
+                <div className="flex-1 bg-gray-950 border border-gray-800 rounded-xl px-3 py-2.5 text-gray-300 truncate font-mono select-all">
                   {shareUrl}
                 </div>
-                <button aria-label="Copy link" onClick={handleCopy} className={`tap p-2.5 rounded-xl border transition ${copied ? 'bg-green-500/10 border-green-500/30 text-green-500' : 'bg-gray-800 border-gray-700 text-white hover:bg-gray-700'}`}>
+                <Button aria-label="Copy link" onClick={handleCopy}>
                   {copied ? <Check size={18} /> : <Copy size={18} />}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <p className="text-sm text-gray-300">
+            <p className="text-gray-300">
               Ends {new Date(getExpiryDate()!).toLocaleString()}
               {oneTimeAccess ? ', or after it is opened once' : maxViews ? `, or after it is opened ${maxViews} times` : ''}.
               {passwordProtected && ' It asks for your password.'}

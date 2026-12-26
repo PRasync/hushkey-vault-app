@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Check, Copy, Download, LifeBuoy, Loader2 } from "lucide-react";
+import { Check, Copy, Download, LifeBuoy } from "lucide-react";
 import { cleanRecoveryCode } from "../../services/vaultKey";
-import { buttonClass, inputClass, secondaryButtonClass, StepHeader } from "./AuthCard";
+import { StepHeader } from "./AuthCard";
+import { Button } from "../ui/Button";
+import { inputClass, labelClass } from "../ui/styles";
 
 interface RecoveryCodeProps {
   code: string;
@@ -60,14 +62,14 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
         {code}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={copy} className={secondaryButtonClass}>
+        <Button large className="w-full" onClick={copy}>
           {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? "Copied" : "Copy"}
-        </button>
-        <button type="button" onClick={download} className={secondaryButtonClass}>
+        </Button>
+        <Button large className="w-full" onClick={download}>
           <Download size={16} /> Save file
-        </button>
+        </Button>
       </div>
-      <label className="text-sm text-gray-400">
+      <label className={labelClass}>
         After you saved it, type the last 5 characters:
         <input
           type="text"
@@ -81,11 +83,10 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
           disabled={busy}
         />
       </label>
-      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
-      <button type="submit" disabled={busy || !typed} className={buttonClass}>
-        {busy && <Loader2 size={18} className="animate-spin" />}
+      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!typed}>
         {busy ? "Securing your vault…" : button}
-      </button>
+      </Button>
     </form>
   );
 };

@@ -11,6 +11,14 @@ const primary = Object.fromEntries(
 export default {
   content: ["./index.html", "./*.tsx", "./src/**/*.{ts,tsx}"],
   theme: {
+    // The only five sizes: small print, text, titles of parts, of pages on phones, and on computers
+    fontSize: {
+      xs: ["12px", "16px"],
+      base: ["14px", "20px"],
+      lg: ["16px", "22px"],
+      xl: ["20px", "26px"],
+      "2xl": ["24px", "30px"],
+    },
     extend: {
       fontFamily: {
         sans: ["Encode Sans", "sans-serif"],

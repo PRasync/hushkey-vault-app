@@ -10,16 +10,17 @@ import type { NotificationSettings } from "../../types";
 import { PageHeader } from "../components/ui/PageHeader";
 import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
 import { Switch } from "../components/ui/Switch";
+import { Button } from "../components/ui/Button";
 
 // Only what the app really sends. The other columns in the database wait for their feature.
 const HOW = [
-  { key: "pushNotifications", icon: Bell, title: "On this device", text: "Shows a message of the browser or phone" },
-  { key: "emailNotifications", icon: Mail, title: "By email", text: "" },
+  { key: "pushNotifications", icon: Bell, title: "On this device" },
+  { key: "emailNotifications", icon: Mail, title: "By email" },
 ] as const;
 const WHAT = [
-  { key: "newDeviceLogin", icon: Smartphone, title: "New device", text: "Your account was opened on another device" },
-  { key: "failedLoginAttempts", icon: ShieldAlert, title: "Failed unlock tries", text: "Someone entered a wrong PIN or passphrase" },
-  { key: "backupHealth", icon: HardDrive, title: "Backup reminder", text: "Your backup is old, or you have none" },
+  { key: "newDeviceLogin", icon: Smartphone, title: "Sign-in on a new device" },
+  { key: "failedLoginAttempts", icon: ShieldAlert, title: "Failed unlock tries" },
+  { key: "backupHealth", icon: HardDrive, title: "Backup reminder" },
 ] as const;
 
 const NotificationsSettings: React.FC = () => {
@@ -69,8 +70,8 @@ const NotificationsSettings: React.FC = () => {
   };
 
   const rows = (list: typeof HOW | typeof WHAT) =>
-    list.map(({ key, icon, title, text }) => (
-      <SettingRow key={key} icon={icon} title={title} text={text || `To ${user?.email}`}>
+    list.map(({ key, icon, title }) => (
+      <SettingRow key={key} icon={icon} title={title} text={key === "emailNotifications" ? user?.email : undefined}>
         <Switch label={title} checked={settings.notifications[key]} onChange={(value) => change(key, value)} />
       </SettingRow>
     ));
@@ -81,17 +82,15 @@ const NotificationsSettings: React.FC = () => {
       <SettingGroup title="How">{rows(HOW)}</SettingGroup>
       <div>
         <SettingGroup title="What">{rows(WHAT)}</SettingGroup>
-        <p className="mt-2 px-1 text-sm text-gray-400">
-          The bell in the app always shows them. You always hear about a changed passphrase and a used recovery code.
+        <p className="mt-2 px-1 text-xs text-gray-400">
+          A changed passphrase or a used recovery code is always sent.
         </p>
       </div>
-      <button
+      <Button
         onClick={sendTest}
-        disabled={isTesting}
-        className="h-11 px-5 rounded-xl bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white font-medium transition-colors disabled:opacity-50"
-      >
+        disabled={isTesting}>
         {isTesting ? "Sending…" : "Send a test"}
-      </button>
+      </Button>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import DatabaseService from "./database";
 import SyncService from "./syncService";
+import { isListed } from "../utils/archive";
 import { itemFromChange } from "../utils/pendingChanges";
 import type { Item, Vault } from "../../types";
 
@@ -23,7 +24,7 @@ export async function buildVaultShare(
     serverItems,
     pending,
     itemFromChange
-  ).filter((item) => item.vaultId === vault.id && !item.deletedAt);
+  ).filter((item) => item.vaultId === vault.id && isListed(item));
 
   if (items.length === 0) throw new Error(EMPTY_VAULT);
 

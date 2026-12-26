@@ -17,7 +17,7 @@ interface PinPadProps {
 // The keys look the same at all times, also when pressed. Otherwise someone
 // who sees the screen can read the PIN. Only the dots show that a key worked.
 const keyClass =
-  "w-16 h-16 rounded-full bg-gray-900/50 border border-gray-800 text-2xl font-medium text-white mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]";
+  "w-16 h-16 rounded-full bg-white/5 border border-white/10 text-xl font-medium text-white mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]";
 
 /** A clicked key would keep the focus, and typing then shows a ring around it */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();

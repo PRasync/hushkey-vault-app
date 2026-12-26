@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  ArrowLeft, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User,
-} from "lucide-react";
+import { Archive, ChevronRight, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User } from "lucide-react";
 import { useData } from "../../App";
 import { copySecret } from "../stores/clipboard";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
 import { useVaultStore } from "../stores/vaultStore";
+import { isListed, moveToArchive } from "../utils/archive";
 import { itemSummary } from "../utils/itemSummary";
 import { Item, ItemType, Vault } from "../../types";
 import MoveToVaultModal from "../components/MoveToVaultModal";
@@ -18,6 +17,10 @@ import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker } from "../components/itemType
 import { CopyButton } from "../components/ui/CopyButton";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "../components/ui/Button";
+import { BackLink } from "../components/ui/PageHeader";
+import { cardClass } from "../components/ui/styles";
 
 /** The secret that people open the item for */
 const mainSecret = ({ data }: Item): [string, string | undefined] =>
@@ -32,13 +35,15 @@ const Items: React.FC = () => {
   const { settings } = useData();
   const {
     items, vaults, categories, loadItems, loadVaults, loadCategories, updateItem, deleteItem, toggleFavorite,
-    isLoading, typeFilter, setTypeFilter,
+    typeFilter, setTypeFilter,
   } = useItemStore();
   const deleteVault = useVaultStore((state) => state.deleteVault);
   const [searchParams] = useSearchParams();
   const vaultId = searchParams.get("vault");
   const vault = vaultId ? vaults.find(({ id }) => id === vaultId) : undefined;
 
+  // Not "Nothing here yet" for a moment, before the first load starts
+  const [ready, setReady] = useState(items.length > 0);
   const [picking, setPicking] = useState(false);
   const [editingVault, setEditingVault] = useState(false);
   const [sharing, setSharing] = useState<{ item: Item | Vault; type: "item" | "vault" } | null>(null);
@@ -48,13 +53,16 @@ const Items: React.FC = () => {
     void loadVaults();
     void loadCategories();
     // Always all items: the search and Guardian use the same list
-    void loadItems();
+    void loadItems().finally(() => setReady(true));
   }, [loadItems, loadVaults, loadCategories]);
 
   const inVault = useMemo(
-    () => items.filter((item) => !item.deletedAt && (!vaultId || item.vaultId === vaultId)),
+    () => items.filter((item) => isListed(item) && (!vaultId || item.vaultId === vaultId)),
     [items, vaultId]
   );
+  const archived = items.filter(
+    (item) => item.archivedAt && !item.deletedAt && (!vaultId || item.vaultId === vaultId)
+  ).length;
   const shown = useMemo(
     () => (typeFilter === "ALL" ? inVault : inVault.filter((item) => item.type === typeFilter)),
     [inVault, typeFilter]
@@ -79,7 +87,7 @@ const Items: React.FC = () => {
   const duplicate = (item: Item) =>
     navigate(`/items/new?type=${item.type}`, {
       state: {
-        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined },
+        duplicateData: { ...item, name: `${item.name} (copy)`, id: undefined, createdAt: undefined, lastUpdated: undefined, archivedAt: undefined },
       },
     });
 
@@ -126,25 +134,25 @@ const Items: React.FC = () => {
 
     return (
       <li key={item.id} className="flex items-center gap-1 pr-2 md:pr-3 hover:bg-gray-850 transition-colors">
-        <Link to={`/items/${item.id}`} className="flex-1 min-w-0 flex items-center gap-4 p-4 rounded-xl focus-visible:-outline-offset-2">
-          <span className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden p-1 shrink-0">
+        <Link to={`/items/${item.id}`} className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3 rounded-xl focus-visible:-outline-offset-2">
+          <span className="w-9 h-9 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden p-1 shrink-0">
             <SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} />} />
           </span>
           <span className="min-w-0">
             <span className="flex items-center gap-2 font-medium text-white">
               <span className="line-clamp-2 break-words min-w-0">{item.name}</span>
-              {item.isFavorite && <Star size={14} aria-label="Favourite" className="shrink-0 text-yellow-400 fill-yellow-400" />}
+              {item.isFavorite && <Star size={14} aria-label="Favourite" className="md:hidden shrink-0 text-yellow-400 fill-yellow-400" />}
             </span>
-            <span className="block text-sm text-gray-400 truncate">{itemSummary(item)}</span>
+            <span className="block text-xs text-gray-400 truncate">{itemSummary(item)}</span>
           </span>
         </Link>
         <IconButton
           label={item.isFavorite ? `Remove ${item.name} from favourites` : `Add ${item.name} to favourites`}
           aria-pressed={item.isFavorite}
-          className="hidden md:inline-flex w-9 h-9"
+          className="hidden md:inline-flex w-8 h-8"
           onClick={() => void toggleFavorite(item.id)}
         >
-          <Star size={18} className={item.isFavorite ? "text-yellow-400 fill-yellow-400" : ""} />
+          <Star size={16} className={item.isFavorite ? "text-yellow-400 fill-yellow-400" : ""} />
         </IconButton>
         <CopyButton id={`${item.id}-secret`} name={`${secretName} of ${item.name}`} value={secret} />
         <Menu
@@ -161,6 +169,7 @@ const Items: React.FC = () => {
               onSelect: () => void toggleFavorite(item.id),
             },
             vaults.length > 1 && { label: "Move to another vault", icon: FolderInput, onSelect: () => setMoving(item) },
+            { label: "Archive", icon: Archive, onSelect: () => void moveToArchive(item) },
             { label: "Delete", icon: Trash2, danger: true, onSelect: () => void remove(item) },
           ]}
         />
@@ -169,7 +178,7 @@ const Items: React.FC = () => {
   };
 
   return (
-    <div className="pb-20 md:pb-0">
+    <div>
       <VaultModal isOpen={editingVault} onClose={() => { setEditingVault(false); void loadVaults(); }} vault={vault} />
       <ShareModal isOpen={!!sharing} onClose={() => setSharing(null)} item={sharing?.item ?? null} type={sharing?.type ?? "item"} />
       <MoveToVaultModal
@@ -182,14 +191,12 @@ const Items: React.FC = () => {
       {picking && <ItemTypePicker onClose={() => setPicking(false)} onSelect={addItem} />}
 
       {vaultId && (
-        <Link to="/vaults" className="min-h-[44px] inline-flex items-center gap-2 text-gray-300 hover:text-white">
-          <ArrowLeft size={18} /> Vaults
-        </Link>
+        <BackLink to="/vaults">Vaults</BackLink>
       )}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-bold text-white break-words">{vault?.name ?? "Items"}</h1>
-          <p className="text-sm text-gray-400">
+          <h1 className="text-xl font-bold text-white break-words">{vault?.name ?? "Items"}</h1>
+          <p className="text-xs text-gray-400">
             {inVault.length === 1 ? "1 item" : `${inVault.length} items`}
             {typeFilter !== "ALL" && `, ${shown.length} shown`}
           </p>
@@ -199,18 +206,16 @@ const Items: React.FC = () => {
             aria-label="Show"
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-11 max-w-[11rem] px-3 rounded-xl bg-gray-800 border border-gray-700 text-white text-sm font-medium"
+            className="h-9 max-w-[11rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
           >
             <option value="ALL">All types</option>
             {types.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
           </select>
         )}
-        <button
-          onClick={() => setPicking(true)}
-          className="hidden md:inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium transition-colors"
-        >
+        <Button variant="primary" className="hidden md:inline-flex"
+          onClick={() => setPicking(true)}>
           <Plus size={18} /> New item
-        </button>
+        </Button>
         {vault && (
           <Menu
             label={`More options for ${vault.name}`}
@@ -223,31 +228,19 @@ const Items: React.FC = () => {
         )}
       </div>
 
-      {isLoading && items.length === 0 ? (
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800 animate-pulse" aria-label="Loading">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="p-4 flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full bg-gray-800" />
-              <div className="space-y-2">
-                <div className="h-4 w-32 bg-gray-800 rounded" />
-                <div className="h-3 w-24 bg-gray-800 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
+      {!ready && items.length === 0 ? (
+        <Skeleton />
       ) : shown.length === 0 ? (
-        <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        <div className={`${cardClass} p-6 md:p-8`}>
           <Key size={24} className="mb-3 text-primary-300" />
           <p className="font-medium text-white">{inVault.length > 0 ? "No items of this type" : "Nothing here yet"}</p>
-          <p className="mt-1 mb-4 text-sm text-gray-400">
+          <p className="mt-1 mb-4 text-xs text-gray-400">
             {inVault.length > 0 ? "Other types are hidden." : "Save a password, a card or a note."}
           </p>
-          <button
-            onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}
-            className="h-11 px-5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium transition-colors"
-          >
+          <Button variant="primary"
+            onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
             {inVault.length > 0 ? "Show all types" : "New item"}
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -259,7 +252,7 @@ const Items: React.FC = () => {
                   {group.name} <span className="font-normal text-gray-400">{group.items.length}</span>
                 </h2>
               )}
-              <ul className="bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800 overflow-hidden">
+              <ul className={`${cardClass} divide-y divide-gray-800 overflow-hidden`}>
                 {group.items.map(renderItem)}
               </ul>
             </section>
@@ -267,13 +260,16 @@ const Items: React.FC = () => {
         </div>
       )}
 
-      <button
-        aria-label="New item"
-        onClick={() => setPicking(true)}
-        className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 w-14 h-14 bg-primary-600 active:bg-primary-700 text-white rounded-full shadow-xl flex items-center justify-center"
-      >
-        <Plus size={28} />
-      </button>
+      {archived > 0 && (
+        <Link
+          to="/archive"
+          className="mt-6 px-4 py-3 flex items-center gap-3 rounded-2xl border border-gray-800 text-gray-300 hover:text-white hover:border-gray-600 transition-colors"
+        >
+          <Archive size={18} /> Archive
+          <span className="ml-auto text-xs text-gray-400">{archived === 1 ? "1 item" : `${archived} items`}</span>
+          <ChevronRight size={18} className="text-gray-400" />
+        </Link>
+      )}
     </div>
   );
 };

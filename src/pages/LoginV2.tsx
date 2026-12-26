@@ -1,13 +1,16 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, Loader2, ScanFace } from "lucide-react";
+import { Eye, EyeOff, ScanFace } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
 import { BiometricCancelledError } from "../services/biometric";
 import { WrongSecretError } from "../services/vaultKey";
 import { SoundService } from "../services/soundService";
-import { AuthCard, buttonClass, inputClass, labelClass, linkClass } from "../components/auth/AuthCard";
+import { AuthCard, linkClass } from "../components/auth/AuthCard";
 import { IconButton } from "../components/ui/IconButton";
 import { PassphraseInput } from "../components/auth/PassphraseInput";
 import { PinPad } from "../components/auth/PinPad";
+import { Button } from "../components/ui/Button";
+import { Tabs } from "../components/ui/Tabs";
+import { inputClass, labelClass } from "../components/ui/styles";
 
 type AuthMode = "signin" | "signup";
 
@@ -56,31 +59,8 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Tab switcher */}
-      <div className="flex gap-1 rounded-xl bg-gray-950 p-1">
-        <button
-          type="button"
-          aria-pressed={mode === "signin"}
-          onClick={() => switchMode("signin")}
-          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signin"
-              ? "bg-primary-600 text-white"
-              : "text-gray-300 hover:text-white"
-            }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === "signup"}
-          onClick={() => switchMode("signup")}
-          className={`flex-1 min-h-[44px] rounded-lg text-sm font-medium transition-colors ${mode === "signup"
-              ? "bg-primary-600 text-white"
-              : "text-gray-300 hover:text-white"
-            }`}
-        >
-          New account
-        </button>
-      </div>
+      <Tabs label="Account" full value={mode} onChange={switchMode}
+        tabs={[{ value: "signin", label: "Sign in" }, { value: "signup", label: "New account" }]} />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
@@ -118,21 +98,17 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
             </IconButton>
           </div>
           {mode === "signup" && (
-            <p className="mt-1.5 text-sm text-gray-400">For signing in only. Your vault gets its own passphrase in the next step.</p>
+            <p className="mt-1.5 text-xs text-gray-400">For signing in only. Your vault gets its own passphrase in the next step.</p>
           )}
         </div>
 
-        {info && <p role="status" className="rounded-xl bg-emerald-900/40 p-3 text-sm text-emerald-200">{info}</p>}
-        {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
+        {info && <p role="status" className="rounded-xl bg-emerald-900/40 p-3 text-emerald-200">{info}</p>}
+        {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={isLoading}
-          className={buttonClass}
-        >
-          {isLoading && <Loader2 size={18} className="animate-spin" />}
+        <Button variant="primary" large busy={isLoading} className="w-full"
+          type="submit">
           {mode === "signin" ? "Sign in" : "Create account"}
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -213,7 +189,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-sm text-gray-400 text-center">
+      <p className="text-xs text-gray-400 text-center">
         {useCode
           ? "Enter your recovery code. You then choose a new passphrase."
           : "Enter your passphrase once. You then set a PIN for this device."}
@@ -226,7 +202,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           onChange={(e) => { setText(e.target.value); setError(""); }}
           placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
           aria-label="Recovery code"
-          className={`${inputClass} font-mono text-sm uppercase`}
+          className={`${inputClass} font-mono uppercase`}
           autoFocus
           autoComplete="off"
           autoCapitalize="characters"
@@ -244,10 +220,10 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           disabled={busy}
         />
       )}
-      {error && <p role="alert" className="text-red-400 text-sm text-center">{error}</p>}
-      <button type="submit" disabled={busy || !text.trim()} className={buttonClass}>
-        {busy && <Loader2 size={18} className="animate-spin" />} Unlock
-      </button>
+      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!text.trim()}>
+        Unlock
+      </Button>
       <button
         type="button"
         className={linkClass}
@@ -281,12 +257,12 @@ const RetryScreen: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 text-center">
       <p className="text-gray-300">{error}</p>
-      <p className="text-sm text-gray-400">
+      <p className="text-xs text-gray-400">
         Your data is safe. This device needs the internet for its first unlock.
       </p>
-      <button className={buttonClass} disabled={busy} onClick={retry}>
-        {busy && <Loader2 size={18} className="animate-spin" />} Try again
-      </button>
+      <Button variant="primary" large busy={busy} className="w-full" onClick={retry}>
+        Try again
+      </Button>
     </div>
   );
 };

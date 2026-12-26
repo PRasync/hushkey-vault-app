@@ -1,4 +1,5 @@
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { Button } from "./ui/Button";
 
 const PWAUpdater = () => {
   const {
@@ -37,14 +38,12 @@ const PWAUpdater = () => {
       role="status"
       className="fixed z-50 inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-8 md:bottom-8 md:w-96 flex items-center gap-3 p-4 bg-gray-800 border border-gray-600 rounded-xl shadow-xl animate-fade-in"
     >
-      <p className="flex-1 text-sm text-white">A new version is ready.</p>
-      <button onClick={close} className="tap px-3 py-2 text-sm text-gray-300 hover:text-white">Later</button>
-      <button
-        onClick={() => updateServiceWorker(true)}
-        className="tap px-4 py-2 text-sm font-medium bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
-      >
+      <p className="flex-1 text-white">A new version is ready.</p>
+      <Button variant="ghost" onClick={close}>Later</Button>
+      <Button variant="primary"
+        onClick={() => updateServiceWorker(true)}>
         Update
-      </button>
+      </Button>
     </div>
   );
 };

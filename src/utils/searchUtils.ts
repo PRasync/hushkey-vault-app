@@ -22,7 +22,7 @@ export function searchVault(query: string, items: Item[], vaults: Vault[]): Sear
   
   // Search items with comprehensive field matching
   const matchedItems = items.filter(item => {
-    if (item.deletedAt) return false;
+    if (item.deletedAt || item.archivedAt) return false;
     
     // Search in name
     if (item.name.toLowerCase().includes(searchTerm)) return true;

@@ -4,45 +4,58 @@ import {
   Briefcase, ChevronRight, CreditCard, Edit2, Folder, Link2, Plus, Share2, Shield, Trash2, User,
 } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
+import { useItemStore } from "../stores/itemStore";
 import { useShareStore } from "../stores/shareStore";
 import { useVaultStore } from "../stores/vaultStore";
-import { formatRelativeDate } from "../utils/dateUtils";
+import { isListed } from "../utils/archive";
 import { itemSummary } from "../utils/itemSummary";
 import { shareStatus } from "../utils/shareStatus";
 import { Vault } from "../../types";
+import { BiometricOffer, canOfferBiometric } from "../components/BiometricOffer";
 import ConfirmationModal from "../components/ConfirmationModal";
 import ShareModal from "../components/ShareModal";
 import VaultModal from "../components/VaultModal";
-import { ItemTypeIcon, ItemTypePicker } from "../components/itemTypes";
+import { ItemTypeIcon } from "../components/itemTypes";
 import { Menu } from "../components/ui/Menu";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Button } from "../components/ui/Button";
+import { cardClass } from "../components/ui/styles";
 
 const ICONS: Record<string, React.ElementType> = { Folder, Briefcase, CreditCard, User, Shield };
 
 const Vaults: React.FC = () => {
   const navigate = useNavigate();
-  const { vaults: allVaults, loadVaults, deleteVault, favoriteItems, loadFavoriteItems, isLoading } = useVaultStore();
+  const { vaults: allVaults, loadVaults, deleteVault, favoriteItems, loadFavoriteItems } = useVaultStore();
   const { shares, fetchShares } = useShareStore();
+  const items = useItemStore((state) => state.items);
   const userId = useAuthStore((state) => state.user?.id);
 
   // `null` makes a new vault
   const [editing, setEditing] = useState<Vault | null | undefined>();
   const [sharing, setSharing] = useState<Vault>();
   const [deleting, setDeleting] = useState<Vault>();
-  const [picking, setPicking] = useState(false);
+  const [ready, setReady] = useState(allVaults.length > 0);
 
   useEffect(() => {
     if (!userId) return;
-    void loadVaults();
-    void loadFavoriteItems();
+    // All at once: quick access above the vaults must not push them down later
+    void Promise.allSettled([loadVaults(), loadFavoriteItems(), canOfferBiometric()]).then(() => setReady(true));
+    void useItemStore.getState().loadItems(); // for the search, and to count the archive
     void fetchShares(userId);
   }, [userId]);
 
   const vaults = allVaults.filter((vault) => !vault.deletedAt);
   const activeShares = shares.filter((share) => shareStatus(share) === "active");
+  const favorites = favoriteItems.filter(isListed);
+  /** The server counts archived items too: it cannot see which ones they are */
+  const countOf = (vault: Vault) =>
+    Math.max(0, vault.itemCount - items.filter((item) => item.vaultId === vault.id && item.archivedAt && !item.deletedAt).length);
   const isShared = (vault: Vault) => activeShares.some((share) => share.vaultId === vault.id);
 
+  if (!ready) return <Skeleton title />;
+
   return (
-    <div className="space-y-8 pb-20 md:pb-0">
+    <div className="space-y-6">
       <VaultModal
         isOpen={editing !== undefined}
         onClose={() => {
@@ -69,15 +82,14 @@ const Vaults: React.FC = () => {
         confirmText="Move to Trash"
         type="warning"
       />
-      {picking && (
-        <ItemTypePicker onClose={() => setPicking(false)} onSelect={(type) => navigate(`/items/new?type=${type}`)} />
-      )}
 
-      {favoriteItems.length > 0 && (
+      <BiometricOffer />
+
+      {favorites.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-bold text-white">Quick access</h2>
           <ul className="flex gap-3 overflow-x-auto pb-2 -mx-4 px-4 snap-x scroll-px-4 md:mx-0 md:px-0 md:pb-0 md:grid md:grid-cols-3 xl:grid-cols-4 md:overflow-visible">
-            {favoriteItems.map((item) => (
+            {favorites.map((item) => (
               <li key={item.id} className="w-56 md:w-auto shrink-0 snap-start">
                 <Link
                   to={`/items/${item.id}`}
@@ -87,8 +99,8 @@ const Vaults: React.FC = () => {
                     <ItemTypeIcon type={item.type} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-white truncate">{item.name}</span>
-                    <span className="block text-sm text-gray-400 truncate">{itemSummary(item)}</span>
+                    <span className="block font-medium text-white truncate">{item.name}</span>
+                    <span className="block text-xs text-gray-400 truncate">{itemSummary(item)}</span>
                   </span>
                 </Link>
               </li>
@@ -100,30 +112,20 @@ const Vaults: React.FC = () => {
       <section>
         <div className="flex items-center justify-between mb-3">
           <h1 className="text-lg font-bold text-white">Your vaults</h1>
-          <button
-            onClick={() => setEditing(null)}
-            className="tap flex items-center gap-2 h-10 px-4 bg-gray-800 hover:bg-gray-750 border border-gray-700 text-white rounded-xl text-sm font-medium transition-colors"
-          >
+          <Button
+            onClick={() => setEditing(null)}>
             <Plus size={16} /> New vault
-          </button>
+          </Button>
         </div>
 
-        {isLoading && vaults.length === 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4" aria-label="Loading">
-            {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="h-24 bg-gray-900 border border-gray-800 rounded-2xl animate-pulse" />
-            ))}
-          </div>
-        ) : vaults.length === 0 ? (
-          <div className="p-6 md:p-8 bg-gray-900 border border-gray-800 rounded-2xl">
+        {vaults.length === 0 ? (
+          <div className={`${cardClass} p-6 md:p-8`}>
             <p className="font-medium text-white">Make your first vault</p>
-            <p className="mt-1 mb-4 text-sm text-gray-400">A vault is a folder for your items. For example: Personal, Family or Work.</p>
-            <button
-              onClick={() => setEditing(null)}
-              className="h-11 px-5 bg-primary-600 hover:bg-primary-700 text-white rounded-xl font-medium transition-colors"
-            >
+            <p className="mt-1 mb-4 text-xs text-gray-400">A vault is a folder for your items. For example: Personal, Family or Work.</p>
+            <Button variant="primary"
+              onClick={() => setEditing(null)}>
               New vault
-            </button>
+            </Button>
           </div>
         ) : (
           <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
@@ -132,20 +134,17 @@ const Vaults: React.FC = () => {
               return (
                 <li
                   key={vault.id}
-                  className="relative flex items-center gap-1 pr-2 bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
+                  className={`${cardClass} relative flex items-center gap-1 pr-2 hover:border-gray-600 transition-colors`}
                 >
                   <Link to={`/items?vault=${vault.id}`} className="flex-1 min-w-0 flex items-center gap-4 p-4 rounded-2xl">
-                    <span className="p-3 rounded-xl bg-gray-800 text-primary-300 shrink-0"><Icon size={22} /></span>
+                    <span className="p-2.5 rounded-xl bg-gray-800 text-primary-300 shrink-0"><Icon size={20} /></span>
                     <span className="min-w-0">
                       <span className="block font-bold text-white break-words">{vault.name}</span>
-                      <span className="block text-sm text-gray-300">
-                        {vault.itemCount === 1 ? "1 item" : `${vault.itemCount} items`}
+                      <span className="block text-gray-300">
+                        {countOf(vault) === 1 ? "1 item" : `${countOf(vault)} items`}
                         {isShared(vault) && (
                           <span className="ml-2 inline-flex items-center gap-1 text-primary-300"><Link2 size={14} /> Shared</span>
                         )}
-                      </span>
-                      <span className="block text-sm text-gray-400">
-                        Changed: {formatRelativeDate(vault.updatedAt ?? vault.createdAt)}
                       </span>
                     </span>
                   </Link>
@@ -167,27 +166,17 @@ const Vaults: React.FC = () => {
       {shares.length > 0 && (
         <Link
           to="/shares"
-          className="flex items-center gap-4 p-4 bg-gray-900 border border-gray-800 hover:border-gray-600 rounded-2xl transition-colors"
+          className={`${cardClass} flex items-center gap-4 p-4 hover:border-gray-600 transition-colors`}
         >
-          <span className="p-3 rounded-xl bg-gray-800 text-primary-300"><Link2 size={22} /></span>
+          <span className="p-2.5 rounded-xl bg-gray-800 text-primary-300"><Link2 size={20} /></span>
           <span className="flex-1">
             <span className="block font-bold text-white">Shared links</span>
-            <span className="block text-sm text-gray-400">
+            <span className="block text-xs text-gray-400">
               {activeShares.length === 0 ? "None is open now" : activeShares.length === 1 ? "1 link is open" : `${activeShares.length} links are open`}
             </span>
           </span>
           <ChevronRight size={20} className="text-gray-400" />
         </Link>
-      )}
-
-      {vaults.length > 0 && (
-        <button
-          onClick={() => setPicking(true)}
-          aria-label="New item"
-          className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 w-14 h-14 bg-primary-600 active:bg-primary-700 text-white rounded-full shadow-xl flex items-center justify-center"
-        >
-          <Plus size={28} />
-        </button>
       )}
     </div>
   );

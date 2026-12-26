@@ -19,6 +19,8 @@ export interface Field {
   placeholder?: string;
   /** Takes half of the row */
   half?: boolean;
+  /** Next to another field, when the screen is wide enough */
+  pair?: boolean;
   required?: boolean;
   /** For codes that people read letter by letter */
   mono?: boolean;
@@ -40,15 +42,15 @@ const cardExpiry = (text: string) => {
   return value.length > 2 ? `${value.slice(0, 2)}/${value.slice(2)}` : value;
 };
 
-const username = (required = true): Field => ({ key: "username", label: "Username", required });
-const password = (required = true): Field => ({ key: "password", label: "Password", kind: "password", required });
-const EXPIRY: Field = { key: "passwordExpiryInterval", label: "Remind me to change it", kind: "expiry" };
+const username = (required = true): Field => ({ key: "username", label: "Username", required, pair: true });
+const password = (required = true): Field => ({ key: "password", label: "Password", kind: "password", required, pair: true });
+const EXPIRY: Field = { key: "passwordExpiryInterval", label: "Remind me to change it", kind: "expiry", pair: true };
 
 export const FIELDS: Record<ItemType, FieldGroup[]> = {
   [ItemType.LOGIN]: [{ fields: [
     { ...username(), label: "Username or email" },
     password(),
-    { key: "url", label: "Website", kind: "website" },
+    { key: "url", label: "Website", kind: "website", pair: true },
     EXPIRY,
   ] }],
   [ItemType.CARD]: [{ fields: [
@@ -60,22 +62,22 @@ export const FIELDS: Record<ItemType, FieldGroup[]> = {
   ] }],
   [ItemType.NOTE]: [{ fields: [{ key: "content", label: "Note", kind: "long", maxLength: 2500 }] }],
   [ItemType.WIFI]: [{ fields: [
-    { key: "ssid", label: "Network name" },
+    { key: "ssid", label: "Network name", pair: true },
     password(),
     { key: "securityType", label: "Security", kind: "select", options: [
       ["WPA2", "WPA2"], ["WPA3", "WPA3"], ["WPA", "WPA"], ["WEP", "WEP"], ["nopass", "Open, no password"],
     ] },
   ] }],
   [ItemType.BANK]: [{ fields: [
-    { key: "bankName", label: "Bank" },
-    { key: "holderName", label: "Account holder" },
+    { key: "bankName", label: "Bank", pair: true },
+    { key: "holderName", label: "Account holder", pair: true },
     { key: "accountNumber", label: "Account number", kind: "number" },
     { key: "accountType", label: "Account type", kind: "select", half: true, options: [
       ["", "Not set"], ["Checking", "Checking"], ["Savings", "Savings"], ["Business", "Business"], ["Loan", "Loan"],
     ] },
     { key: "branch", label: "Branch", half: true },
-    { key: "ifsc", label: "IFSC or IBAN", mono: true },
-    { key: "swift", label: "SWIFT or BIC", mono: true },
+    { key: "ifsc", label: "IFSC or IBAN", mono: true, pair: true },
+    { key: "swift", label: "SWIFT or BIC", mono: true, pair: true },
     { key: "website", label: "Website", kind: "website" },
   ] }],
   [ItemType.DATABASE]: [{ fields: [
@@ -91,8 +93,8 @@ export const FIELDS: Record<ItemType, FieldGroup[]> = {
     EXPIRY,
   ] }],
   [ItemType.SERVER]: [{ fields: [
-    { key: "ip", label: "IP address", mono: true },
-    { key: "hostname", label: "Hostname", mono: true },
+    { key: "ip", label: "IP address", mono: true, pair: true },
+    { key: "hostname", label: "Hostname", mono: true, pair: true },
     { key: "os", label: "System", half: true },
     { key: "hostingProvider", label: "Hosted by", half: true },
     username(),
@@ -123,12 +125,12 @@ export const FIELDS: Record<ItemType, FieldGroup[]> = {
       { key: "dob", label: "Date of birth", kind: "date" },
     ] },
     { title: "Contact", fields: [
-      { key: "email", label: "Email" },
-      { key: "phone", label: "Phone" },
+      { key: "email", label: "Email", pair: true },
+      { key: "phone", label: "Phone", pair: true },
     ] },
     { title: "Address", fields: [
-      { key: "address1", label: "Street" },
-      { key: "address2", label: "More address details" },
+      { key: "address1", label: "Street", pair: true },
+      { key: "address2", label: "More address details", pair: true },
       { key: "city", label: "City", half: true },
       { key: "state", label: "State", half: true },
       { key: "postalCode", label: "Postal code", half: true },

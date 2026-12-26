@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { User } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
-import { AuthCard, buttonClass, inputClass, StepHeader } from "./auth/AuthCard";
+import { AuthCard, StepHeader } from "./auth/AuthCard";
 import { PassphraseAndCode } from "./auth/ProtectVault";
+import { Button } from "./ui/Button";
+import { inputClass } from "./ui/styles";
 
 /**
  * Setup of a new account: name, passphrase, recovery code. The vault is saved
@@ -38,9 +40,9 @@ const OnboardingFlow: React.FC = () => {
             className={inputClass}
             autoFocus
           />
-          <button type="submit" disabled={!name.trim()} className={buttonClass}>
+          <Button variant="primary" large className="w-full" type="submit" disabled={!name.trim()}>
             Continue
-          </button>
+          </Button>
         </form>
       )}
     </AuthCard>

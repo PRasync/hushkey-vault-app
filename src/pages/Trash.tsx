@@ -57,10 +57,10 @@ const Trash: React.FC = () => {
   }, [loadTrash, userId]);
 
   /** Run an action, and say how it went */
-  const run = async (action: () => Promise<unknown>, done: string) => {
+  const run = async <T,>(action: () => Promise<T>, done: string | ((result: T) => string)) => {
     try {
-      await action();
-      toast(done);
+      const result = await action();
+      toast(typeof done === "string" ? done : done(result));
     } catch (error) {
       console.error("Trash:", error);
       toastError("That did not work. Check your connection and try again.");
@@ -174,7 +174,7 @@ const Trash: React.FC = () => {
                     icon={<ItemTypeIcon type={item.type} />}
                     name={item.name}
                     text={`${typeLabel(item.type)}${timeLeft(item.deletedAt)}`}
-                    onRestore={() => void run(() => restoreItem(item.id), "Restored")}
+                    onRestore={() => void run(() => restoreItem(item.id), (vault) => (vault ? `Restored, with its vault “${vault}”` : "Restored"))}
                     onDelete={() => void deleteForever(item.name, () => permanentDeleteItem(item.id))}
                   />
                 ))}

@@ -692,9 +692,27 @@ class DatabaseService {
   }
 
   /**
-   * Restore item
+   * Restore an item. When its vault is in the trash, that comes back too: a
+   * vault takes everything in it along when it is deleted forever. Returns the
+   * id of that vault, or null when only the item had to come back.
    */
-  async restoreItem(itemId: string): Promise<void> {
+  async restoreItem(itemId: string): Promise<string | null> {
+    const { data: item, error: readError } = await supabase
+      .from("items")
+      .select("vault_id")
+      .eq("id", itemId)
+      .single();
+    if (readError) throw readError;
+
+    // The vault first: if the item then fails, it is still safe in the trash
+    const { data: vaults, error: vaultError } = await supabase
+      .from("vaults")
+      .update({ is_deleted: false, deleted_at: null })
+      .eq("id", item.vault_id)
+      .eq("is_deleted", true)
+      .select("id");
+    if (vaultError) throw vaultError;
+
     const { error } = await supabase
       .from("items")
       .update({
@@ -704,6 +722,7 @@ class DatabaseService {
       .eq("id", itemId);
 
     if (error) throw error;
+    return vaults.length > 0 ? item.vault_id : null;
   }
 
   /**

@@ -70,6 +70,10 @@ class Query implements PromiseLike<any> {
     this.filters.push((row) => (row[column] ?? null) === value);
     return this;
   }
+  lt(column: string, value: string) {
+    this.filters.push((row) => row[column] != null && row[column] < value);
+    return this;
+  }
   in(column: string, values: any[]) {
     this.filters.push((row) => values.includes(row[column]));
     return this;

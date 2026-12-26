@@ -9,6 +9,7 @@ import type { Vault } from "../../types";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { ItemTypeIcon, typeLabel } from "../components/itemTypes";
 import { Skeleton } from "../components/ui/Skeleton";
+import { BackLink } from "../components/ui/PageHeader";
 import { Button } from "../components/ui/Button";
 import { cardClass } from "../components/ui/styles";
 
@@ -120,6 +121,7 @@ const Trash: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-4">
         <div className="mr-auto">
+          <span className="md:hidden"><BackLink to="/settings">Settings</BackLink></span>
           <h1 className="text-xl md:text-2xl font-bold text-white">Trash</h1>
           <p className="mt-1 text-xs text-gray-400">
             {days === 0 ? "Stays here until you delete it."

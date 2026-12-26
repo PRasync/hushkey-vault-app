@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Archive, Bell, Check, Key, LayoutGrid, Lock, LogOut, PanelLeft, Search, Settings, Shield, Trash, Trash2,
+  Archive, Bell, Check, Key, LayoutGrid, Lock, LogOut, PanelLeft, Plus, Search, Settings, Shield, Trash, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
 import { useVaultStore } from "../stores/vaultStore";
 import { signOutWithWarning } from "../utils/signOut";
+import { canLeave } from "../hooks/useUnsavedChanges";
 import { useAutoLock } from "../hooks/useAutoLock";
-import { NotificationType } from "../../types";
+import { NotificationType, type ItemType } from "../../types";
+import { ItemTypePicker } from "./itemTypes";
 import SyncStatus from "./SyncStatus";
 import SearchOverlay from "./SearchOverlay";
 import { Skeleton } from "./ui/Skeleton";
@@ -19,12 +21,14 @@ const PAGES = [
   { to: "/vaults", icon: LayoutGrid, label: "Vaults" },
   { to: "/items", icon: Key, label: "Items" },
   { to: "/guardian", icon: Shield, label: "Guardian" },
+  { to: "/archive", icon: Archive, label: "Archive" },
   { to: "/trash", icon: Trash2, label: "Trash" },
   { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
-/** Only in the wide menu. On phones, the page Items leads to it. */
-const ARCHIVE = { to: "/archive", icon: Archive, label: "Archive" };
+/** On phones, Settings leads to the archive and the trash. Their place is for a new item. */
+const TABS = PAGES.filter(({ to }) => to !== "/archive" && to !== "/trash");
+const tabClass = "flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-xs font-medium whitespace-nowrap transition-colors";
 
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
 
@@ -67,7 +71,7 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
       </div>
 
       <nav aria-label="Main" className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-        {[...PAGES.slice(0, 3), ARCHIVE, ...PAGES.slice(3)].map(({ to, icon: Icon, label }) => (
+        {PAGES.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
@@ -203,7 +207,9 @@ const Header: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
 const AppLayout: React.FC = () => {
   const items = useItemStore((state) => state.items);
   const vaults = useVaultStore((state) => state.vaults);
-  const { pathname } = useLocation();
+  const { pathname, search, key } = useLocation();
+  const navigate = useNavigate();
+  const [picking, setPicking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   useAutoLock();
@@ -224,6 +230,24 @@ const AppLayout: React.FC = () => {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  const addItem = async (type: ItemType) => {
+    setPicking(false);
+    if (!(await canLeave())) return;
+    // From the list of a vault, the item goes into that vault
+    const vault = pathname === "/items" ? new URLSearchParams(search).get("vault") : null;
+    navigate(`/items/new?type=${type}${vault ? `&vault=${vault}` : ""}`);
+  };
+
+  const tab = ({ to, icon: Icon, label }: (typeof PAGES)[number]) => (
+    <NavLink
+      key={to}
+      to={to}
+      className={({ isActive }) => `${tabClass} ${isActive ? "text-primary-400" : "text-gray-400"}`}
+    >
+      <Icon size={22} /> {label}
+    </NavLink>
+  );
+
   return (
     <div className="app min-h-screen bg-gray-950 text-gray-100 font-sans">
       <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
@@ -231,13 +255,15 @@ const AppLayout: React.FC = () => {
       <div className={`min-h-screen flex flex-col transition-[margin] duration-300 ${collapsed ? "md:ml-20" : "md:ml-64"}`}>
         <Header onSearch={() => setSearchOpen(true)} />
         <main className="flex-1 min-w-0 p-4 md:p-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
-          {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one is there. */}
-          <React.Suspense key={pathname} fallback={<Skeleton title />}>
+          {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one
+              is there. Every new item starts with an empty form, also when a form is open already. */}
+          <React.Suspense key={pathname === "/items/new" ? key : pathname} fallback={<Skeleton title />}>
             <Outlet />
           </React.Suspense>
         </main>
       </div>
 
+      {picking && <ItemTypePicker onClose={() => setPicking(false)} onSelect={addItem} />}
       <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} items={items} vaults={vaults} />
 
       {/* The menu at the bottom, on phones */}
@@ -245,19 +271,12 @@ const AppLayout: React.FC = () => {
         aria-label="Main"
         className="md:hidden fixed inset-x-0 bottom-0 z-30 flex bg-gray-950 border-t border-gray-850 pb-[env(safe-area-inset-bottom)]"
       >
-        {PAGES.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={({ isActive }) =>
-              `flex-1 flex flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${
-                isActive ? "text-primary-400" : "text-gray-400"
-              }`
-            }
-          >
-            <Icon size={22} /> {label}
-          </NavLink>
-        ))}
+        {TABS.slice(0, 2).map(tab)}
+        <button type="button" onClick={() => setPicking(true)} className={`${tabClass} text-gray-200`}>
+          <span className="w-10 h-[22px] flex items-center justify-center rounded-lg bg-primary-600 text-white"><Plus size={18} /></span>
+          New item
+        </button>
+        {TABS.slice(2).map(tab)}
       </nav>
     </div>
   );

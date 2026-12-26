@@ -15,7 +15,7 @@ import { BiometricOffer, canOfferBiometric } from "../components/BiometricOffer"
 import ConfirmationModal from "../components/ConfirmationModal";
 import ShareModal from "../components/ShareModal";
 import VaultModal from "../components/VaultModal";
-import { ItemTypeIcon, ItemTypePicker } from "../components/itemTypes";
+import { ItemTypeIcon } from "../components/itemTypes";
 import { Menu } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Button } from "../components/ui/Button";
@@ -34,7 +34,6 @@ const Vaults: React.FC = () => {
   const [editing, setEditing] = useState<Vault | null | undefined>();
   const [sharing, setSharing] = useState<Vault>();
   const [deleting, setDeleting] = useState<Vault>();
-  const [picking, setPicking] = useState(false);
   const [ready, setReady] = useState(allVaults.length > 0);
 
   useEffect(() => {
@@ -56,7 +55,7 @@ const Vaults: React.FC = () => {
   if (!ready) return <Skeleton title />;
 
   return (
-    <div className="space-y-6 pb-20 md:pb-0">
+    <div className="space-y-6">
       <VaultModal
         isOpen={editing !== undefined}
         onClose={() => {
@@ -83,9 +82,6 @@ const Vaults: React.FC = () => {
         confirmText="Move to Trash"
         type="warning"
       />
-      {picking && (
-        <ItemTypePicker onClose={() => setPicking(false)} onSelect={(type) => navigate(`/items/new?type=${type}`)} />
-      )}
 
       <BiometricOffer />
 
@@ -181,16 +177,6 @@ const Vaults: React.FC = () => {
           </span>
           <ChevronRight size={20} className="text-gray-400" />
         </Link>
-      )}
-
-      {vaults.length > 0 && (
-        <button
-          onClick={() => setPicking(true)}
-          aria-label="New item"
-          className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 w-12 h-12 bg-primary-600 active:bg-primary-700 text-white rounded-full shadow-xl flex items-center justify-center"
-        >
-          <Plus size={24} />
-        </button>
       )}
     </div>
   );

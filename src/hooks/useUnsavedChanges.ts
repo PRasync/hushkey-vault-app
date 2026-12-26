@@ -10,6 +10,11 @@ const askToDiscard = () =>
     type: "warning",
   });
 
+let guard: (() => Promise<boolean>) | null = null;
+
+/** Ask this before moving away with a button. True when there is nothing to lose, or the user does not mind. */
+export const canLeave = async () => !guard || guard();
+
 /**
  * Asks before typed text gets lost: by the Back button of the phone or the
  * browser, by a link, or by closing the tab.
@@ -60,12 +65,19 @@ export function useUnsavedChanges(isDirty: boolean) {
       await release();
       navigate(link.hash.slice(1));
     };
+    const ownGuard = async () => {
+      if (!(await askToDiscard())) return false;
+      await release();
+      return true;
+    };
+    guard = ownGuard;
     const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 
     window.addEventListener("popstate", onBack);
     document.addEventListener("click", onClick, true);
     window.addEventListener("beforeunload", onUnload);
     return () => {
+      if (guard === ownGuard) guard = null;
       window.removeEventListener("popstate", onBack);
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("beforeunload", onUnload);

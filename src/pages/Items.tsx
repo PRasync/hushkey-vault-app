@@ -178,7 +178,7 @@ const Items: React.FC = () => {
   };
 
   return (
-    <div className="pb-20 md:pb-0">
+    <div>
       <VaultModal isOpen={editingVault} onClose={() => { setEditingVault(false); void loadVaults(); }} vault={vault} />
       <ShareModal isOpen={!!sharing} onClose={() => setSharing(null)} item={sharing?.item ?? null} type={sharing?.type ?? "item"} />
       <MoveToVaultModal
@@ -270,14 +270,6 @@ const Items: React.FC = () => {
           <ChevronRight size={18} className="text-gray-400" />
         </Link>
       )}
-
-      <button
-        aria-label="New item"
-        onClick={() => setPicking(true)}
-        className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 w-12 h-12 bg-primary-600 active:bg-primary-700 text-white rounded-full shadow-xl flex items-center justify-center"
-      >
-        <Plus size={24} />
-      </button>
     </div>
   );
 };

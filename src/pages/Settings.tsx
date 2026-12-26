@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Activity, Bell, Check, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
+  Activity, Archive, Bell, Check, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
   Palette, RefreshCw, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
@@ -218,6 +218,11 @@ const Settings: React.FC = () => {
       <SettingGroup title="Data">
         <SettingRow icon={HardDrive} title="Backup and import" to="/settings/backup" />
         <SettingRow icon={Activity} title="Activity" to="/settings/audit-logs" />
+        {/* The wide menu has these two */}
+        <div className="md:hidden divide-y divide-gray-800">
+          <SettingRow icon={Archive} title="Archive" to="/archive" />
+          <SettingRow icon={Trash2} title="Trash" to="/trash" />
+        </div>
         <SettingRow icon={RefreshCw} title="Sync">
           <Button busy={isSyncing}
             onClick={sync}>

@@ -103,6 +103,30 @@ it("hides the items of a vault that was deleted offline", async () => {
   expect(vaults().vaults.map((v) => v.name)).toEqual(["Work"]);
 });
 
+it("drops a favourite at once when its vault is deleted, before the server knows", async () => {
+  const { a } = await goOffline();
+  network.online = true;
+  server.onRead = null; // it answers, but does not take changes yet
+  await items().loadItems();
+  await vaults().loadVaults();
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems.map((i) => i.name)).toEqual(["Bank"]);
+
+  await vaults().deleteVault(a.id);
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems).toEqual([]);
+});
+
+it("drops a favourite at once when it is deleted, before the server knows", async () => {
+  const { bank } = await goOffline();
+  network.online = true;
+  server.onRead = null;
+  await items().loadItems();
+  await items().deleteItem(bank.id);
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems).toEqual([]);
+});
+
 it("uses the copy when there is internet but the server does not answer", async () => {
   await goOffline();
   network.online = true;

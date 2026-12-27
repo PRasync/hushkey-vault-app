@@ -9,7 +9,7 @@ import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
 import SyncService from "../services/syncService";
 import { readItemCache, readVaultCache } from "../services/itemCache";
-import { vaultFromChange } from "../utils/pendingChanges";
+import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import { clearOnLock } from "./clearOnLock";
 import { useItemStore } from "./itemStore";
@@ -248,12 +248,24 @@ export const useVaultStore = create<VaultState & VaultActions>((set, get) => ({
     if (!user || !masterKey) return;
 
     try {
-      const favoriteItems = navigator.onLine
-        ? await DatabaseService.getFavoriteItems(user.id, masterKey, 10)
-        : (await readItemCache(user.id, masterKey))
-            .filter((item) => item.isFavorite)
-            .slice(0, 10);
-      set({ favoriteItems });
+      let favorites: Item[];
+      if (navigator.onLine) {
+        // Read pending changes first, so nothing slips between
+        const pending = await SyncService.getPending("item");
+        const deletedVaults = new Set(
+          (await SyncService.getPending("vault"))
+            .filter(({ action }) => action === "DELETE")
+            .map(({ entityId }) => entityId)
+        );
+        favorites = SyncService.applyPending(
+          await DatabaseService.getFavoriteItems(user.id, masterKey, 10),
+          pending,
+          itemFromChange
+        ).filter((item) => !deletedVaults.has(item.vaultId));
+      } else {
+        favorites = await readItemCache(user.id, masterKey);
+      }
+      set({ favoriteItems: favorites.filter((item) => item.isFavorite).slice(0, 10) });
     } catch (error) {
       console.error("Failed to load favorite items:", error);
     }

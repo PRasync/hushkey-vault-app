@@ -48,6 +48,7 @@ const Items: React.FC = () => {
   const [editingVault, setEditingVault] = useState(false);
   const [sharing, setSharing] = useState<{ item: Item | Vault; type: "item" | "vault" } | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
 
   useEffect(() => {
     void loadVaults();
@@ -107,8 +108,16 @@ const Items: React.FC = () => {
       type: "warning",
     });
     if (!sure) return;
-    await deleteVault(vault!.id);
-    navigate("/vaults");
+    // Without this, an empty page shows for a moment before the next one
+    setIsClosing(true);
+    try {
+      await deleteVault(vault!.id);
+      navigate("/vaults");
+    } catch (error) {
+      console.error("Failed to delete vault:", error);
+      setIsClosing(false);
+      toastError("The vault was not deleted. Please try again.");
+    }
   };
 
   const move = async (newVaultId: string) => {
@@ -172,6 +181,8 @@ const Items: React.FC = () => {
       </li>
     );
   };
+
+  if (isClosing) return null;
 
   return (
     <div>

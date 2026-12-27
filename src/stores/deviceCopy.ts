@@ -14,9 +14,9 @@ export async function readDeviceCopy(userId: string, masterKey: Uint8Array): Pro
     readCategoryCache(userId, masterKey),
   ]);
   return () => {
-    useItemStore.setState({ items, vaults, categories });
+    useItemStore.setState({ items, categories });
     useVaultStore.setState({
-      items, vaults, categories,
+      vaults,
       favoriteItems: items.filter((item) => item.isFavorite).slice(0, 10),
     });
   };

@@ -34,10 +34,10 @@ const Items: React.FC = () => {
   const navigate = useNavigate();
   const { settings } = useData();
   const {
-    items, vaults, categories, loadItems, loadVaults, loadCategories, updateItem, deleteItem, toggleFavorite,
+    items, categories, loadItems, loadCategories, updateItem, deleteItem, toggleFavorite,
     typeFilter, setTypeFilter,
   } = useItemStore();
-  const deleteVault = useVaultStore((state) => state.deleteVault);
+  const { vaults, loadVaults, deleteVault } = useVaultStore();
   const [searchParams] = useSearchParams();
   const vaultId = searchParams.get("vault");
   const vault = vaultId ? vaults.find(({ id }) => id === vaultId) : undefined;

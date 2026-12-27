@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Cloud, CloudOff, RefreshCw, AlertCircle } from 'lucide-react';
-import { useVaultStore } from '../stores/vaultStore';
+import { syncWithServer, useConnectionStore } from '../stores/connection';
 
 const SyncStatus: React.FC = () => {
-  const { isOnline } = useVaultStore();
+  const { isOnline } = useConnectionStore();
   const [syncStatus, setSyncStatus] = useState({ pending: 0, failed: 0, syncing: false });
 
   useEffect(() => {
@@ -21,9 +21,7 @@ const SyncStatus: React.FC = () => {
   const handleForceSync = async () => {
     if (!isOnline) return;
     try {
-      // Import vault store to trigger full sync
-      const { useVaultStore } = await import('../stores/vaultStore');
-      await useVaultStore.getState().syncWithServer();
+      await syncWithServer();
     } catch (error) {
       console.error('Force sync failed:', error);
     }

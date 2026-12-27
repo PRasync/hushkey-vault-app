@@ -6,7 +6,7 @@
 import { supabase } from "../supabaseClient";
 import EncryptionService from "./encryption";
 import type { RandomLock, SecretLock } from "./vaultKey";
-import type { Vault, Item, Category, AppNotification } from "../../types";
+import type { AccentColor, Vault, Item, Category, AppNotification } from "../../types";
 
 /** The locked copies of the vault key on the server */
 export interface VaultKeyFields {
@@ -34,6 +34,35 @@ export interface UserProfile {
   recovery_email_encrypted?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** The settings of a user. A column can be empty in a row of an older version. */
+export interface UserSettingsRow {
+  auto_lock_minutes?: number | null;
+  clipboard_clear_seconds?: number | null;
+  allow_screenshots?: boolean | null;
+  group_items_by_category?: boolean | null;
+  accent_color?: AccentColor | null;
+  auto_delete_days?: number | null;
+  /** All other columns, such as notify_backup_health */
+  [column: string]: unknown;
+}
+
+export interface DeviceRow {
+  id: string;
+  device_id: string;
+  device_name: string | null;
+  fingerprint: string | null;
+  user_agent: string | null;
+  last_active: string;
+  created_at: string;
+}
+
+export interface ActivityLogRow {
+  id: string;
+  action: string;
+  details: string;
+  created_at: string;
 }
 
 const PAGE_SIZE = 1000;
@@ -191,7 +220,8 @@ class DatabaseService {
       ? await EncryptionService.encrypt(notes, masterKey)
       : undefined;
 
-    const payload: any = {
+    const payload = {
+      ...(id && { id }),
       user_id: userId,
       name_encrypted: nameEncrypted,
       description_encrypted: descriptionEncrypted,
@@ -202,10 +232,6 @@ class DatabaseService {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-
-    if (id) {
-      payload.id = id;
-    }
 
     const { data, error } = await supabase
       .from("vaults")
@@ -280,7 +306,7 @@ class DatabaseService {
     updates: Partial<Vault>,
     masterKey: Uint8Array
   ): Promise<void> {
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     };
 
@@ -395,7 +421,8 @@ class DatabaseService {
       masterKey
     );
 
-    const payload: any = {
+    const payload = {
+      ...(id && { id }),
       vault_id: vaultId,
       category_id: itemData.categoryId || null,
       type: itemData.type,
@@ -405,10 +432,6 @@ class DatabaseService {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-
-    if (id) {
-      payload.id = id;
-    }
 
     const { data, error } = await supabase
       .from("items")
@@ -582,21 +605,6 @@ class DatabaseService {
   }
 
   /**
-   * Get vault item count
-   */
-  async getVaultItemCount(vaultId: string): Promise<number> {
-    const { count, error } = await supabase
-      .from("items")
-      .select("id", { count: "exact", head: true })
-      .eq("vault_id", vaultId)
-      .eq("is_deleted", false)
-      .is("deleted_at", null);
-
-    if (error) throw error;
-    return count || 0;
-  }
-
-  /**
    * Get item counts for all vaults in a single query
    * Returns a map of vaultId -> count
    */
@@ -650,7 +658,7 @@ class DatabaseService {
       masterKey
     );
 
-    const updateData: any = {
+    const updateData: Record<string, unknown> = {
       data_encrypted: dataEncrypted,
       updated_at: new Date().toISOString(),
     };
@@ -747,16 +755,13 @@ class DatabaseService {
   ): Promise<Category> {
     const nameEncrypted = await EncryptionService.encrypt(name, masterKey);
 
-    const payload: any = {
+    const payload = {
+      ...(id && { id }),
       user_id: userId,
       name_encrypted: nameEncrypted,
       color: color,
       created_at: new Date().toISOString(),
     };
-
-    if (id) {
-      payload.id = id;
-    }
 
     const { data, error } = await supabase
       .from("categories")
@@ -849,7 +854,7 @@ class DatabaseService {
   /**
    * Get active devices for user
    */
-  async getDevices(userId: string): Promise<any[]> {
+  async getDevices(userId: string): Promise<DeviceRow[]> {
     const { data, error } = await supabase
       .from("devices")
       .select("*")
@@ -881,7 +886,7 @@ class DatabaseService {
   /**
    * Get activity logs
    */
-  async getActivityLogs(userId: string, limit: number = 100): Promise<any[]> {
+  async getActivityLogs(userId: string, limit: number = 100): Promise<ActivityLogRow[]> {
     const { data, error } = await supabase
       .from("activity_logs")
       .select("*")
@@ -896,7 +901,7 @@ class DatabaseService {
   /**
    * Get user settings
    */
-  async getUserSettings(userId: string): Promise<any> {
+  async getUserSettings(userId: string): Promise<UserSettingsRow | null> {
     const { data, error } = await supabase
       .from("user_settings")
       .select("*")
@@ -918,7 +923,7 @@ class DatabaseService {
   /**
    * Save user settings
    */
-  async saveUserSettings(userId: string, settings: any): Promise<void> {
+  async saveUserSettings(userId: string, settings: UserSettingsRow): Promise<void> {
     const { error } = await supabase.from("user_settings").upsert(
       {
         user_id: userId,
@@ -990,7 +995,7 @@ class DatabaseService {
       id: data.id,
       title: data.title,
       message: data.message,
-      type: data.type as any,
+      type: data.type,
       timestamp: data.created_at,
       read: data.read,
     };
@@ -1016,7 +1021,7 @@ class DatabaseService {
       id: n.id,
       title: n.title,
       message: n.message,
-      type: n.type as any,
+      type: n.type,
       timestamp: n.created_at,
       read: n.read,
     }));

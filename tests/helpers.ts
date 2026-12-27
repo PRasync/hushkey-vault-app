@@ -13,7 +13,7 @@ export async function resetApp() {
   await Promise.all(db.tables.map((table) => table.clear()));
   server.reset();
   network.online = true;
-  useItemStore.setState({ items: [], vaults: [] });
+  useItemStore.setState({ items: [] });
 }
 
 /** Unlock the app and return a copy of the vault key */

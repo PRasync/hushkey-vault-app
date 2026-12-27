@@ -40,7 +40,7 @@ const waiting = new Set<string>();
 export const useIconStore = create<IconState>((set, get) => {
   const load = (id: string) => {
     userId = id;
-    return IndexedDBService.getIcons(id).then(
+    return IndexedDBService.getIcons<Record<string, Entry>>(id).then(
       (saved) => userId === id && saved && set({ icons: { ...saved, ...get().icons } }),
       (error) => console.error("Failed to load icons:", error)
     ).then(() => {});

@@ -17,7 +17,7 @@ export const NOTIFICATION_COLUMNS: Record<keyof NotificationSettings, string> = 
 /** Off by default, like in the database. All others are on. */
 const OFF = ["pushNotifications", "sessionAlerts"];
 
-export function readNotificationSettings(row: Record<string, any> | null): NotificationSettings {
+export function readNotificationSettings(row: Record<string, unknown> | null): NotificationSettings {
   return Object.fromEntries(
     Object.entries(NOTIFICATION_COLUMNS).map(([name, column]) => [
       name,

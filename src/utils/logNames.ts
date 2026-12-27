@@ -11,7 +11,6 @@ export function withNames<T extends { details: string }>(logs: T[]): T[] {
   const names = new Map(
     [
       ...useItemStore.getState().items,
-      ...useItemStore.getState().vaults,
       ...useVaultStore.getState().vaults,
     ].map(({ id, name }) => [id, name])
   );

@@ -24,6 +24,7 @@ import {
   NotificationType,
 } from "./types";
 import { storageService } from "./src/services/storage";
+import SyncService from "./src/services/syncService";
 import { Feedback } from "./src/components/ui/Feedback";
 import { useAuthStore } from "./src/stores/auth";
 import DatabaseService from "./src/services/database";
@@ -183,7 +184,7 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
         return;
       }
       if (Date.now() - last < week) return;
-      const saved = readNotificationSettings(await DatabaseService.getUserSettings(user.id) as any);
+      const saved = readNotificationSettings(await DatabaseService.getUserSettings(user.id));
       if (!saved.backupHealth) return;
       const { default: BackupService } = await import("./src/services/backupService");
       const { status, recommendation } = await BackupService.getBackupHealth();
@@ -597,33 +598,9 @@ const App: React.FC = () => {
 
   }, [hydrate]);
 
-  // Sync on app start and online events
+  // Send what is still waiting. When the internet returns, connection.ts does it.
   useEffect(() => {
-    if (!user || !isUnlocked) return;
-
-    const syncData = async () => {
-      if (navigator.onLine) {
-        try {
-          const SyncService = (await import("./src/services/syncService"))
-            .default;
-          await SyncService.processSyncQueue();
-        } catch (error) {
-          console.error("Sync failed:", error);
-        }
-      }
-    };
-
-    // Sync on app start
-    syncData();
-
-    // Sync when coming back online
-    const handleOnline = () => {
-      console.log("Back online, syncing...");
-      syncData();
-    };
-
-    window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
+    if (user && isUnlocked) void SyncService.processSyncQueue();
   }, [user, isUnlocked]);
 
   // Auto-cleanup expired trash on app launch

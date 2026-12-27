@@ -321,4 +321,3 @@ export interface Share {
   revokedAt?: string;
 }
 
-export type UserSettings = AppSettings;

@@ -9,21 +9,19 @@ import DatabaseService from "../services/database";
 import IndexedDBService from "../services/indexedDB";
 import EncryptionService from "../services/encryption";
 import SyncService from "../services/syncService";
-import { readCategoryCache, readItemCache, readVaultCache, saveItemCache } from "../services/itemCache";
-import { itemFromChange, vaultFromChange } from "../utils/pendingChanges";
+import { readCategoryCache, readItemCache, saveItemCache } from "../services/itemCache";
+import { itemFromChange } from "../utils/pendingChanges";
 import { useAuthStore } from "./auth";
 import { clearOnLock } from "./clearOnLock";
 import { SoundService } from "../services/soundService";
 import { processInBatches } from "../utils/batchUtils";
-import type { Item, Vault, Category } from "../../types";
+import type { Item, Category } from "../../types";
 
 interface ItemState {
   items: Item[];
-  vaults: Vault[];
   categories: Category[];
   isLoading: boolean;
   error: string | null;
-  isOnline: boolean;
   typeFilter: string;
 }
 
@@ -36,16 +34,8 @@ interface ItemActions {
   deleteItem: (itemId: string) => Promise<void>;
   toggleFavorite: (itemId: string) => Promise<void>;
 
-  // Vaults
-  loadVaults: () => Promise<void>;
-  getVaultItemCount: (vaultId: string) => Promise<number>;
-
   // Categories
   loadCategories: () => Promise<void>;
-
-  // Sync
-  syncWithServer: () => Promise<void>;
-  setOnlineStatus: (status: boolean) => void;
 
   // UI State
   setTypeFilter: (filter: string) => void;
@@ -53,11 +43,9 @@ interface ItemActions {
 
 export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
   items: [],
-  vaults: [],
   categories: [],
   isLoading: false,
   error: null,
-  isOnline: navigator.onLine,
   typeFilter: "ALL",
 
   async loadItems(vaultId?: string) {
@@ -268,54 +256,6 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
     await get().updateItem(itemId, { isFavorite: !item.isFavorite });
   },
 
-  async loadVaults() {
-    const { user, masterKey } = useAuthStore.getState();
-    if (!user || !masterKey) return;
-
-    set({ isLoading: true });
-    try {
-      const pending = await SyncService.getPending("vault");
-      if (navigator.onLine) {
-        const vaults = await DatabaseService.getVaults(user.id, masterKey);
-
-        // Get actual item counts in a single batch query
-        const countMap = await DatabaseService.getVaultItemCounts(user.id);
-        const vaultsWithCounts = vaults.map((v) => ({
-          ...v,
-          itemCount: countMap[v.id] ?? 0,
-        }));
-
-        set({
-          vaults: SyncService.applyPending(
-            vaultsWithCounts,
-            pending,
-            vaultFromChange
-          ),
-          isLoading: false,
-        });
-        return;
-      }
-    } catch (error) {
-      console.error("Failed to load vaults, using the offline copy:", error);
-    }
-
-    try {
-      set({ vaults: await readVaultCache(user.id, masterKey), isLoading: false });
-    } catch (error) {
-      console.error("Failed to load vaults:", error);
-      set({ isLoading: false });
-    }
-  },
-
-  async getVaultItemCount(vaultId: string) {
-    try {
-      return await DatabaseService.getVaultItemCount(vaultId);
-    } catch (error) {
-      console.error("Failed to get vault item count:", error);
-      return 0;
-    }
-  },
-
   async loadCategories() {
     const { user, masterKey } = useAuthStore.getState();
     if (!user || !masterKey) return;
@@ -345,44 +285,9 @@ export const useItemStore = create<ItemState & ItemActions>((set, get) => ({
     }
   },
 
-  async syncWithServer() {
-    if (!navigator.onLine) return;
-
-    try {
-      // Process sync queue first
-      await SyncService.processSyncQueue();
-
-      // Then reload from server to rebuild IndexedDB
-      await get().loadVaults();
-      await get().loadCategories();
-      await get().loadItems();
-    } catch (error) {
-      console.error("Failed to sync with server:", error);
-      throw error;
-    }
-  },
-
-  setOnlineStatus(status: boolean) {
-    set({ isOnline: status });
-    if (status) {
-      get().syncWithServer();
-    }
-  },
-
   setTypeFilter(filter: string) {
     set({ typeFilter: filter });
   },
 }));
 
-clearOnLock(useItemStore, { items: [], vaults: [], categories: [] });
-
-// Listen for online/offline events
-if (typeof window !== "undefined") {
-  window.addEventListener("online", () => {
-    useItemStore.getState().setOnlineStatus(true);
-  });
-
-  window.addEventListener("offline", () => {
-    useItemStore.getState().setOnlineStatus(false);
-  });
-}
+clearOnLock(useItemStore, { items: [], categories: [] });

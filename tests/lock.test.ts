@@ -9,6 +9,7 @@ import { useAuthStore } from "../src/stores/auth";
 import { useCategoryStore } from "../src/stores/categoryStore";
 import { ask, toast, useFeedback } from "../src/stores/feedback";
 import { useGuardianStore } from "../src/stores/guardianStore";
+import { useConnectionStore } from "../src/stores/connection";
 import { useItemStore } from "../src/stores/itemStore";
 import { useShareStore } from "../src/stores/shareStore";
 import { useTrashStore } from "../src/stores/trashStore";
@@ -38,9 +39,8 @@ const SECRETS = /s3cret-pw|Bank|Mail|Family|Private|token-1/;
 
 async function loadEverything() {
   await Promise.all([
-    useItemStore.getState().loadItems(), useItemStore.getState().loadVaults(), useItemStore.getState().loadCategories(),
-    useVaultStore.getState().loadVaults(), useVaultStore.getState().loadItems(),
-    useVaultStore.getState().loadCategories(), useVaultStore.getState().loadFavoriteItems(),
+    useItemStore.getState().loadItems(), useItemStore.getState().loadCategories(),
+    useVaultStore.getState().loadVaults(), useVaultStore.getState().loadFavoriteItems(),
     useTrashStore.getState().loadTrash(), useCategoryStore.getState().loadCategories(),
     useShareStore.getState().fetchShares(auth().user!.id),
   ]);
@@ -86,7 +86,7 @@ describe("lock", () => {
     let asked = 0;
     // The vaults are open already when the count of the items is still missing
     server.beforeReply = () => (++asked === 2 ? new Promise<void>((resolve) => { release = resolve; }) : undefined);
-    const loading = useItemStore.getState().loadVaults();
+    const loading = useVaultStore.getState().loadVaults();
     await vi.waitFor(() => expect(asked).toBe(2));
     server.beforeReply = null;
     await auth().lock();
@@ -125,9 +125,9 @@ describe("lock", () => {
   });
 
   it("still knows whether the internet is there", async () => {
-    useVaultStore.setState({ isOnline: false });
+    useConnectionStore.setState({ isOnline: false });
     await auth().lock();
-    expect(useVaultStore.getState().isOnline).toBe(false);
+    expect(useConnectionStore.getState().isOnline).toBe(false);
   });
 });
 

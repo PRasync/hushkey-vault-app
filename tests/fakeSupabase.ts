@@ -98,7 +98,7 @@ class Query implements PromiseLike<any> {
       return { data: added, error: null };
     }
     if (this.op === "insert") {
-      const row = { id: crypto.randomUUID(), ...this.values };
+      const row: Record<string, any> = { id: crypto.randomUUID(), ...this.values };
       // One profile for each user
       const key = this.table === "user_profiles" ? "user_id" : "id";
       if (rows.some((existing) => existing[key] === row[key])) {

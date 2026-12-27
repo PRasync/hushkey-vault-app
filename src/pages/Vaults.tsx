@@ -64,7 +64,7 @@ const Vaults: React.FC = () => {
         }}
         vault={editing}
       />
-      <ShareModal isOpen={!!sharing} onClose={() => setSharing(undefined)} item={sharing} type="vault" />
+      <ShareModal isOpen={!!sharing} onClose={() => setSharing(undefined)} item={sharing ?? null} type="vault" />
       <ConfirmationModal
         isOpen={!!deleting}
         onClose={() => setDeleting(undefined)}

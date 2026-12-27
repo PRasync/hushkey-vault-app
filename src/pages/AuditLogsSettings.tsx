@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity, Download, Edit2, FileDown, Lock, LogIn, LogOut, Plus, RefreshCw, RotateCcw, Search, ShieldAlert, Trash2,
 } from "lucide-react";
-import DatabaseService from "../services/database";
+import DatabaseService, { type ActivityLogRow } from "../services/database";
 import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
 import { withNames } from "../utils/logNames";
@@ -38,11 +38,9 @@ const cell = (text: string) => `"${text.replace(/^(?=[=+\-@\t\r])/, "'").replace
 
 const PAGE = 50;
 
-interface Log { id: string; action: string; details: string; created_at: string }
-
 const AuditLogsSettings: React.FC = () => {
   const userId = useAuthStore((state) => state.user?.id);
-  const [logs, setLogs] = useState<Log[] | null>(null);
+  const [logs, setLogs] = useState<ActivityLogRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("");
@@ -52,7 +50,7 @@ const AuditLogsSettings: React.FC = () => {
     if (!userId) return;
     const load = async () => {
       await useItemStore.getState().loadItems(); // for the names
-      const rows = (await DatabaseService.getActivityLogs(userId, 1000)) as Log[];
+      const rows = await DatabaseService.getActivityLogs(userId, 1000);
       setLogs(withNames(rows).map((log) => ({ ...log, details: readable(log.details) })));
     };
     load().catch((error) => {

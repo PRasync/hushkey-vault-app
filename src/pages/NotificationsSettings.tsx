@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bell, HardDrive, Mail, ShieldAlert, Smartphone } from "lucide-react";
 import { useData } from "../../App";
-import DatabaseService from "../services/database";
+import DatabaseService, { type UserSettingsRow } from "../services/database";
 import { sendTestAlert } from "../services/securityAlerts";
 import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
@@ -26,7 +26,7 @@ const WHAT = [
 const NotificationsSettings: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const { settings, updateSettings } = useData();
-  const [row, setRow] = useState<Record<string, any> | null>(null);
+  const [row, setRow] = useState<UserSettingsRow | null>(null);
   const [isTesting, setIsTesting] = useState(false);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ const NotificationsSettings: React.FC = () => {
     const next = { ...row, [NOTIFICATION_COLUMNS[key]]: value };
     updateSettings({ ...settings, notifications: { ...before, [key]: value } });
     try {
-      await DatabaseService.saveUserSettings(user.id, next as any);
+      await DatabaseService.saveUserSettings(user.id, next);
       setRow(next);
     } catch (error) {
       console.error("Error saving settings:", error);

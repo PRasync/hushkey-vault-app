@@ -5,7 +5,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { supabase } from "../supabaseClient";
-import DatabaseService from "../services/database";
+import DatabaseService, { type DeviceRow } from "../services/database";
 import EncryptionService from "../services/encryption";
 import { analyzePassword } from "../services/passwordAnalyzer";
 import { useAuthStore } from "../stores/auth";
@@ -147,7 +147,6 @@ const Rows: React.FC<{ children: React.ReactNode; empty: string }> = ({ children
 
 // --- Page ---
 
-interface Device { id: string; device_id: string; device_name?: string; last_active?: string }
 interface StoredFile { id: string; name: string; size: number; itemId: string; createdAt: string }
 
 const Guardian: React.FC = () => {
@@ -169,7 +168,7 @@ const Guardian: React.FC = () => {
   const open = (next: Topic | "generator") => setParams({ view: next });
 
   const [dialog, setDialog] = useState<"scan" | "history" | "findings" | null>(null);
-  const [devices, setDevices] = useState<Device[]>([]);
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [files, setFiles] = useState<StoredFile[]>([]);
 
   const items = useMemo(() => allItems.filter((item) => !item.deletedAt), [allItems]);

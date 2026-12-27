@@ -8,6 +8,7 @@ import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { useAuthStore } from "../stores/auth";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
+import { useVaultStore } from "../stores/vaultStore";
 import { moveToArchive, putBack } from "../utils/archive";
 import { formatDate } from "../utils/dateUtils";
 import { Item, ItemType } from "../../types";
@@ -92,7 +93,8 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { items, vaults, categories, getItem, createItem, updateItem, deleteItem, loadVaults, loadCategories } = useItemStore();
+  const { items, categories, getItem, createItem, updateItem, deleteItem, loadCategories } = useItemStore();
+  const { vaults, loadVaults } = useVaultStore();
   const { user, masterKey } = useAuthStore();
   const { attachments, refresh: refreshAttachments } = useAttachments(itemId || "");
 

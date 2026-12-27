@@ -7,16 +7,17 @@
  */
 
 import IndexedDBService from "./indexedDB";
-import type { SyncQueueRecord } from "./indexedDB";
+import type { ChangeData, SyncQueueRecord } from "./indexedDB";
 import DatabaseService from "./database";
 import { supabase } from "../supabaseClient";
 import { useAuthStore } from "../stores/auth";
+import type { Category, Item, Vault } from "../../types";
 
-export interface PendingChange {
+export interface PendingChange<T> {
   action: SyncQueueRecord["action"];
   entityId: string;
   timestamp: string;
-  data: any;
+  data: T;
 }
 
 const RETRY_BASE_MS = 5_000;
@@ -32,11 +33,11 @@ class SyncService {
    * Save a change on the device, then send it in the background.
    * Resolves once the change is safely queued.
    */
-  async push(
+  async push<T extends keyof ChangeData>(
     action: SyncQueueRecord["action"],
-    entityType: SyncQueueRecord["entityType"],
+    entityType: T,
     entityId: string,
-    data: any = {}
+    data: ChangeData[T] = {}
   ): Promise<void> {
     await IndexedDBService.queueChange(action, entityType, entityId, data);
     void this.processSyncQueue();
@@ -131,32 +132,33 @@ class SyncService {
 
   private async send(
     change: SyncQueueRecord,
-    data: any,
+    data: ChangeData[keyof ChangeData],
     userId: string,
     key: Uint8Array
   ): Promise<void> {
     try {
       switch (change.entityType) {
         case "vault":
-          return await this.sendVault(change, data, userId, key);
+          return await this.sendVault(change, data as Partial<Vault>, userId, key);
         case "item":
-          return await this.sendItem(change, data, userId, key);
+          return await this.sendItem(change, data as Partial<Item>, userId, key);
         case "category":
-          return await this.sendCategory(change, data, userId, key);
+          return await this.sendCategory(change, data as Partial<Category>, userId, key);
       }
-    } catch (error: any) {
+    } catch (problem) {
+      const error = problem as { code?: string; message?: string } | null;
       // The row was created earlier, but the reply never reached us
       const alreadyCreated =
         change.action === "CREATE" &&
         error?.code === "23505" &&
         String(error?.message).includes("_pkey");
-      if (!alreadyCreated) throw error;
+      if (!alreadyCreated) throw problem;
     }
   }
 
   private async sendVault(
     { action, entityId }: SyncQueueRecord,
-    data: any,
+    data: Partial<Vault>,
     userId: string,
     key: Uint8Array
   ): Promise<void> {
@@ -164,8 +166,8 @@ class SyncService {
       case "CREATE":
         await DatabaseService.createVault(
           userId,
-          data.name,
-          data.icon,
+          data.name!,
+          data.icon!,
           key,
           data.description,
           data.notes,
@@ -190,13 +192,13 @@ class SyncService {
 
   private async sendItem(
     { action, entityId }: SyncQueueRecord,
-    data: any,
+    data: Partial<Item>,
     userId: string,
     key: Uint8Array
   ): Promise<void> {
     switch (action) {
       case "CREATE":
-        await DatabaseService.createItem(data.vaultId, data, key, entityId);
+        await DatabaseService.createItem(data.vaultId!, data, key, entityId);
         this.log(userId, "CREATE", `Created ${data.type} item: ${entityId}`);
         break;
       case "UPDATE":
@@ -212,7 +214,7 @@ class SyncService {
 
   private async sendCategory(
     { action, entityId }: SyncQueueRecord,
-    data: any,
+    data: Partial<Category>,
     userId: string,
     key: Uint8Array
   ): Promise<void> {
@@ -220,8 +222,8 @@ class SyncService {
       case "CREATE":
         await DatabaseService.createCategory(
           userId,
-          data.name,
-          data.color,
+          data.name!,
+          data.color!,
           key,
           entityId
         );
@@ -243,13 +245,13 @@ class SyncService {
    * Changes the server does not have yet. Read these BEFORE fetching from
    * the server, then pass them to applyPending, so nothing slips between.
    */
-  async getPending(
-    entityType: SyncQueueRecord["entityType"],
+  async getPending<T extends keyof ChangeData>(
+    entityType: T,
     masterKey = useAuthStore.getState().masterKey
-  ): Promise<PendingChange[]> {
+  ): Promise<PendingChange<ChangeData[T]>[]> {
     if (!masterKey) return [];
 
-    const pending: PendingChange[] = [];
+    const pending: PendingChange<ChangeData[T]>[] = [];
     for (const change of await IndexedDBService.getSyncQueue()) {
       if (change.entityType !== entityType) continue;
       try {
@@ -258,7 +260,7 @@ class SyncService {
           action: change.action,
           entityId: change.entityId,
           timestamp: change.timestamp,
-          data,
+          data: data as ChangeData[T],
         });
       } catch (error) {
         console.error(`Cannot read queued change ${change.id}:`, error);
@@ -270,8 +272,8 @@ class SyncService {
   /** Lay pending changes over a list loaded from the server or the cache. */
   applyPending<T extends { id: string }>(
     list: T[],
-    pending: PendingChange[],
-    fromCreate: (change: PendingChange) => T
+    pending: PendingChange<Partial<T>>[],
+    fromCreate: (change: PendingChange<Partial<T>>) => T
   ): T[] {
     const byId = new Map(list.map((entry) => [entry.id, entry]));
     for (const change of pending) {

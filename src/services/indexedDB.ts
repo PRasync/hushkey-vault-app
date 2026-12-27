@@ -5,6 +5,8 @@
 
 import Dexie, { Table } from 'dexie';
 import EncryptionService from './encryption';
+import type { UserSettingsRow } from './database';
+import type { Category, Item, Vault } from '../../types';
 
 interface SyncRecord {
   id: string;
@@ -49,13 +51,22 @@ interface CategoryRecord {
 
 interface MetadataRecord {
   key: string;
-  [key: string]: any;
+  /** Encrypted */
+  data?: string;
+  [key: string]: unknown;
+}
+
+/** What a queued change holds, for each kind of entry */
+interface ChangeData {
+  vault: Partial<Vault>;
+  item: Partial<Item>;
+  category: Partial<Category>;
 }
 
 interface SyncQueueRecord {
   id: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE';
-  entityType: 'vault' | 'item' | 'category';
+  entityType: keyof ChangeData;
   entityId: string;
   timestamp: string;
   /** Owner of the change. Missing on entries queued by older versions. */
@@ -63,7 +74,7 @@ interface SyncQueueRecord {
   /** The change itself, encrypted with the master key */
   dataEncrypted?: string;
   /** Unencrypted change, only on entries queued by older versions */
-  data?: any;
+  data?: ChangeData[keyof ChangeData];
   /** Failed tries so far */
   attempts?: number;
 }
@@ -133,7 +144,7 @@ class IndexedDBService {
   /**
    * Encrypt data for IndexedDB
    */
-  private async encryptForDB(data: any): Promise<string> {
+  private async encryptForDB(data: unknown): Promise<string> {
     if (!this.masterKey) throw new Error('Master key not set');
     return await EncryptionService.encryptObject(data, this.masterKey);
   }
@@ -168,13 +179,6 @@ class IndexedDBService {
   }
 
   /**
-   * Get a single vault by ID
-   */
-  async getVault(id: string): Promise<VaultRecord | undefined> {
-    return await db.vaults.get(id);
-  }
-
-  /**
    * Delete a vault from IndexedDB
    */
   async deleteVault(id: string): Promise<void> {
@@ -186,13 +190,6 @@ class IndexedDBService {
    */
   async saveVaultItem(item: ItemRecord): Promise<void> {
     await db.items.put(item);
-  }
-
-  /**
-   * Bulk save items
-   */
-  async bulkSaveItems(items: ItemRecord[]): Promise<void> {
-    await db.items.bulkPut(items);
   }
 
   /**
@@ -219,20 +216,6 @@ class IndexedDBService {
       await db.vaults.where('userId').equals(userId).delete();
       await db.vaults.bulkPut(vaults);
     });
-  }
-
-  /**
-   * Get all items for a vault
-   */
-  async getVaultItems(vaultId: string): Promise<ItemRecord[]> {
-    return await db.items.where('vaultId').equals(vaultId).toArray();
-  }
-
-  /**
-   * Get a single item by ID
-   */
-  async getItem(id: string): Promise<ItemRecord | undefined> {
-    return await db.items.get(id);
   }
 
   /**
@@ -305,17 +288,17 @@ class IndexedDBService {
     await db.metadata.put({ key: `icons_${userId}`, data: await this.encryptForDB(icons) });
   }
 
-  async getIcons(userId: string): Promise<any> {
+  async getIcons<T>(userId: string): Promise<T | null> {
     const record = await db.metadata.get(`icons_${userId}`);
-    return record ? await this.decryptFromDB(record.data) : null;
+    return record?.data ? await this.decryptFromDB<T>(record.data) : null;
   }
 
-  async saveSettings(userId: string, settings: any): Promise<void> {
+  async saveSettings(userId: string, settings: UserSettingsRow): Promise<void> {
     const encrypted = await this.encryptForDB(settings);
     await db.metadata.put({ key: `settings_${userId}`, data: encrypted, updated_at: new Date().toISOString() });
   }
 
-  async getSettings(userId: string): Promise<any> {
+  async getSettings(userId: string): Promise<UserSettingsRow | null> {
     const record = await db.metadata.get(`settings_${userId}`);
     if (!record?.data) return null;
     return await this.decryptFromDB(record.data);
@@ -339,7 +322,12 @@ class IndexedDBService {
   /**
    * Queue a change for sync when back online
    */
-  async queueChange(action: 'CREATE' | 'UPDATE' | 'DELETE', entityType: 'vault' | 'item' | 'category', entityId: string, data: any): Promise<void> {
+  async queueChange<T extends keyof ChangeData>(
+    action: SyncQueueRecord['action'],
+    entityType: T,
+    entityId: string,
+    data: ChangeData[T]
+  ): Promise<void> {
     const userId = this.userId;
     // The queue is sorted by time, so no two changes may share a timestamp
     this.lastQueuedAt = Math.max(Date.now(), this.lastQueuedAt + 1);
@@ -371,7 +359,7 @@ class IndexedDBService {
   /**
    * Decrypt the content of a queued change
    */
-  async readChange(change: SyncQueueRecord, key: Uint8Array): Promise<any> {
+  async readChange(change: SyncQueueRecord, key: Uint8Array): Promise<ChangeData[keyof ChangeData]> {
     if (!change.dataEncrypted) return change.data ?? {};
     return await EncryptionService.decryptObject(change.dataEncrypted, key);
   }
@@ -417,4 +405,4 @@ class IndexedDBService {
 }
 
 export default new IndexedDBService();
-export type { VaultRecord, ItemRecord, CategoryRecord, SyncRecord, SyncQueueRecord };
+export type { VaultRecord, ItemRecord, CategoryRecord, SyncRecord, SyncQueueRecord, ChangeData };

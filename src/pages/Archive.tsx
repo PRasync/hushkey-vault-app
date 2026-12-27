@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Archive as ArchiveIcon, ArchiveRestore } from "lucide-react";
 import { useItemStore } from "../stores/itemStore";
+import { useVaultStore } from "../stores/vaultStore";
 import { itemSummary } from "../utils/itemSummary";
 import { putBack } from "../utils/archive";
 import { ItemTypeIcon } from "../components/itemTypes";
@@ -12,7 +13,8 @@ import { cardClass } from "../components/ui/styles";
 
 /** Old items that must not get in the way. Guardian still checks them. */
 const Archive: React.FC = () => {
-  const { items: allItems, vaults, loadItems, loadVaults } = useItemStore();
+  const { items: allItems, loadItems } = useItemStore();
+  const { vaults, loadVaults } = useVaultStore();
   const [ready, setReady] = useState(allItems.length > 0);
 
   useEffect(() => {

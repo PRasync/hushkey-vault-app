@@ -5,11 +5,10 @@ import {
   Palette, RefreshCw, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
-import DatabaseService from "../services/database";
+import DatabaseService, { type UserSettingsRow } from "../services/database";
 import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
-import { useItemStore } from "../stores/itemStore";
-import { useVaultStore } from "../stores/vaultStore";
+import { syncWithServer } from "../stores/connection";
 import { readNotificationSettings } from "../utils/notificationSettings";
 import { signOutWithWarning } from "../utils/signOut";
 import type { AccentColor, AppSettings } from "../../types";
@@ -56,7 +55,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, lock, autoLockMinutes, setAutoLockMinutes } = useAuthStore();
   const { settings, updateSettings } = useData();
-  const [saved, setSaved] = useState<any>(null);
+  const [saved, setSaved] = useState<UserSettingsRow | null>(null);
   const [modal, setModal] = useState<"profile" | "vaultKey" | "privacy" | "terms" | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -105,8 +104,7 @@ const Settings: React.FC = () => {
     setIsSyncing(true);
     try {
       if (!navigator.onLine) throw new Error("Offline");
-      await useVaultStore.getState().syncWithServer();
-      await useItemStore.getState().loadItems();
+      await syncWithServer();
       updateSettings({ ...settings, lastSync: new Date().toISOString() });
       toast("Everything is up to date");
     } catch (error) {

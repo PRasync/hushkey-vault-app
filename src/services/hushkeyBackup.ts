@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import EncryptionService from "./encryption";
-import { Item, Vault, Category, UserSettings } from "../../types";
+import { Item, Vault, Category } from "../../types";
+import type { UserSettingsRow } from "./database";
 
 /**
  * The .hkb file.
@@ -34,7 +35,7 @@ export interface BackupData {
   vaults: Vault[];
   items: Item[];
   categories: Category[];
-  settings: UserSettings | null;
+  settings: UserSettingsRow | null;
   files: BackupFile[];
   /** Content of each file by id. A file without content could not be read. */
   contents: Map<string, Uint8Array>;
@@ -142,7 +143,7 @@ class HushKeyBackupService {
       vaults: await decrypt<Vault[]>(hkb.data.vaults),
       items: await decrypt<Item[]>(hkb.data.items),
       categories: await decrypt<Category[]>(hkb.data.categories),
-      settings: await decrypt<UserSettings | null>(hkb.data.settings),
+      settings: await decrypt<UserSettingsRow | null>(hkb.data.settings),
       files,
       contents,
     };

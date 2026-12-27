@@ -39,14 +39,14 @@ async function goOffline() {
 function disconnect() {
   network.online = false;
   server.onRead = server.onWrite = down;
-  useItemStore.setState({ items: [], vaults: [] });
-  useVaultStore.setState({ items: [], vaults: [], favoriteItems: [] });
+  useItemStore.setState({ items: [] });
+  useVaultStore.setState({ vaults: [], favoriteItems: [] });
 }
 
 beforeEach(async () => {
   server.reset();
   await resetApp();
-  useVaultStore.setState({ items: [], vaults: [], favoriteItems: [] });
+  useVaultStore.setState({ vaults: [], favoriteItems: [] });
 });
 
 it("shows all items, one vault, favourites and counts", async () => {
@@ -85,6 +85,46 @@ it("keeps changes made offline after the app is opened again", async () => {
   expect(names()).toEqual(["My Bank", "New"]);
   await vaults().loadVaults();
   expect(vaults().vaults.map((v) => v.name).sort()).toEqual(["Family", "Office"]);
+});
+
+it("hides the items of a vault that was deleted offline", async () => {
+  const { a } = await goOffline();
+  await items().loadItems();
+  await vaults().loadVaults();
+  await vaults().loadFavoriteItems();
+  await vaults().deleteVault(a.id);
+  expect(names()).toEqual(["Mail"]);
+  expect(vaults().favoriteItems).toEqual([]);
+
+  useItemStore.setState({ items: [] });
+  await items().loadItems();
+  expect(names()).toEqual(["Mail"]);
+  await vaults().loadVaults();
+  expect(vaults().vaults.map((v) => v.name)).toEqual(["Work"]);
+});
+
+it("drops a favourite at once when its vault is deleted, before the server knows", async () => {
+  const { a } = await goOffline();
+  network.online = true;
+  server.onRead = null; // it answers, but does not take changes yet
+  await items().loadItems();
+  await vaults().loadVaults();
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems.map((i) => i.name)).toEqual(["Bank"]);
+
+  await vaults().deleteVault(a.id);
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems).toEqual([]);
+});
+
+it("drops a favourite at once when it is deleted, before the server knows", async () => {
+  const { bank } = await goOffline();
+  network.online = true;
+  server.onRead = null;
+  await items().loadItems();
+  await items().deleteItem(bank.id);
+  await vaults().loadFavoriteItems();
+  expect(vaults().favoriteItems).toEqual([]);
 });
 
 it("uses the copy when there is internet but the server does not answer", async () => {

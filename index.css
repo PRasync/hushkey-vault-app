@@ -251,23 +251,24 @@
   --font-mono: "Geist Mono", ui-monospace, monospace;
 }
 
-/* The accent colour: red, green, blue. App.tsx changes it when another one is chosen. */
+/* The old primary shades for pages not restyled yet. App.tsx updates them with the chosen accent. */
 :root {
-  --color-primary-50: 245 243 255;
-  --color-primary-100: 237 233 254;
-  --color-primary-200: 221 214 254;
-  --color-primary-300: 196 181 253;
-  --color-primary-400: 167 139 250;
-  --color-primary-500: 139 92 246;
-  --color-primary-600: 124 58 237;
-  --color-primary-700: 109 40 217;
-  --color-primary-800: 91 33 182;
-  --color-primary-900: 76 29 149;
+  --color-primary-50: 255 251 235;
+  --color-primary-100: 254 243 199;
+  --color-primary-200: 253 230 138;
+  --color-primary-300: 252 211 77;
+  --color-primary-400: 251 191 36;
+  --color-primary-500: 245 158 11;
+  --color-primary-600: 180 83 9;
+  --color-primary-700: 146 64 14;
+  --color-primary-800: 120 53 15;
+  --color-primary-900: 69 26 3;
 }
 
 html {
   color-scheme: dark;
-  background-color: #030712;
+  background-color: var(--canvas);
+  color: var(--ink);
 }
 
 @layer base {
@@ -278,7 +279,7 @@ html {
   /* One thin scrollbar everywhere, without a track */
   * {
     scrollbar-width: thin;
-    scrollbar-color: #4b5563 transparent;
+    scrollbar-color: var(--soft) transparent;
   }
 }
 
@@ -294,20 +295,20 @@ html:has(.app) {
     height: 8px;
   }
   ::-webkit-scrollbar-thumb {
-    background: #4b5563;
+    background: var(--soft);
     border-radius: 4px;
   }
 }
 
 /* One focus ring for everything that has none of its own */
 :where(a, button, summary, [tabindex="0"], [role="switch"]):focus-visible {
-  outline: 2px solid rgb(var(--color-primary-400));
+  outline: 2px solid var(--acc);
   outline-offset: 2px;
 }
 
 /* Fields show the focus with their border. Make it visible for everyone. */
 :where(input, select, textarea):not([readonly], [type="checkbox"], [type="radio"], [type="range"]):focus-visible {
-  box-shadow: 0 0 0 1px rgb(var(--color-primary-400));
+  box-shadow: 0 0 0 1px var(--acc) inset;
 }
 
 @layer components {
@@ -324,12 +325,245 @@ html:has(.app) {
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
-}
 
-/* Grey shapes in the place of what is still loading */
-@layer components {
+  /* Shapes in the place of what is still loading */
   .skeleton {
-    @apply block rounded bg-gray-800 animate-pulse;
+    @apply block rounded bg-soft animate-pulse;
+  }
+
+  /* Lit from the top right, like every card and glass pane in Lighthouse */
+  .hk-lit {
+    position: relative;
+  }
+  .hk-lit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(212deg, var(--edge-lit), var(--edge-mid) 26%, var(--edge-low) 62%, var(--edge-faint));
+    -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+    pointer-events: none;
+  }
+
+  .hk-card {
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bottom));
+    box-shadow: var(--shadow-card);
+    border-radius: var(--radius-card);
+  }
+
+  .hk-btn {
+    isolation: isolate;
+    transition: transform 0.4s cubic-bezier(0.2, 1.3, 0.35, 1), box-shadow 0.25s, background 0.2s, color 0.2s;
+  }
+  .hk-btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .hk-btn:not(:disabled):active {
+    transform: translateY(1px) scale(0.975);
+    transition-duration: 0.08s;
+  }
+
+  .hk-btn-primary {
+    color: var(--onacc);
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--acc), white 24%),
+      var(--acc) 58%,
+      color-mix(in oklab, var(--acc), black 10%)
+    );
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.44) inset,
+      0 -1px 0 rgb(0 0 0 / 0.15) inset,
+      0 0 0 1px color-mix(in oklab, var(--acc), black 26%),
+      0 10px 20px -10px color-mix(in srgb, var(--acc) 85%, transparent);
+  }
+  [data-theme="dark"] .hk-btn-primary {
+    box-shadow:
+      0 1px 0 rgb(255 255 255 / 0.44) inset,
+      0 -1px 0 rgb(0 0 0 / 0.15) inset,
+      0 0 0 1px color-mix(in oklab, var(--acc), black 26%),
+      0 10px 20px -10px color-mix(in srgb, var(--acc) 50%, transparent);
+  }
+  .hk-btn-primary:not(:disabled):active {
+    box-shadow:
+      0 2px 5px rgb(0 0 0 / 0.3) inset,
+      0 0 0 1px color-mix(in oklab, var(--acc), black 30%);
+  }
+
+  .hk-btn-quiet {
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--control-top), var(--control-bottom));
+    box-shadow: var(--shadow-control);
+  }
+
+  .hk-btn-danger {
+    color: var(--fix);
+    background: var(--fixbg);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--fix) 35%, transparent);
+  }
+
+  .hk-ib-raised {
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--control-top), var(--control-bottom));
+    box-shadow: var(--shadow-chip);
+  }
+  .hk-ib-raised:not(:disabled):hover {
+    background: var(--acc);
+    color: var(--onacc);
+  }
+
+  .hk-chip {
+    color: var(--chip-ink);
+    background: linear-gradient(180deg, var(--chip-top), var(--chip-bottom));
+    box-shadow: var(--shadow-chip);
+    transition: transform 0.35s cubic-bezier(0.2, 1.3, 0.35, 1), color 0.2s, background 0.2s;
+  }
+  .hk-chip:hover {
+    transform: translateY(-1px);
+    color: var(--ink);
+  }
+  .hk-chip:active {
+    transform: translateY(1px) scale(0.96);
+  }
+  .hk-chip-done {
+    color: var(--ok);
+    background: var(--okbg);
+  }
+
+  .hk-ibox {
+    width: var(--size-tile);
+    height: var(--size-tile);
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: var(--radius-control);
+    color: var(--acc);
+    background: linear-gradient(180deg, var(--iconbox-top), var(--iconbox-bottom));
+    box-shadow: 0 0 0 1px var(--divider);
+  }
+
+  .hk-switch {
+    width: 54px;
+    height: 34px;
+    padding: 3px;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--switch-off);
+    box-shadow:
+      0 1px 3px rgb(0 0 0 / 0.25) inset,
+      0 0 0 1px color-mix(in srgb, var(--dim) 74%, transparent);
+    transition: background 0.25s;
+  }
+  .hk-switch > span {
+    display: block;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, white, color-mix(in srgb, white 92%, var(--canvas)));
+    box-shadow: 0 2px 5px rgb(0 0 0 / 0.4);
+    transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1), width 0.2s;
+  }
+  .hk-switch:not(:disabled):active > span {
+    width: 33px;
+  }
+  .hk-switch[aria-checked="true"] {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--acc), black 8%),
+      color-mix(in oklab, var(--acc), white 10%)
+    );
+    box-shadow: none;
+  }
+  .hk-switch[aria-checked="true"] > span {
+    transform: translateX(20px);
+  }
+  .hk-switch[aria-checked="true"]:not(:disabled):active > span {
+    transform: translateX(15px);
+  }
+  @media (min-width: 768px) {
+    .hk-switch {
+      width: 46px;
+      height: 28px;
+    }
+    .hk-switch > span {
+      width: 22px;
+      height: 22px;
+    }
+    .hk-switch:not(:disabled):active > span {
+      width: 27px;
+    }
+    .hk-switch[aria-checked="true"] > span {
+      transform: translateX(18px);
+    }
+    .hk-switch[aria-checked="true"]:not(:disabled):active > span {
+      transform: translateX(13px);
+    }
+  }
+
+  .hk-seg-on {
+    color: var(--ink);
+    background: linear-gradient(180deg, var(--control-top), var(--control-bottom));
+    box-shadow: var(--shadow-chip);
+  }
+
+  .hk-glass {
+    background:
+      radial-gradient(80% 62% at 100% 0, color-mix(in srgb, var(--harbour-light) 25%, transparent), transparent 70%),
+      radial-gradient(80% 58% at 0 100%, color-mix(in srgb, var(--lamplight) 25%, transparent), transparent 72%),
+      var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow-glass);
+  }
+  [data-theme="dark"] .hk-glass {
+    background:
+      radial-gradient(80% 62% at 100% 0, color-mix(in srgb, var(--lamplight) 17%, transparent), transparent 70%),
+      radial-gradient(80% 58% at 0 100%, color-mix(in srgb, var(--harbour-light) 30%, transparent), transparent 72%),
+      var(--glass);
+  }
+
+  .hk-toast {
+    color: var(--toast-ink);
+    background: linear-gradient(180deg, var(--toast-top), var(--toast-bottom));
+    box-shadow: var(--shadow-toast);
+  }
+
+  .hk-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 11px;
+    --swatch-default: var(--harbour);
+  }
+  [data-theme="dark"] .hk-swatches {
+    --swatch-default: var(--lamplight);
+  }
+  .hk-swatches button {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 9999px;
+    color: white;
+    background: linear-gradient(rgb(255 255 255 / 0.15), transparent), var(--k);
+    transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1);
+  }
+  [data-theme="dark"] .hk-swatches button {
+    color: var(--canvas);
+  }
+  .hk-swatches button:hover {
+    transform: scale(1.14);
+  }
+  .hk-swatches [aria-pressed="true"],
+  .hk-swatches [aria-checked="true"] {
+    box-shadow: 0 0 0 3px var(--paper-bottom), 0 0 0 5px var(--k);
+  }
+  [data-theme="dark"] .hk-swatches [aria-pressed="true"],
+  [data-theme="dark"] .hk-swatches [aria-checked="true"] {
+    box-shadow: 0 0 0 3px var(--paper-bottom), 0 0 0 5px var(--ink);
   }
 }
 
@@ -382,8 +616,8 @@ textarea:-webkit-autofill:focus,
 select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #0a0a0f inset !important;
-  -webkit-text-fill-color: white !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--well) inset !important;
+  -webkit-text-fill-color: var(--ink) !important;
   transition: background-color 5000s ease-in-out 0s;
 }
 

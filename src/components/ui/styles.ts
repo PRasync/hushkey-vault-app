@@ -1,6 +1,6 @@
 /** The look of parts that are used all over the app */
 
-export const cardClass = "bg-gray-900 border border-gray-800 rounded-2xl";
-export const labelClass = "block mb-1.5 font-medium text-gray-200";
+export const cardClass = "hk-card hk-lit";
+export const labelClass = "block mb-1.5 text-label text-dim";
 export const inputClass =
-  "w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-400 focus:border-primary-500 outline-none transition-colors aria-[invalid=true]:border-red-500 disabled:text-gray-400 disabled:border-gray-800 disabled:cursor-not-allowed";
+  "w-full bg-well shadow-well border border-line rounded-control px-3.5 py-2 text-value text-ink caret-acc placeholder:text-dim focus:bg-field-on focus:border-acc outline-none transition-colors aria-[invalid=true]:bg-fixbg aria-[invalid=true]:border-fix disabled:text-dim disabled:bg-panel disabled:border-divider disabled:cursor-not-allowed";

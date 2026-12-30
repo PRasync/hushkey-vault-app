@@ -17,15 +17,19 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, full }: {
   full?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className={`${full ? "flex" : "inline-flex"} max-w-full gap-1 p-1 rounded-xl bg-gray-950 border border-gray-800`}>
+    <div
+      role="group"
+      aria-label={label}
+      className={`${full ? "flex" : "inline-flex"} max-w-full h-[var(--size-control)] gap-1 p-[3px] rounded-control bg-well shadow-well`}
+    >
       {tabs.map(({ value: tab, label: text, icon: Icon }) => (
         <button
           key={tab}
           type="button"
           aria-pressed={tab === value}
           onClick={() => onChange(tab)}
-          className={`tap h-8 px-3 inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors ${full ? "flex-1" : ""} ${
-            tab === value ? "bg-primary-600 text-white" : "text-gray-300 hover:text-white"
+          className={`tap h-[34px] px-3 inline-flex items-center justify-center gap-1.5 rounded-[calc(var(--radius-control)-3px)] text-button whitespace-nowrap transition-colors ${full ? "flex-1" : ""} ${
+            tab === value ? "hk-seg-on" : "text-dim hover:text-ink"
           }`}
         >
           {Icon && <Icon size={16} />} {text}

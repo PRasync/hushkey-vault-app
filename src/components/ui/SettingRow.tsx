@@ -6,8 +6,8 @@ import { cardClass } from "./styles";
 /** A group of settings with a title */
 export const SettingGroup: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section>
-    <h2 className="mb-2 px-1 font-bold text-white">{title}</h2>
-    <div className={`${cardClass} divide-y divide-gray-800 overflow-hidden`}>{children}</div>
+    <h2 className="mb-2 px-1 text-body-strong text-ink">{title}</h2>
+    <div className={`${cardClass} divide-y divide-divider overflow-hidden`}>{children}</div>
   </section>
 );
 
@@ -23,16 +23,20 @@ export const SettingRow: React.FC<{
 }> = ({ icon: Icon, title, text, to, onOpen, danger, children }) => {
   const content = (
     <>
-      {Icon && <Icon size={18} className="shrink-0 text-gray-300" />}
+      {Icon && (
+        <span className={`hk-ibox ${danger ? "!text-fix" : ""}`}>
+          <Icon size={18} />
+        </span>
+      )}
       <span className="flex-1 min-w-0">
-        <span className={`block font-medium ${danger ? "text-red-300" : "text-white"}`}>{title}</span>
-        {text && <span className="block text-xs text-gray-400">{text}</span>}
+        <span className={`block text-body-strong ${danger ? "text-fix" : "text-ink"}`}>{title}</span>
+        {text && <span className="block text-label text-dim">{text}</span>}
       </span>
-      {to || onOpen ? <ChevronRight size={18} className="shrink-0 text-gray-400" /> : children}
+      {to || onOpen ? <ChevronRight size={16} className="shrink-0 text-dim" /> : children}
     </>
   );
-  const className = "w-full min-h-[52px] px-4 py-2 flex items-center gap-4 text-left";
-  const linkClass = `${className} hover:bg-gray-850 transition-colors focus-visible:-outline-offset-2`;
+  const className = "w-full min-h-[60px] px-[17px] py-[9px] flex items-center gap-[13px] text-left";
+  const linkClass = `${className} hover:bg-hover transition-colors focus-visible:-outline-offset-[3px]`;
   if (to) return <Link to={to} className={linkClass}>{content}</Link>;
   if (onOpen) return <button type="button" onClick={onOpen} className={linkClass}>{content}</button>;
   return <div className={className}>{content}</div>;

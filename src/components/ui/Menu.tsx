@@ -82,21 +82,22 @@ export const Menu: React.FC<{
             role="menu"
             aria-label={label}
             onKeyDown={onKeyDown}
-            className="fixed z-50 w-56 max-h-[calc(100dvh-1rem)] overflow-y-auto py-1 bg-gray-800 border border-gray-600 rounded-xl shadow-2xl animate-fade"
+            className="hk-glass hk-lit fixed z-50 w-[216px] max-h-[calc(100dvh-1rem)] overflow-y-auto p-1.5 rounded-pane animate-fade"
           >
             {shown.map(({ label: name, icon: Icon, onSelect, danger }) => (
               <button
                 key={name}
+                type="button"
                 role="menuitem"
                 onClick={() => {
                   close();
                   onSelect();
                 }}
-                className={`w-full flex items-center gap-3 px-4 min-h-[36px] text-left font-medium transition-colors hover:bg-gray-700 focus-visible:bg-gray-700 focus-visible:!outline-none ${
-                  danger ? "text-red-400" : "text-gray-100"
+                className={`w-full flex items-center gap-[11px] px-[11px] min-h-[38px] rounded-menu-item text-left text-menu-item transition-colors hover:bg-rowon hover:shadow-row focus-visible:bg-rowon focus-visible:shadow-row focus-visible:!outline-none ${
+                  danger ? "text-fix" : "text-ink"
                 }`}
               >
-                <Icon size={16} className="shrink-0" /> {name}
+                <Icon size={17} className={`shrink-0 ${danger ? "text-fix" : "text-glass-dim"}`} /> {name}
               </button>
             ))}
           </div>,

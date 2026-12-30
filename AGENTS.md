@@ -35,13 +35,21 @@ Restyling a component that uses them is fine. Changing when or how they are call
 
 ## Before you say it is done
 
+Run this once, when the step is finished, not after each edit:
+
 ```bash
-npm run typecheck
-npm test
-npm run build
+npm run -s typecheck && npx vitest run --reporter=dot && npm run -s build
 ```
 
-All three must pass. Do not change, skip or delete a test to make it pass: if a test is wrong, say why and ask. Then look at the screens you changed, on 1280 by 800 and 390 by 844, and compare them with `design/screens`. Say what you did not check.
+It must pass. CI runs the same checks on every pull request, so do not repeat them or paste their output. If one fails, read only that failure. Do not change, skip or delete a test to make it pass: if a test is wrong, say why and ask.
+
+Then take **after** screenshots of the pages you changed: one at 1280 by 800, one at 390 by 844. No before screenshots: `design/screens` shows the goal. Say what you did not check.
+
+## Save tokens
+
+- Let tools do what needs no judgement: search, rename and count with a command or a small script, not by reading file after file.
+- Read only the guides that your step names. Do not open `design/prototype`, `components.css` or `components.js` as a whole: search in them.
+- Open the pull request as a draft. Mark it ready once CI is green: Claude then reviews it, and each later push starts another review. So fix all findings in one push.
 
 ## Writing
 

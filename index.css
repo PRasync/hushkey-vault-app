@@ -629,6 +629,311 @@ html:has(.app) {
     font-weight: 600;
   }
 
+  /* Items: tiles, tags, meters, rows, type cards, notices, secrets, fields, dropzone */
+  .hk-tile {
+    width: var(--size-tile);
+    height: var(--size-tile);
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-control);
+    color: white;
+    font-weight: 600;
+    background-color: var(--c, var(--acc));
+    background-image: linear-gradient(205deg, rgb(255 255 255 / 0.18), transparent 62%);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.09) inset, 0 1px 0 rgb(255 255 255 / 0.25) inset, 0 2px 4px -1px rgb(15 40 79 / 0.3);
+  }
+  .hk-tile-large {
+    width: var(--size-tile-large);
+    height: var(--size-tile-large);
+    border-radius: calc(var(--radius-control) + 7px);
+    font-size: 23px;
+  }
+  .hk-tile-small {
+    width: 26px;
+    height: 26px;
+    border-radius: 10px;
+  }
+  .hk-tile-letter {
+    background-image: linear-gradient(205deg, rgb(255 255 255 / 0.07), transparent 62%);
+  }
+
+  .hk-tag {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 18px;
+    padding: 2px 8px;
+    border-radius: var(--radius-tag);
+    white-space: nowrap;
+    background: var(--hi);
+    color: var(--dim);
+  }
+  .hk-tag-fix {
+    background: var(--fixbg);
+    color: var(--fix);
+  }
+  .hk-tag-ok {
+    background: var(--okbg);
+    color: var(--ok);
+  }
+
+  .hk-meter {
+    display: inline-flex;
+    gap: 3px;
+    vertical-align: middle;
+  }
+  .hk-meter i {
+    width: 20px;
+    height: 5px;
+    border-radius: 4px;
+    background: var(--line);
+  }
+  .hk-meter-3 i {
+    background: var(--ok);
+  }
+  .hk-meter-2 i:nth-child(-n + 2) {
+    background: var(--lamp);
+  }
+  .hk-meter-1 i:first-child {
+    background: var(--fix);
+  }
+
+  .hk-ring {
+    width: 22px;
+    height: 22px;
+    transform: rotate(-90deg);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    flex: none;
+    color: var(--lamp);
+  }
+  .hk-ring circle:first-child {
+    opacity: 0.18;
+  }
+
+  .hk-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: var(--size-row);
+    padding: 4px 8px 4px 10px;
+    border-radius: var(--radius-control);
+    transition: background 0.15s;
+  }
+  .hk-item:hover {
+    background: var(--hover);
+  }
+  .hk-item-on {
+    background: var(--soft);
+  }
+  @media (max-width: 760px) {
+    .hk-item {
+      min-height: 60px;
+    }
+  }
+
+  .hk-type {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    width: 100%;
+    aspect-ratio: 1.72;
+    padding: 14px 15px;
+    border-radius: var(--radius-control);
+    overflow: hidden;
+    color: white;
+    font-weight: 600;
+    font-size: 16px;
+    line-height: 23px;
+    background-color: var(--c);
+    background-image: linear-gradient(155deg, rgb(255 255 255 / 0.17), transparent 48%);
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 0 0 1px rgb(0 0 0 / 0.11) inset, 0 10px 20px -14px var(--c);
+    transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.35, 1);
+  }
+  .hk-type:hover {
+    transform: translateY(-7px) rotate(-1.2deg);
+  }
+  .hk-type .hk-type-wm {
+    position: absolute;
+    right: -20px;
+    bottom: -26px;
+    width: 104px;
+    height: 104px;
+    opacity: 0.16;
+    stroke-width: 1.1;
+    pointer-events: none;
+  }
+
+  .hk-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px 12px 19px;
+    border-radius: var(--radius-card);
+    background: var(--fixbg);
+    color: var(--fix);
+    font-weight: 600;
+  }
+  .hk-note > span {
+    flex: 1 1 200px;
+  }
+
+  .hk-secret {
+    padding: 30px 28px;
+    border-radius: 18px;
+    background: var(--well);
+    box-shadow: var(--shadow-well);
+    font: 500 30px/45px var(--font-mono);
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+
+  .hk-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+  .hk-field {
+    display: block;
+    position: relative;
+    grid-column: 1 / -1;
+    padding: 10px 17px 9px;
+    border-top: 1px solid var(--divider);
+    cursor: text;
+    transition: background 0.2s;
+  }
+  .hk-field-half {
+    grid-column: auto;
+  }
+  .hk-field:first-child,
+  .hk-field-half.hk-field-top {
+    border-top: 0;
+  }
+  .hk-field-half + .hk-field-half {
+    border-left: 1px solid var(--divider);
+  }
+  @media (min-width: 640px) {
+    .hk-field-pair {
+      grid-column: auto;
+    }
+    .hk-field-pair.hk-field-top {
+      border-top: 0;
+    }
+    .hk-field-pair + .hk-field-pair {
+      border-left: 1px solid var(--divider);
+    }
+  }
+  .hk-field > span:first-child {
+    display: block;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--dim);
+  }
+  .hk-field input,
+  .hk-field textarea,
+  .hk-field select {
+    display: block;
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: none;
+    padding: 0;
+    height: 29px;
+    font-size: 16px;
+    color: var(--ink);
+    caret-color: var(--acc);
+  }
+  .hk-field select option {
+    background: var(--panel);
+    color: var(--ink);
+  }
+  .hk-field textarea {
+    height: auto;
+    min-height: 54px;
+    resize: vertical;
+    line-height: 1.5;
+    padding-top: 4px;
+  }
+  .hk-field ::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+  .hk-field:focus-within {
+    background: var(--field-on);
+    box-shadow: 0 0 0 2px var(--acc) inset;
+    border-radius: var(--radius-control);
+  }
+  .hk-field:focus-within > span:first-child {
+    color: var(--acc);
+  }
+  .hk-field-bad {
+    background: var(--fixbg);
+  }
+  .hk-field-bad > span:first-child {
+    color: var(--fix);
+  }
+
+  .hk-name {
+    position: relative;
+  }
+  .hk-name input {
+    width: 100%;
+    height: 50px;
+    border: 0;
+    outline: 0;
+    padding: 0;
+    background: none;
+    font-size: 31px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    caret-color: var(--acc);
+  }
+  .hk-name ::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+  .hk-name::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--dim);
+  }
+  .hk-name:focus-within::after {
+    background: var(--acc);
+  }
+
+  .hk-drop {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 24px;
+    text-align: center;
+    color: var(--dim);
+    border: 1.5px dashed color-mix(in srgb, var(--dim) 74%, transparent);
+    border-radius: 17px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .hk-drop b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .hk-drop:hover {
+    background: var(--soft);
+    border-color: var(--acc);
+  }
+
   .hk-toast {
     color: var(--toast-ink);
     background: linear-gradient(180deg, var(--toast-top), var(--toast-bottom));

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Eye, EyeOff, QrCode, Shield, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Eye, EyeOff, QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { ItemType, type Item } from "../../../types";
 import { ask, toastError } from "../../stores/feedback";
@@ -10,21 +10,23 @@ import { checkUrlSupports2FA } from "../../services/twoFactorChecker";
 import { generateWifiQR } from "../../services/wifiDetector";
 import { lastDigits } from "../../utils/itemSummary";
 import { CopyButton } from "../ui/CopyButton";
+import { FieldGroup } from "../ui/FieldGroup";
 import { IconButton } from "../ui/IconButton";
+import { Notice } from "../ui/Notice";
+import { SecretText } from "../ui/SecretBox";
+import { StrengthMeter } from "../ui/StrengthMeter";
+import { Button } from "../ui/Button";
 import { WebsiteField } from "../WebsiteField";
 import { CardPicture } from "./CardPicture";
 import { FIELDS, spaced, type Field, type ItemData } from "./fields";
-import { Button } from "../ui/Button";
-
-const labelClass = "text-xs text-gray-400";
 
 const STRENGTH = {
-  weak: { icon: ShieldAlert, text: "Weak", className: "text-red-400" },
-  medium: { icon: Shield, text: "Medium", className: "text-amber-400" },
-  strong: { icon: ShieldCheck, text: "Strong", className: "text-green-400" },
+  weak: { level: 1 as const, text: "Weak", className: "text-fix" },
+  medium: { level: 2 as const, text: "Fair", className: "text-lamp" },
+  strong: { level: 3 as const, text: "Strong", className: "text-ok" },
 };
 
-/** One value, with buttons to show and copy it */
+/** One value inside a FieldGroup, with buttons to show and copy it */
 const Value: React.FC<{
   id: string;
   label: string;
@@ -35,31 +37,49 @@ const Value: React.FC<{
   /** Hidden until it is asked for. This is shown instead. */
   hidden?: string;
   mono?: boolean;
+  /** Coloured digits and symbols when revealed */
+  secretColors?: boolean;
   half?: boolean;
+  pair?: boolean;
+  top?: boolean;
   note?: React.ReactNode;
-}> = ({ id, label, value, text = value, hidden, mono, half, note }) => {
+}> = ({ id, label, value, text = value, hidden, mono, secretColors, half, pair, top, note }) => {
   const [show, setShow] = useState(false);
   const isHidden = hidden !== undefined && !show;
   return (
-    <div className={half ? "" : "sm:col-span-2"}>
-      <dt className={labelClass}>{label}</dt>
-      <dd className="flex items-start gap-1">
-        <span className={`flex-1 min-w-0 py-1.5 text-white whitespace-pre-wrap [overflow-wrap:anywhere] ${mono && !isHidden ? "font-mono" : ""}`}>
-          {isHidden ? hidden : text}
-          {note && <span className="ml-3 font-sans whitespace-nowrap">{note}</span>}
+    <div className={`hk-field ${half ? "hk-field-half" : pair ? "hk-field-pair" : ""} ${top ? "hk-field-top" : ""}`}>
+      <span>{label}</span>
+      <div className="mt-0.5 flex items-center gap-1 min-h-[29px]">
+        <span
+          className={`flex-1 min-w-0 py-0.5 text-value text-ink whitespace-pre-wrap [overflow-wrap:anywhere] ${
+            mono && !isHidden ? "font-mono text-secret" : ""
+          }`}
+        >
+          {isHidden ? (
+            <span className="tracking-widest text-dim">{hidden}</span>
+          ) : secretColors ? (
+            <SecretText value={text} />
+          ) : (
+            text
+          )}
+          {note && <span className="ml-3 inline-flex items-center gap-2 font-sans whitespace-nowrap">{note}</span>}
         </span>
         {hidden !== undefined && (
-          <IconButton label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`} className="w-8 h-8" onClick={() => setShow(!show)}>
+          <IconButton
+            label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
+            className="w-8 h-8"
+            onClick={() => setShow(!show)}
+          >
             {show ? <EyeOff size={16} /> : <Eye size={16} />}
           </IconButton>
         )}
         <CopyButton id={id} name={label.toLowerCase()} value={value} />
-      </dd>
+      </div>
     </div>
   );
 };
 
-/** The code of the second step, with the time that is left */
+/** The code of the second step, with the time ring that counts down */
 const TwoFactorCode: React.FC<{ id: string; secret: string }> = ({ id, secret }) => {
   const [code, setCode] = useState("");
   const [left, setLeft] = useState(30);
@@ -81,21 +101,35 @@ const TwoFactorCode: React.FC<{ id: string; secret: string }> = ({ id, secret })
   }, [secret]);
 
   return (
-    <div className="sm:col-span-2">
-      <dt className={labelClass}>Two-factor code</dt>
-      <dd className="mt-1 flex items-center gap-3 pl-4 pr-2 py-3 bg-gray-950 border border-gray-800 rounded-xl">
-        <span className="flex-1 text-xl font-mono font-bold text-primary-300 tabular-nums">
+    <div className="hk-field">
+      <span>Two-factor code</span>
+      <div className="mt-1 flex items-center gap-2.5">
+        <span className="flex-1 text-code font-mono text-ink tabular-nums">
           {code ? `${code.slice(0, 3)} ${code.slice(3)}` : "…"}
         </span>
-        <span className={`text-xs tabular-nums ${left < 10 ? "text-amber-400" : "text-gray-400"}`}>{left} s</span>
+        <svg className="hk-ring" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <circle
+            cx="12"
+            cy="12"
+            r="9"
+            pathLength={1}
+            strokeDasharray="1 1"
+            strokeDashoffset={1 - left / 30}
+          />
+        </svg>
+        <span className="sr-only">{left} seconds left</span>
         <CopyButton id={id} name="two-factor code" value={code} />
-      </dd>
+      </div>
     </div>
   );
 };
 
 const SCHEMES: Record<string, [scheme: string, port: string]> = {
-  mysql: ["mysql", "3306"], postgres: ["postgresql", "5432"], oracle: ["oracle", "1521"], mongo: ["mongodb", "27017"],
+  mysql: ["mysql", "3306"],
+  postgres: ["postgresql", "5432"],
+  oracle: ["oracle", "1521"],
+  mongo: ["mongodb", "27017"],
 };
 
 /** The text that programs use to connect. `password` can be dots, to show it. */
@@ -147,39 +181,71 @@ export const ItemView: React.FC<{
     }
   };
 
-  const show = (field: Field) => {
-    const { key, label, kind, options, mono } = field;
-    const half = field.half || field.pair;
+  const renderField = (field: Field, top: boolean) => {
+    const { key, label, kind, options, mono, half, pair } = field;
     const raw = data[key];
     if (!raw) return null;
     const value = String(raw);
-    const common = { id: `${item.id}-${key}`, label, value, half };
+    const common = { id: `${item.id}-${key}`, label, value, half, pair, top };
 
     switch (kind) {
       case "website":
         return (
-          <WebsiteField key={key} half={half} label={label} value={value} onChange={() => {}} isEditing={false} labelClass={labelClass} />
+          <WebsiteField
+            key={key}
+            half={half}
+            pair={pair}
+            top={top}
+            label={label}
+            value={value}
+            onChange={() => {}}
+            isEditing={false}
+            labelClass=""
+          />
         );
       case "password": {
-        const { icon: Icon, text, className } = STRENGTH[analyzePassword(value).strength];
+        const { level, text, className } = STRENGTH[analyzePassword(value).strength];
         return (
-          <Value key={key} {...common} mono hidden="••••••••••"
-            note={<span className={`inline-flex items-center gap-1 ${className}`}><Icon size={16} /> {text}</span>} />
+          <Value
+            key={key}
+            {...common}
+            mono
+            secretColors
+            hidden="••••••••••••"
+            note={
+              <>
+                <StrengthMeter level={level} />
+                <span className={`text-label ${className}`}>{text}</span>
+              </>
+            }
+          />
         );
       }
       case "secret":
-        return <Value key={key} {...common} mono hidden="••••" />;
+        return <Value key={key} {...common} mono secretColors hidden="••••" />;
       case "longSecret":
-        return <Value key={key} {...common} mono hidden="••••••••••" />;
+        return <Value key={key} {...common} mono secretColors hidden="••••••••••" />;
       case "number":
-        return <Value key={key} {...common} text={spaced(value)} hidden={lastDigits(value) || "••••"} />;
+        return <Value key={key} {...common} mono text={spaced(value)} hidden={lastDigits(value) || "••••"} />;
       case "date":
-        return <Value key={key} {...common} text={isNaN(Date.parse(value)) ? value : new Date(value).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })} />;
+        return (
+          <Value
+            key={key}
+            {...common}
+            text={
+              isNaN(Date.parse(value))
+                ? value
+                : new Date(value).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })
+            }
+          />
+        );
       case "select":
         return (
-          <div key={key} className={half ? "" : "sm:col-span-2"}>
-            <dt className={labelClass}>{label}</dt>
-            <dd className="py-1.5 text-white">{options!.find(([option]) => option === value)?.[1] ?? value}</dd>
+          <div key={key} className={`hk-field ${half ? "hk-field-half" : pair ? "hk-field-pair" : ""} ${top ? "hk-field-top" : ""}`}>
+            <span>{label}</span>
+            <div className="py-0.5 text-value text-ink">
+              {options!.find(([option]) => option === value)?.[1] ?? value}
+            </div>
           </div>
         );
       case "expiry":
@@ -190,12 +256,19 @@ export const ItemView: React.FC<{
   };
 
   const groups = (FIELDS[item.type] ?? []) // a link can hold a type from a newer version
-    .map((group) => ({ ...group, values: group.fields.map(show).filter(Boolean) }))
+    .map((group) => {
+      const visible = group.fields.filter((f) => f.kind !== "expiry" && !!data[f.key]);
+      const values = visible.map((field, idx) =>
+        renderField(field, idx === 1 && !!(visible[0].half || visible[0].pair) && !!(field.half || field.pair))
+      );
+      return { ...group, values };
+    })
     .filter(({ values }) => values.length > 0);
+
   const connection = item.type === ItemType.DATABASE ? connectionText(data, data.password ?? "") : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {item.type === ItemType.CARD && data.number && (
         <div>
           <CardPicture name={item.name} data={data} />
@@ -209,33 +282,47 @@ export const ItemView: React.FC<{
 
       {groups.map(({ title, values }, index) => (
         <section key={title ?? index}>
-          {title && <h2 className="mb-3 font-bold text-white">{title}</h2>}
-          <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-4">{values}</dl>
+          {title && <h2 className="mb-2 text-body-strong text-ink">{title}</h2>}
+          <FieldGroup>
+            {values}
+            {index === 0 && data.totp && <TwoFactorCode id={`${item.id}-totp`} secret={data.totp} />}
+          </FieldGroup>
         </section>
       ))}
 
-      {data.totp && (
-        <dl><TwoFactorCode id={`${item.id}-totp`} secret={data.totp} /></dl>
+      {groups.length === 0 && data.totp && (
+        <FieldGroup>
+          <TwoFactorCode id={`${item.id}-totp`} secret={data.totp} />
+        </FieldGroup>
       )}
 
       {connection && (
-        <dl>
-          <Value id={`${item.id}-connection`} label="Connection text" value={connection} mono
-            hidden={connectionText(data, data.password ? "••••" : "") ?? undefined} />
-        </dl>
+        <FieldGroup>
+          <Value
+            id={`${item.id}-connection`}
+            label="Connection text"
+            value={connection}
+            mono
+            hidden={connectionText(data, data.password ? "••••" : "") ?? undefined}
+          />
+        </FieldGroup>
       )}
 
       {!isShared && item.type === ItemType.LOGIN && !data.totp && checkUrlSupports2FA(data.url) && (
-        <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
+        <Notice>
           This website offers two-factor sign-in. Turn it on there, then add the key here with Edit.
-        </p>
+        </Notice>
       )}
 
       {item.type === ItemType.WIFI && data.ssid && (
         showQr ? (
-          <div className="w-fit p-5 bg-white rounded-2xl text-center">
-            <QRCodeSVG value={generateWifiQR(data.ssid, data.password ?? "", data.securityType || "WPA2")} size={200} level="M" />
-            <p className="mt-3 font-medium text-gray-900">Scan to connect</p>
+          <div className="w-fit p-5 bg-white rounded-card text-center shadow-card">
+            <QRCodeSVG
+              value={generateWifiQR(data.ssid, data.password ?? "", data.securityType || "WPA2")}
+              size={200}
+              level="M"
+            />
+            <p className="mt-3 text-button text-black">Scan to connect</p>
           </div>
         ) : (
           <Button onClick={() => setShowQr(true)}>
@@ -256,15 +343,17 @@ export const ItemView: React.FC<{
               {showPhoto ? "Hide photo" : "Show photo"}
             </Button>
           )}
-          {showPhoto && <img src={data.cardImage} alt="Photo of the card" className="w-full max-w-sm rounded-xl" />}
+          {showPhoto && <img src={data.cardImage} alt="Photo of the card" className="w-full max-w-sm rounded-card" />}
         </div>
       )}
 
       {item.notes && item.type !== ItemType.NOTE && (
-        <section className="pt-5 border-t border-gray-800">
-          <h2 className={labelClass}>Notes</h2>
-          <p className="py-1.5 text-white whitespace-pre-wrap [overflow-wrap:anywhere]">{item.notes}</p>
-        </section>
+        <FieldGroup>
+          <div className="hk-field">
+            <span>Notes</span>
+            <p className="py-1 text-value text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">{item.notes}</p>
+          </div>
+        </FieldGroup>
       )}
     </div>
   );

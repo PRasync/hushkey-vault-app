@@ -36,7 +36,7 @@ export const CardPicture = React.forwardRef<HTMLDivElement, { name?: string; dat
     return (
       <div
         ref={ref}
-        className="w-full max-w-sm aspect-[1.6] p-5 rounded-2xl bg-primary-800 border border-primary-600 text-white flex flex-col justify-between"
+        className="hk-lit w-full max-w-sm aspect-[1.6] p-5 rounded-wallet bg-gradient-to-br from-harbour-light to-harbour text-white shadow-card flex flex-col justify-between"
       >
         <div className="flex items-start justify-between gap-4">
           <span className="font-bold break-words min-w-0">{name || "Card"}</span>

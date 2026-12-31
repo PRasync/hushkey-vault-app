@@ -13,12 +13,14 @@ interface WebsiteFieldProps {
   labelClass: string;
   /** Takes half of the row, when it only shows the address */
   half?: boolean;
+  pair?: boolean;
+  top?: boolean;
   inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
 
 /** A website address. https:// is a button next to it, never part of the text. */
 export const WebsiteField: React.FC<WebsiteFieldProps> = ({
-  label, value = "", onChange, isEditing, labelClass, half, inputProps,
+  label, value = "", onChange, isEditing, labelClass: _labelClass, half, pair, top, inputProps,
 }) => {
   const id = useId();
   const site = parseWebsite(value);
@@ -30,11 +32,11 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
 
   if (!isEditing) {
     return (
-      <div className={half ? "" : "sm:col-span-2"}>
-        <dt className={labelClass}>{label}</dt>
-        <dd className="mt-1 flex items-center gap-3 bg-gray-950 border border-gray-800 rounded-lg px-3 py-1.5">
-          <span className="w-5 h-5 shrink-0 text-gray-400">
-            <SiteIcon url={value} fallback={<Globe size={20} />} />
+      <div className={`hk-field ${half ? "hk-field-half" : pair ? "hk-field-pair" : ""} ${top ? "hk-field-top" : ""}`}>
+        <span>{label}</span>
+        <div className="mt-0.5 flex items-center gap-2.5 min-h-[29px]">
+          <span className="w-5 h-5 shrink-0 text-dim rounded-sm overflow-hidden flex items-center justify-center">
+            <SiteIcon url={value} fallback={<Globe size={17} />} />
           </span>
           {link ? (
             <a
@@ -42,15 +44,15 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
               target="_blank"
               rel="noopener noreferrer"
               title={link.href}
-              className="tap flex-1 min-w-0 flex items-center gap-2 text-primary-400 hover:text-primary-300"
+              className="tap flex-1 min-w-0 inline-flex items-center gap-1.5 text-value text-acc hover:underline"
             >
               <span className="truncate">{site.rest}</span>
-              <ExternalLink size={16} className="shrink-0" />
+              <ExternalLink size={15} className="shrink-0" />
             </a>
           ) : (
-            <span className="truncate text-gray-300">{value}</span>
+            <span className="truncate text-value text-ink">{value}</span>
           )}
-        </dd>
+        </div>
       </div>
     );
   }
@@ -69,11 +71,13 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
   const error = !isFocused && site.rest && !link ? "This does not look like a website address" : "";
 
   return (
-    <div className="space-y-1">
-      <label htmlFor={id} className={labelClass}>{label}</label>
-      <div className={`flex items-center bg-gray-950 border rounded-lg focus-within:border-primary-500 ${error ? "border-red-500" : "border-gray-700"}`}>
-        <span className="w-5 h-5 ml-3 shrink-0 text-gray-400">
-          <SiteIcon url={value} fallback={<Globe size={20} />} />
+    <div className={`hk-field ${top ? "hk-field-top" : ""} ${error ? "hk-field-bad" : ""}`}>
+      <label htmlFor={id} className="block text-label text-dim">
+        {label}
+      </label>
+      <div className="flex items-center gap-1.5 min-h-[29px]">
+        <span className="w-5 h-5 shrink-0 text-dim rounded-sm overflow-hidden flex items-center justify-center">
+          <SiteIcon url={value} fallback={<Globe size={17} />} />
         </span>
         <button
           type="button"
@@ -83,7 +87,9 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
             onChange(toUrl({ scheme: next, rest: site.rest }));
           }}
           title={scheme === "https" ? "Change to http://, for devices at home" : "Change to https://"}
-          className={`pl-2 pr-1 py-2 shrink-0 select-none hover:text-white ${scheme === "http" ? "text-amber-400" : "text-gray-400"}`}
+          className={`py-0.5 shrink-0 select-none text-value hover:text-ink transition-colors ${
+            scheme === "http" ? "text-lamp" : "text-dim"
+          }`}
         >
           {scheme}://
         </button>
@@ -114,38 +120,38 @@ export const WebsiteField: React.FC<WebsiteFieldProps> = ({
           onBlur={() => setIsFocused(false)}
           placeholder="example.com"
           aria-invalid={!!error}
-          className="flex-1 min-w-0 bg-transparent border-none outline-none py-2 pr-2 text-white placeholder-gray-400"
+          className="flex-1 min-w-0 focus-visible:!shadow-none"
         />
         {site.rest && (
           <button
             type="button"
             onClick={() => onChange("")}
             aria-label="Clear website"
-            className="tap px-3 py-2 shrink-0 text-gray-400 hover:text-white"
+            className="tap p-1.5 shrink-0 text-dim hover:text-ink"
           >
             <X size={16} />
           </button>
         )}
       </div>
       {showEndings && (
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-2">
           {ENDINGS.map((ending) => (
             <button
               key={ending}
               type="button"
               onMouseDown={(e) => e.preventDefault()} // keep the cursor in the field
               onClick={() => onChange(toUrl({ scheme, rest: `${name}.${ending}` }))}
-              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700"
+              className="px-3 py-1 rounded-pill bg-soft hover:bg-hover border border-divider text-label transition-colors"
             >
-              <span className="text-gray-400">{name}</span>
-              <span className="text-primary-400">.{ending}</span>
+              <span className="text-dim">{name}</span>
+              <span className="text-acc">.{ending}</span>
             </button>
           ))}
         </div>
       )}
       {error && (
-        <p className="flex items-center gap-1 mt-1.5 text-red-400 text-xs" role="alert">
-          <AlertCircle size={12} /> {error}
+        <p className="flex items-center gap-1.5 mt-1.5 text-fix text-label" role="alert">
+          <AlertCircle size={13} /> {error}
         </p>
       )}
     </div>

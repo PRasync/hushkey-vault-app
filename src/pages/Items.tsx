@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Archive, ChevronRight, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User } from "lucide-react";
 import { useData } from "../../App";
+import { analyzePassword } from "../services/passwordAnalyzer";
 import { copySecret } from "../stores/clipboard";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
@@ -13,13 +14,16 @@ import MoveToVaultModal from "../components/MoveToVaultModal";
 import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
 import VaultModal from "../components/VaultModal";
-import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker } from "../components/itemTypes";
+import { vaultColor } from "../components/vaultLook";
+import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker, typeColor } from "../components/itemTypes";
+import { Button } from "../components/ui/Button";
 import { CopyButton } from "../components/ui/CopyButton";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
-import { Skeleton } from "../components/ui/Skeleton";
-import { Button } from "../components/ui/Button";
 import { BackLink } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tag } from "../components/ui/Tag";
+import { Tile } from "../components/ui/Tile";
 import { cardClass } from "../components/ui/styles";
 
 /** The secret that people open the item for */
@@ -70,6 +74,23 @@ const Items: React.FC = () => {
   );
   const types = ITEM_TYPES.filter(({ type }) => type === typeFilter || inVault.some((item) => item.type === type));
 
+  const passwordIssues = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      if (!item.deletedAt && item.data?.password) {
+        counts.set(item.data.password, (counts.get(item.data.password) ?? 0) + 1);
+      }
+    }
+    const map = new Map<string, "Reused" | "Weak">();
+    for (const item of shown) {
+      const pw = item.data?.password;
+      if (!pw) continue;
+      if ((counts.get(pw) ?? 0) > 1) map.set(item.id, "Reused");
+      else if (analyzePassword(pw).strength === "weak") map.set(item.id, "Weak");
+    }
+    return map;
+  }, [items, shown]);
+
   const groups = useMemo(() => {
     if (!settings.groupItemsByCategory) return [{ id: "all", name: "", color: "", items: shown }];
     const known = categories.map((category) => ({
@@ -77,7 +98,7 @@ const Items: React.FC = () => {
       items: shown.filter((item) => item.categoryId === category.id),
     }));
     const other = shown.filter((item) => !categories.some(({ id }) => id === item.categoryId));
-    return [...known, { id: "none", name: "No category", color: "bg-gray-500", items: other }].filter(
+    return [...known, { id: "none", name: "No category", color: "bg-dim", items: other }].filter(
       (group) => group.items.length > 0
     );
   }, [shown, settings.groupItemsByCategory, categories]);
@@ -131,35 +152,62 @@ const Items: React.FC = () => {
     }
   };
 
+  const vaultMap = useMemo(() => new Map(vaults.map((v) => [v.id, v])), [vaults]);
+
   const renderItem = (item: Item) => {
     const [secretName, secret] = mainSecret(item);
     const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
     const copy = (field: string, value?: string) =>
       copySecret(`${item.id}-${field}`, value ?? "", settings.clipboardClearSeconds);
+    const issue = passwordIssues.get(item.id);
+    const itemVault = !vaultId ? vaultMap.get(item.vaultId) : undefined;
 
     return (
-      <li key={item.id} className="flex items-center gap-1 pr-2 md:pr-3 hover:bg-gray-850 transition-colors">
-        <Link to={`/items/${item.id}`} className="flex-1 min-w-0 flex items-center gap-3 px-4 py-3 rounded-xl focus-visible:-outline-offset-2">
-          <span className="w-9 h-9 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden p-1 shrink-0">
-            <SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} />} />
-          </span>
-          <span className="min-w-0">
-            <span className="flex items-center gap-2 font-medium text-white">
+      <li key={item.id} className="hk-item">
+        <Link
+          to={`/items/${item.id}`}
+          className="flex-1 min-w-0 flex items-center gap-3 py-1 rounded-control focus-visible:-outline-offset-2"
+        >
+          <Tile
+            color={typeColor(item.type)}
+            icon={<SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={18} />} />}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-body-strong text-ink">
               <span className="line-clamp-2 break-words min-w-0">{item.name}</span>
-              {item.isFavorite && <Star size={14} aria-label="Favourite" className="md:hidden shrink-0 text-yellow-400 fill-yellow-400" />}
+              {item.isFavorite && (
+                <Star size={14} aria-label="Favourite" className="md:hidden shrink-0 text-lamp fill-current" />
+              )}
             </span>
-            <span className="block text-xs text-gray-400 truncate">{itemSummary(item)}</span>
+            <span className="block text-label text-dim truncate">{itemSummary(item)}</span>
           </span>
         </Link>
+
+        {itemVault && (
+          <span className="hidden lg:inline-flex items-center gap-2 w-32 shrink-0 text-label text-dim truncate">
+            <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: vaultColor(itemVault.id) }} aria-hidden="true" />
+            <span className="truncate">{itemVault.name}</span>
+          </span>
+        )}
+
+        {issue && <Tag tone="fix">{issue}</Tag>}
+
         <IconButton
           label={item.isFavorite ? `Remove ${item.name} from favourites` : `Add ${item.name} to favourites`}
           aria-pressed={item.isFavorite}
           className="hidden md:inline-flex w-8 h-8"
           onClick={() => void toggleFavorite(item.id)}
         >
-          <Star size={16} className={item.isFavorite ? "text-yellow-400 fill-yellow-400" : ""} />
+          <Star size={16} className={item.isFavorite ? "text-lamp fill-current" : ""} />
         </IconButton>
-        <CopyButton id={`${item.id}-secret`} name={`${secretName} of ${item.name}`} value={secret} />
+
+        <CopyButton
+          id={`${item.id}-secret`}
+          name={`${secretName} of ${item.name}`}
+          value={secret}
+          className="max-sm:px-2.5 max-sm:[&>span]:sr-only"
+        />
+
         <Menu
           label={`More options for ${item.name}`}
           options={[
@@ -201,26 +249,24 @@ const Items: React.FC = () => {
         <BackLink to="/vaults">Vaults</BackLink>
       )}
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="mr-auto min-w-0">
-          <h1 className="text-xl font-bold text-white break-words">{vault?.name ?? "Items"}</h1>
-          <p className="text-xs text-gray-400">
-            {inVault.length === 1 ? "1 item" : `${inVault.length} items`}
-            {typeFilter !== "ALL" && `, ${shown.length} shown`}
-          </p>
+        <div className="mr-auto min-w-0 flex items-baseline gap-2.5">
+          <h1 className="text-title text-ink break-words">{vault?.name ?? "Items"}</h1>
+          <span className="text-body text-dim tabular-nums">
+            {typeFilter === "ALL" ? inVault.length : `${shown.length} of ${inVault.length}`}
+          </span>
         </div>
         {(types.length > 1 || typeFilter !== "ALL") && (
           <select
             aria-label="Show"
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="h-9 max-w-[11rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
+            className="h-9 max-w-[11rem] px-3 rounded-control bg-well shadow-well border border-divider text-button text-ink"
           >
             <option value="ALL">All types</option>
             {types.map(({ type, label }) => <option key={type} value={type}>{label}</option>)}
           </select>
         )}
-        <Button variant="primary" className="hidden md:inline-flex"
-          onClick={() => setPicking(true)}>
+        <Button variant="primary" className="hidden md:inline-flex" onClick={() => setPicking(true)}>
           <Plus size={18} /> New item
         </Button>
         {vault && (
@@ -239,13 +285,12 @@ const Items: React.FC = () => {
         <Skeleton />
       ) : shown.length === 0 ? (
         <div className={`${cardClass} p-6 md:p-8`}>
-          <Key size={24} className="mb-3 text-primary-300" />
-          <p className="font-medium text-white">{inVault.length > 0 ? "No items of this type" : "Nothing here yet"}</p>
-          <p className="mt-1 mb-4 text-xs text-gray-400">
+          <Key size={24} className="mb-3 text-acc" />
+          <p className="text-body-strong text-ink">{inVault.length > 0 ? "No items of this type" : "Nothing here yet"}</p>
+          <p className="mt-1 mb-4 text-body text-dim">
             {inVault.length > 0 ? "Other types are hidden." : "Save a password, a card or a note."}
           </p>
-          <Button variant="primary"
-            onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
+          <Button variant="primary" onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
             {inVault.length > 0 ? "Show all types" : "New item"}
           </Button>
         </div>
@@ -254,12 +299,12 @@ const Items: React.FC = () => {
           {groups.map((group) => (
             <section key={group.id}>
               {group.name && (
-                <h2 className="mb-2 flex items-center gap-2 font-bold text-white">
+                <h2 className="mb-2 flex items-center gap-2 text-body-strong text-ink">
                   <span className={`w-2.5 h-2.5 rounded-full ${group.color}`} aria-hidden="true" />
-                  {group.name} <span className="font-normal text-gray-400">{group.items.length}</span>
+                  {group.name} <span className="font-normal text-dim tabular-nums">{group.items.length}</span>
                 </h2>
               )}
-              <ul className={`${cardClass} divide-y divide-gray-800 overflow-hidden`}>
+              <ul className={`${cardClass} p-1.5 divide-y divide-divider overflow-hidden`}>
                 {group.items.map(renderItem)}
               </ul>
             </section>
@@ -270,11 +315,12 @@ const Items: React.FC = () => {
       {archived > 0 && (
         <Link
           to="/archive"
-          className="mt-6 px-4 py-3 flex items-center gap-3 rounded-2xl border border-gray-800 text-gray-300 hover:text-white hover:border-gray-600 transition-colors"
+          className={`${cardClass} mt-6 px-4 py-3 flex items-center gap-3 text-ink hover:bg-hover transition-colors`}
         >
-          <Archive size={18} /> Archive
-          <span className="ml-auto text-xs text-gray-400">{archived === 1 ? "1 item" : `${archived} items`}</span>
-          <ChevronRight size={18} className="text-gray-400" />
+          <Archive size={18} className="text-dim" />
+          <span className="text-body-strong">Archive</span>
+          <span className="ml-auto text-label text-dim">{archived === 1 ? "1 item" : `${archived} items`}</span>
+          <ChevronRight size={18} className="text-dim" />
         </Link>
       )}
     </div>

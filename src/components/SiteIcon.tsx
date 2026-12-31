@@ -20,7 +20,7 @@ export const SiteIcon: React.FC<{ url?: string; fallback: React.ReactNode }> = (
     <img
       src={icon}
       alt=""
-      className="w-full h-full object-contain rounded-full"
+      className="w-full h-full object-contain rounded-[inherit]"
       onError={() => setBroken(icon)}
     />
   );

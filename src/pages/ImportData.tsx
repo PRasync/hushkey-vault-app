@@ -11,7 +11,7 @@ import type { Item } from "../../types";
 import { typeLabel } from "../components/itemTypes";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Button } from "../components/ui/Button";
-import { cardClass, inputClass } from "../components/ui/styles";
+import { cardClass } from "../components/ui/styles";
 
 // Types for Preview Items
 interface PreviewItem {
@@ -149,7 +149,7 @@ const ImportData: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-[var(--size-page)] mx-auto">
       {/* Header */}
       <div className="mb-6"><PageHeader title="Import" backTo="/settings/backup" backLabel="Backup and import" /></div>
 
@@ -159,22 +159,16 @@ const ImportData: React.FC = () => {
           {step === "upload" && (
             <div
               {...getRootProps()}
-              className={`w-full max-w-xl h-64 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-colors ${
-                isDragActive
-                  ? "border-primary-500 bg-primary-500/10"
-                  : "border-gray-700 hover:border-gray-600"
+              className={`hk-drop max-w-xl h-64 place-content-center ${
+                isDragActive ? "bg-soft border-acc" : ""
               }`}
             >
               <input {...getInputProps()} aria-label="Backup file" />
-              <div className="p-4 bg-gray-800 rounded-full mb-4 text-gray-400">
-                <Upload size={32} />
-              </div>
-              <p className="text-lg font-bold text-white mb-2">
-                Choose a file
-              </p>
-              <p className="text-gray-400 text-xs">
+              <Upload size={28} className="text-acc mb-1" />
+              <b>Choose a file</b>
+              <span className="text-label text-dim">
                 Or drop it here. HushKey files: .hkb or .zip
-              </p>
+              </span>
             </div>
           )}
 
@@ -182,32 +176,40 @@ const ImportData: React.FC = () => {
           {step === "decrypt" && (
             <div className="w-full max-w-sm space-y-6 animate-fade-in">
               <div className="text-center">
-                <div className="mx-auto w-16 h-16 bg-primary-600/20 rounded-full flex items-center justify-center mb-4">
-                  <Lock size={32} className="text-primary-400" />
+                <div className="mx-auto w-14 h-14 bg-soft rounded-full flex items-center justify-center mb-4">
+                  <Lock size={26} className="text-acc" />
                 </div>
-                <h2 className="text-lg font-bold text-white">
+                <h2 className="text-window-title text-ink">
                   This file has a password
                 </h2>
-                              </div>
+              </div>
 
-              <input
-                type="password"
-                value={file?.name.endsWith(".zip") ? password : pin}
-                onChange={(e) =>
-                  file?.name.endsWith(".zip")
-                    ? setPassword(e.target.value)
-                    : setPin(e.target.value)
-                }
-                className={`${inputClass} text-center`}
-                aria-label="Password of the file"
-                placeholder="Password"
-                autoFocus
-              />
+              <div className="hk-card hk-fields hk-lit">
+                <label className="hk-field">
+                  <span>Password of the file</span>
+                  <input
+                    type="password"
+                    value={file?.name.endsWith(".zip") ? password : pin}
+                    onChange={(e) =>
+                      file?.name.endsWith(".zip")
+                        ? setPassword(e.target.value)
+                        : setPin(e.target.value)
+                    }
+                    className="focus-visible:!shadow-none font-mono text-secret"
+                    aria-label="Password of the file"
+                    placeholder="Password"
+                    autoFocus
+                  />
+                </label>
+              </div>
 
-              <Button variant="primary" className="w-full"
+              <Button
+                variant="primary"
+                className="w-full"
                 onClick={handleDecrypt}
                 busy={isProcessing}
-                disabled={!pin && !password}>
+                disabled={!pin && !password}
+              >
                 Open file
               </Button>
             </div>
@@ -217,18 +219,18 @@ const ImportData: React.FC = () => {
           {step === "preview" && (
             <div className="w-full h-full flex flex-col">
               <div className="flex items-center justify-between mb-4">
-                <div className="flex gap-4">
-                  <h2 className="text-lg font-bold text-white">Choose what to add</h2>
+                <div className="flex items-center gap-4">
+                  <h2 className="text-window-title text-ink">Choose what to add</h2>
                   <Button variant="ghost" onClick={toggleSelectAll}>
                     All or none
                   </Button>
                 </div>
-                <span className="text-gray-400">
+                <span className="text-label text-dim tabular-nums">
                   {previewItems.filter((i) => i.selected).length} selected
                 </span>
               </div>
 
-              <div className="flex-1 overflow-y-auto border border-gray-800 rounded-xl bg-gray-950/50 p-2 space-y-2 max-h-[400px]">
+              <div className="flex-1 overflow-y-auto border border-divider rounded-control bg-well p-2 space-y-2 max-h-[400px]">
                 {previewItems.length > 0 ? (
                   previewItems.map((item) => (
                     <button
@@ -237,48 +239,48 @@ const ImportData: React.FC = () => {
                       aria-checked={item.selected}
                       key={item.id}
                       onClick={() => toggleSelect(item.id)}
-                      className={`w-full text-left p-3 rounded-lg flex items-center gap-4 cursor-pointer border transition-colors ${
+                      className={`w-full text-left p-3 rounded-control flex items-center gap-3.5 cursor-pointer border transition-colors ${
                         item.selected
-                          ? "bg-primary-500/10 border-primary-500/50"
-                          : "bg-gray-800 border-transparent hover:bg-gray-800/80"
+                          ? "bg-soft border-acc"
+                          : "bg-panel border-transparent hover:bg-hover"
                       }`}
                     >
                       <div
-                        className={`w-5 h-5 rounded border flex items-center justify-center ${
+                        className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${
                           item.selected
-                            ? "bg-primary-500 border-primary-500"
-                            : "border-gray-600"
+                            ? "bg-acc border-acc text-onacc"
+                            : "border-line"
                         }`}
                       >
-                        {item.selected && (
-                          <CheckCircle size={14} className="text-white" />
-                        )}
+                        {item.selected && <CheckCircle size={14} />}
                       </div>
-                      <div className="flex-1">
-                        <div className="text-white font-medium">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-body-strong text-ink truncate">
                           {item.name}
                         </div>
-                        <div className="text-xs text-gray-400">
+                        <div className="text-label text-dim truncate">
                           {typeLabel(item.type)}{item.desc && `, ${item.desc}`}
                         </div>
                       </div>
                     </button>
                   ))
                 ) : (
-                  <div className="text-center text-gray-400 py-10">
+                  <div className="text-center text-dim py-10">
                     This file has no items.
                   </div>
                 )}
               </div>
 
               <div className="mt-6 flex gap-4">
-                <Button
-                  onClick={() => setStep("upload")}>
+                <Button onClick={() => setStep("upload")}>
                   Cancel
                 </Button>
-                <Button variant="primary" className="flex-1"
+                <Button
+                  variant="primary"
+                  className="flex-1"
                   onClick={processImport}
-                  disabled={previewItems.filter((i) => i.selected).length === 0}>
+                  disabled={previewItems.filter((i) => i.selected).length === 0}
+                >
                   Add to my vault
                 </Button>
               </div>
@@ -288,20 +290,20 @@ const ImportData: React.FC = () => {
           {/* PROCESSING STEP */}
           {step === "processing" && (
             <div className="text-center py-12">
-              <h2 className="text-xl font-bold text-white mb-2">
+              <h2 className="text-window-title text-ink mb-2">
                 Adding your items
               </h2>
-              <p className="text-gray-400 mb-6">
+              <p className="text-body text-dim mb-6">
                 Keep this page open.
               </p>
 
-              <div className="w-64 h-2 bg-gray-800 rounded-full mx-auto overflow-hidden">
+              <div className="w-64 h-2 bg-line rounded-full mx-auto overflow-hidden">
                 <div
-                  className="h-full bg-primary-500 transition duration-300"
+                  className="h-full bg-acc transition-[width] duration-300"
                   style={{ width: `${progress}%` }}
                 />
               </div>
-              <p className="text-gray-400 mt-2">{progress}%</p>
+              <p className="text-label text-dim mt-2 tabular-nums">{progress}%</p>
             </div>
           )}
 
@@ -311,8 +313,8 @@ const ImportData: React.FC = () => {
               <div
                 className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${
                   result?.failed.length
-                    ? "bg-yellow-500/20 text-yellow-500"
-                    : "bg-emerald-500/20 text-emerald-500"
+                    ? "bg-soft text-lamp"
+                    : "bg-okbg text-ok"
                 }`}
               >
                 {result?.failed.length ? (
@@ -321,21 +323,21 @@ const ImportData: React.FC = () => {
                   <CheckCircle size={40} />
                 )}
               </div>
-              <h2 className="text-xl font-bold text-white mb-2">
+              <h2 className="text-window-title text-ink mb-2">
                 {result?.failed.length
                   ? "Some things were not added"
                   : "Done"}
               </h2>
-              <p className="text-gray-400 mb-8">
+              <p className="text-body text-dim mb-8">
                 Added {result?.items} items, {result?.vaults} vaults,{" "}
                 {result?.categories} categories and {result?.files} files.
               </p>
               {!!result?.failed.length && (
-                <div className="mb-8 max-w-md mx-auto text-left bg-yellow-900/20 border border-yellow-900/50 rounded-xl p-4">
-                  <p className="text-yellow-200 font-medium mb-2">
+                <div className="mb-8 max-w-md mx-auto text-left bg-soft border border-divider rounded-card p-4">
+                  <p className="text-lamp font-semibold mb-2">
                     Not imported ({result.failed.length}). Keep your backup file.
                   </p>
-                  <ul className="text-gray-300 list-disc pl-5 max-h-48 overflow-y-auto">
+                  <ul className="text-dim list-disc pl-5 max-h-48 overflow-y-auto">
                     {result.failed.map((name, i) => (
                       <li key={i}>{name}</li>
                     ))}
@@ -343,8 +345,7 @@ const ImportData: React.FC = () => {
                 </div>
               )}
 
-              <Button variant="primary"
-                onClick={() => navigate("/")}>
+              <Button variant="primary" onClick={() => navigate("/")}>
                 Go to my vaults
               </Button>
             </div>
@@ -352,12 +353,14 @@ const ImportData: React.FC = () => {
 
           {/* Error Message */}
           {error && (
-            <div className="mt-6 p-4 bg-red-900/20 border border-red-900/50 rounded-xl text-red-300 flex items-center gap-3" role="alert">
-              <AlertCircle size={20} />
-              {error}
-              <button aria-label="Close"
+            <div className="mt-6 p-4 bg-fixbg rounded-card text-fix flex items-center gap-3 font-semibold" role="alert">
+              <AlertCircle size={20} className="shrink-0" />
+              <span>{error}</span>
+              <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setError(null)}
-                className="tap ml-auto hover:text-red-300"
+                className="tap ml-auto hover:text-ink"
               >
                 <X size={16} />
               </button>

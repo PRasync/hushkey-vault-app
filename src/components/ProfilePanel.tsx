@@ -16,7 +16,7 @@ const Field: React.FC<React.InputHTMLAttributes<HTMLInputElement> & { id: string
   <div>
     <label htmlFor={id} className={labelClass}>{label}</label>
     <input id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} className={inputClass} {...props} />
-    {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-red-400">{error}</p>}
+    {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-label text-fix">{error}</p>}
   </div>
 );
 
@@ -100,7 +100,7 @@ const DeleteStep: React.FC<{
 
   return (
     <form onSubmit={remove} noValidate className={formClass}>
-      <p className="text-gray-200">{text} <strong className="text-red-300">Nobody can bring it back.</strong></p>
+      <p className="text-body text-ink">{text} <strong className="text-fix">Nobody can bring it back.</strong></p>
       <Field id="delete-phrase" label={`Type ${phrase}`} autoComplete="off" autoFocus
         value={typed} onChange={(event) => setTyped(event.target.value)} />
       <Button type="submit" variant="danger" busy={busy} disabled={typed !== phrase} className="w-full">{button}</Button>
@@ -191,7 +191,7 @@ export const ProfilePanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           <Field id="recovery-email" label="Recovery email" type="email" value={recoveryEmail ?? ""} disabled={recoveryEmail === null}
             error={emailError} onChange={(event) => { setRecoveryEmail(event.target.value); setEmailError(""); }} />
           <Button type="submit" variant="primary" busy={busy} className="w-full">Save profile</Button>
-          <div className={`${cardClass} !bg-gray-950 divide-y divide-gray-800 overflow-hidden`}>
+          <div className={`${cardClass} divide-y divide-divider overflow-hidden`}>
             <SettingRow title="Change sign-in password" onOpen={() => setStep("password")} />
             <SettingRow title="Delete all data" onOpen={() => setStep("data")} danger />
             <SettingRow title="Delete account" onOpen={() => setStep("account")} danger />

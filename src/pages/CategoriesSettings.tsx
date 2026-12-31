@@ -4,6 +4,7 @@ import { useCategoryStore } from "../stores/categoryStore";
 import { ask, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
 import type { Category } from "../../types";
+import { EmptyState } from "../components/ui/EmptyState";
 import { IconButton } from "../components/ui/IconButton";
 import { Skeleton } from "../components/ui/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -71,7 +72,7 @@ const CategoriesSettings: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-[var(--size-page)] mx-auto space-y-6">
       <PageHeader title="Categories" backTo="/settings" backLabel="Settings" />
 
       <form onSubmit={add} noValidate className={`${cardClass} p-5 space-y-5`}>
@@ -87,7 +88,7 @@ const CategoriesSettings: React.FC = () => {
             aria-describedby={error ? "category-error" : undefined}
             className={inputClass}
           />
-          {error && <p id="category-error" role="alert" className="mt-1.5 text-xs text-red-400">{error}</p>}
+          {error && <p id="category-error" role="alert" className="mt-1.5 text-label text-fix">{error}</p>}
         </div>
         <fieldset>
           <legend className={labelClass}>Colour</legend>
@@ -99,9 +100,11 @@ const CategoriesSettings: React.FC = () => {
                 aria-label={label}
                 aria-pressed={color === className}
                 onClick={() => setColor(className)}
-                className={`tap w-8 h-8 rounded-full flex items-center justify-center ${className} ${color === className ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""}`}
+                className={`tap w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${className} ${
+                  color === className ? "ring-2 ring-ink ring-offset-2 ring-offset-panel" : ""
+                }`}
               >
-                {color === className && <Check size={18} className="text-gray-950" />}
+                {color === className && <Check size={16} strokeWidth={2.6} className="text-white" />}
               </button>
             ))}
           </div>
@@ -114,17 +117,19 @@ const CategoriesSettings: React.FC = () => {
       {!ready && categories.length === 0 ? (
         <Skeleton rows={3} />
       ) : categories.length === 0 ? (
-        <p className="px-1 text-gray-400">You have no categories yet.</p>
+        <EmptyState title="No categories yet">
+          Categories help group your items.
+        </EmptyState>
       ) : (
-        <ul className={`${cardClass} divide-y divide-gray-800`}>
+        <ul className={`${cardClass} divide-y divide-divider overflow-hidden`}>
           {categories.map((category) => {
             const count = countOf(category);
             return (
               <li key={category.id} className="flex items-center gap-4 pl-5 pr-3 py-3">
                 <span className={`w-4 h-4 rounded-full shrink-0 ${category.color}`} aria-hidden="true" />
                 <span className="flex-1 min-w-0">
-                  <span className="block font-medium text-white break-words">{category.name}</span>
-                  <span className="block text-xs text-gray-400">{count === 1 ? "1 item" : `${count} items`}</span>
+                  <span className="block text-body-strong text-ink break-words">{category.name}</span>
+                  <span className="block text-label text-dim">{count === 1 ? "1 item" : `${count} items`}</span>
                 </span>
                 <IconButton label={`Delete ${category.name}`} onClick={() => void remove(category)}><Trash2 size={18} /></IconButton>
               </li>

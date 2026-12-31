@@ -7,27 +7,28 @@ import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
 import { withNames } from "../utils/logNames";
 import { ITEM_TYPES, typeInText } from "../components/itemTypes";
-import { Skeleton } from "../components/ui/Skeleton";
-import { PageHeader } from "../components/ui/PageHeader";
 import { Button } from "../components/ui/Button";
+import { EmptyState } from "../components/ui/EmptyState";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
 import { cardClass } from "../components/ui/styles";
 
 const ACTIONS: Record<string, { label: string; icon: React.ElementType; color: string }> = {
-  LOGIN: { label: "Unlocked", icon: LogIn, color: "text-blue-400" },
-  LOCK: { label: "Locked", icon: Lock, color: "text-gray-300" },
-  LOGOUT: { label: "Signed out", icon: LogOut, color: "text-gray-300" },
-  FAILED_LOGIN: { label: "Failed try", icon: ShieldAlert, color: "text-red-400" },
-  SECURITY: { label: "Security", icon: ShieldAlert, color: "text-amber-400" },
-  CREATE: { label: "Added", icon: Plus, color: "text-green-400" },
-  UPDATE: { label: "Changed", icon: Edit2, color: "text-amber-400" },
-  DELETE: { label: "Deleted", icon: Trash2, color: "text-red-400" },
-  PERMANENT_DELETE: { label: "Deleted forever", icon: Trash2, color: "text-red-400" },
-  RESTORE: { label: "Restored", icon: RotateCcw, color: "text-green-400" },
-  EXPORT: { label: "Exported", icon: Download, color: "text-purple-400" },
-  SYNC: { label: "Synced", icon: RefreshCw, color: "text-cyan-400" },
+  LOGIN: { label: "Unlocked", icon: LogIn, color: "text-acc" },
+  LOCK: { label: "Locked", icon: Lock, color: "text-dim" },
+  LOGOUT: { label: "Signed out", icon: LogOut, color: "text-dim" },
+  FAILED_LOGIN: { label: "Failed try", icon: ShieldAlert, color: "text-fix" },
+  SECURITY: { label: "Security", icon: ShieldAlert, color: "text-lamp" },
+  CREATE: { label: "Added", icon: Plus, color: "text-ok" },
+  UPDATE: { label: "Changed", icon: Edit2, color: "text-lamp" },
+  DELETE: { label: "Deleted", icon: Trash2, color: "text-fix" },
+  PERMANENT_DELETE: { label: "Deleted forever", icon: Trash2, color: "text-fix" },
+  RESTORE: { label: "Restored", icon: RotateCcw, color: "text-ok" },
+  EXPORT: { label: "Exported", icon: Download, color: "text-accent-violet" },
+  SYNC: { label: "Synced", icon: RefreshCw, color: "text-accent-cyan" },
 };
 const describe = (action: string) =>
-  ACTIONS[action] ?? { label: action.charAt(0) + action.slice(1).toLowerCase().replaceAll("_", " "), icon: Activity, color: "text-gray-300" };
+  ACTIONS[action] ?? { label: action.charAt(0) + action.slice(1).toLowerCase().replaceAll("_", " "), icon: Activity, color: "text-dim" };
 
 /** "Created LOGIN item" -> "Created login item" */
 const readable = (text: string) =>
@@ -81,47 +82,47 @@ const AuditLogsSettings: React.FC = () => {
 
   let lastDay = "";
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="max-w-[var(--size-page)] mx-auto space-y-5">
       <PageHeader title="Activity" backTo="/settings" backLabel="Settings" />
 
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-[12rem]">
-          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+          <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-dim pointer-events-none" />
           <input
             type="search"
             aria-label="Search activity"
             placeholder="Search"
             value={search}
             onChange={(event) => { setSearch(event.target.value); setLimit(PAGE); }}
-            className="w-full h-9 pl-11 pr-3 bg-gray-900 border border-gray-700 rounded-lg text-white placeholder-gray-400 focus:border-primary-500 outline-none"
+            className="w-full h-9 pl-11 pr-3 bg-well shadow-well border border-divider rounded-control text-ink placeholder:text-dim focus:border-acc outline-none"
           />
         </div>
         <select
           aria-label="Show"
           value={action}
           onChange={(event) => { setAction(event.target.value); setLimit(PAGE); }}
-          className="tap h-9 px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
+          className="tap h-9 px-3 rounded-control bg-well shadow-well border border-divider text-button text-ink"
         >
-          <option value="">Everything</option>
-          {actions.map((name) => <option key={name} value={name}>{describe(name).label}</option>)}
+          <option value="" className="bg-panel text-ink">Everything</option>
+          {actions.map((name) => (
+            <option key={name} value={name} className="bg-panel text-ink">
+              {describe(name).label}
+            </option>
+          ))}
         </select>
-        <Button
-          onClick={download}
-          disabled={found.length === 0}>
+        <Button onClick={download} disabled={found.length === 0}>
           <FileDown size={18} /> Save as CSV
         </Button>
       </div>
 
       {failed ? (
-        <p role="alert" className={`${cardClass} p-5 text-gray-300`}>
+        <p role="alert" className={`${cardClass} p-5 text-fix`}>
           The activity cannot be loaded. Check your connection and open this page again.
         </p>
       ) : !logs ? (
         <Skeleton rows={8} />
       ) : found.length === 0 ? (
-        <p className={`${cardClass} p-5 text-gray-300`}>
-          {logs.length === 0 ? "Nothing happened yet." : "Nothing matches."}
-        </p>
+        <EmptyState title={logs.length === 0 ? "Nothing happened yet" : "Nothing matches"} />
       ) : (
         <ol>
           {found.slice(0, limit).map((log) => {
@@ -132,14 +133,14 @@ const AuditLogsSettings: React.FC = () => {
             lastDay = day;
             return (
               <li key={log.id}>
-                {isNewDay && <h2 className="pt-4 pb-2 font-bold text-white">{day}</h2>}
-                <div className="flex items-start gap-3 py-3 border-b border-gray-850">
+                {isNewDay && <h2 className="pt-4 pb-2 text-body-strong text-ink">{day}</h2>}
+                <div className="flex items-start gap-3 py-3 border-b border-divider">
                   <Icon size={18} className={`mt-1 shrink-0 ${color}`} />
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-white">{label}</p>
-                    <p className="text-gray-300 [overflow-wrap:anywhere]">{log.details}</p>
+                    <p className="text-body-strong text-ink">{label}</p>
+                    <p className="text-body text-dim [overflow-wrap:anywhere]">{log.details}</p>
                   </div>
-                  <time dateTime={log.created_at} className="mt-0.5 text-xs text-gray-400 tabular-nums whitespace-nowrap">
+                  <time dateTime={log.created_at} className="mt-0.5 text-label text-dim tabular-nums whitespace-nowrap">
                     {time.toLocaleTimeString(undefined, { timeStyle: "short" })}
                   </time>
                 </div>

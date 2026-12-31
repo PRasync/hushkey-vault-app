@@ -1,7 +1,5 @@
 import React from "react";
-import { AlertTriangle } from "lucide-react";
-import { Dialog } from "./ui/Dialog";
-import { Button } from "./ui/Button";
+import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -14,12 +12,6 @@ interface ConfirmationModalProps {
   type?: "danger" | "warning" | "info";
   children?: React.ReactNode;
 }
-
-const STYLES = {
-  danger: "bg-red-900/30 text-red-400",
-  warning: "bg-amber-900/30 text-amber-400",
-  info: "bg-primary-900/30 text-primary-400",
-};
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   isOpen,
@@ -35,30 +27,17 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <Dialog label={title} onClose={onClose} className="max-w-sm p-6 text-center overflow-y-auto">
-      <div className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 ${STYLES[type]}`}>
-        <AlertTriangle size={24} />
-      </div>
-      <h3 className="text-lg font-bold text-white mb-2">{title}</h3>
-      <p className="text-gray-300 mb-6 whitespace-pre-line">{message}</p>
-      <div className="flex gap-3">
-        <Button className="flex-1"
-          onClick={onClose}>
-          {cancelText}
-        </Button>
-        <Button
-          variant={type === "danger" ? "danger" : "primary"}
-          className="flex-1"
-          onClick={() => {
-            onConfirm();
-            onClose();
-          }}
-        >
-          {confirmText}
-        </Button>
-      </div>
+    <ConfirmDialog
+      title={title}
+      action={confirmText}
+      cancel={cancelText}
+      tone={type}
+      onAction={onConfirm}
+      onClose={onClose}
+    >
+      {message}
       {children}
-    </Dialog>
+    </ConfirmDialog>
   );
 };
 

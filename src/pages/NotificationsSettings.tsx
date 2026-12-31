@@ -77,12 +77,12 @@ const NotificationsSettings: React.FC = () => {
     ));
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-[var(--size-page)] mx-auto space-y-6">
       <PageHeader title="Notifications" backTo="/settings" backLabel="Settings" />
       <SettingGroup title="How">{rows(HOW)}</SettingGroup>
       <div>
         <SettingGroup title="What">{rows(WHAT)}</SettingGroup>
-        <p className="mt-2 px-1 text-xs text-gray-400">
+        <p className="mt-2 px-1 text-label text-dim">
           A changed passphrase or a used recovery code is always sent.
         </p>
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Briefcase, ChevronRight, CreditCard, Edit2, Folder, Link2, Plus, Share2, Shield, Trash2, User,
+  ChevronRight, Edit2, Folder, Link2, Plus, Share2, Trash2,
 } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
 import { useItemStore } from "../stores/itemStore";
@@ -15,13 +15,14 @@ import { BiometricOffer, canOfferBiometric } from "../components/BiometricOffer"
 import ConfirmationModal from "../components/ConfirmationModal";
 import ShareModal from "../components/ShareModal";
 import VaultModal from "../components/VaultModal";
+import { VAULT_ICONS } from "../components/vaultLook";
 import { ItemTypeIcon } from "../components/itemTypes";
 import { Menu } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Button } from "../components/ui/Button";
 import { cardClass } from "../components/ui/styles";
 
-const ICONS: Record<string, React.ElementType> = { Folder, Briefcase, CreditCard, User, Shield };
+const ICONS = VAULT_ICONS;
 
 const Vaults: React.FC = () => {
   const navigate = useNavigate();

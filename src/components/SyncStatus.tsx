@@ -27,11 +27,11 @@ const SyncStatus: React.FC = () => {
     }
   };
 
-  const boxClass = "flex items-center gap-2 px-3 h-9 border rounded-lg text-xs whitespace-nowrap";
+  const boxClass = "flex items-center gap-2 px-2.5 h-8 rounded-control text-label whitespace-nowrap";
 
   if (!isOnline) {
     return (
-      <div role="status" className={`${boxClass} bg-yellow-900/20 border-yellow-500/30 text-yellow-400`}>
+      <div role="status" className={`${boxClass} bg-hover text-lamp`}>
         <CloudOff size={16} />
         Offline{syncStatus.pending > 0 && `, ${syncStatus.pending} waiting`}
       </div>
@@ -40,7 +40,7 @@ const SyncStatus: React.FC = () => {
 
   if (syncStatus.syncing) {
     return (
-      <div className={`${boxClass} bg-blue-900/20 border-blue-500/30 text-blue-400`}>
+      <div className={`${boxClass} text-dim`}>
         <RefreshCw size={16} className="animate-spin" /> Syncing
       </div>
     );
@@ -50,7 +50,7 @@ const SyncStatus: React.FC = () => {
     return (
       <button
         onClick={handleForceSync}
-        className={`tap ${boxClass} bg-orange-900/20 border-orange-500/30 text-orange-400 hover:bg-orange-900/40 transition-colors`}
+        className={`tap ${boxClass} bg-fixbg text-fix hover:brightness-110 transition-[filter]`}
       >
         <AlertCircle size={16} />
         {syncStatus.failed > 0 ? `${syncStatus.pending} not synced. Retry` : `${syncStatus.pending} waiting`}
@@ -60,8 +60,8 @@ const SyncStatus: React.FC = () => {
 
   // All is well: on a phone the icon is enough
   return (
-    <div className="flex items-center gap-2 text-xs text-green-400" title="Synced">
-      <Cloud size={18} /> <span className="sr-only md:not-sr-only">Synced</span>
+    <div className="flex items-center gap-2 text-label text-dim" title="Synced">
+      <Cloud size={18} className="text-ok" /> <span className="sr-only md:not-sr-only">Synced</span>
     </div>
   );
 };

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Briefcase, CreditCard, Folder, Shield, User } from "lucide-react";
 import { Vault } from "../../types";
 import { toastError } from "../stores/feedback";
 import { useVaultStore } from "../stores/vaultStore";
+import { VAULT_ICONS } from "./vaultLook";
 import { Dialog, DialogHeader } from "./ui/Dialog";
 import { Button } from "./ui/Button";
 import { inputClass, labelClass } from "./ui/styles";
@@ -14,7 +14,7 @@ interface VaultModalProps {
   vault?: Vault | null;
 }
 
-const ICONS = { Folder, Briefcase, CreditCard, User, Shield };
+const ICONS = VAULT_ICONS;
 const ICON_NAMES: Record<string, string> = { CreditCard: "Card", User: "Person" };
 
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Activity, Archive, Bell, Check, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
+  Activity, Archive, Bell, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
   Palette, RefreshCw, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
@@ -14,17 +14,18 @@ import { signOutWithWarning } from "../utils/signOut";
 import type { AccentColor, AppSettings } from "../../types";
 import { VaultKeyModal } from "../components/VaultKeyModal";
 import { ProfilePanel } from "../components/ProfilePanel";
+import { Button } from "../components/ui/Button";
 import { Dialog, DialogHeader } from "../components/ui/Dialog";
 import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
+import { Swatches } from "../components/ui/Swatches";
 import { Switch } from "../components/ui/Switch";
-import { Button } from "../components/ui/Button";
 import { cardClass } from "../components/ui/styles";
 
 /** The two texts at the bottom of the page */
 const TextDialog: React.FC<{ title: string; onClose: () => void }> = ({ title, onClose }) => (
   <Dialog label={title} onClose={onClose}>
     <DialogHeader title={title} onClose={onClose} />
-    <p className="p-5 text-gray-300">This text is not written yet.</p>
+    <p className="p-5 text-body text-dim">This text is not written yet.</p>
   </Dialog>
 );
 
@@ -38,9 +39,13 @@ const Dropdown: React.FC<{
     aria-label={label}
     value={value}
     onChange={(event) => onChange(Number(event.target.value))}
-    className="h-9 max-w-[9.5rem] px-3 rounded-lg bg-gray-800 border border-gray-700 text-white font-medium"
+    className="h-9 max-w-[9.5rem] px-3 rounded-control bg-well shadow-well border border-divider text-button text-ink"
   >
-    {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
+    {options.map(([option, text]) => (
+      <option key={option} value={option} className="bg-panel text-ink">
+        {text}
+      </option>
+    ))}
   </select>
 );
 
@@ -120,28 +125,34 @@ const Settings: React.FC = () => {
   const name = user?.name || user?.email || "";
   const close = () => setModal(null);
   const grouped = saved?.group_items_by_category ?? settings.groupItemsByCategory;
+  const activeAccent = settings.accentColor === "blue" ? "violet" : settings.accentColor;
+  const activeDot = ACCENT_SWATCHES.find(([color]) => color === activeAccent)?.[2] ?? ACCENT_SWATCHES[0][2];
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
+    <div className="max-w-[var(--size-page)] mx-auto space-y-8">
       {modal === "profile" && <ProfilePanel onClose={close} />}
       {modal === "vaultKey" && <VaultKeyModal onClose={close} />}
       {modal === "privacy" && <TextDialog title="Privacy policy" onClose={close} />}
       {modal === "terms" && <TextDialog title="Terms of service" onClose={close} />}
 
-      <h1 className="text-xl md:text-2xl font-bold text-white">Settings</h1>
+      <h1 className="text-title text-ink">Settings</h1>
 
       <button
+        type="button"
         onClick={() => setModal("profile")}
-        className={`${cardClass} w-full p-5 flex items-center gap-4 text-left hover:border-gray-600 transition-colors`}
+        className={`${cardClass} w-full p-5 flex items-center gap-4 text-left hover:bg-hover transition-colors`}
       >
-        <span className="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-lg font-bold text-white shrink-0" aria-hidden="true">
+        <span
+          className="w-12 h-12 rounded-full bg-acc flex items-center justify-center text-window-title text-onacc shrink-0"
+          aria-hidden="true"
+        >
           {(name || "?").charAt(0).toUpperCase()}
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-lg font-bold text-white break-words">{name}</span>
-          <span className="block text-xs text-gray-400 truncate">{user?.name ? user.email : "Your profile"}</span>
+          <span className="block text-body-strong text-ink break-words">{name}</span>
+          <span className="block text-label text-dim truncate">{user?.name ? user.email : "Your profile"}</span>
         </span>
-        <ChevronRight size={20} className="text-gray-400 shrink-0" />
+        <ChevronRight size={20} className="text-dim shrink-0" />
       </button>
 
       <SettingGroup title="Security">
@@ -194,26 +205,16 @@ const Settings: React.FC = () => {
             <span className="hk-ibox"><Palette size={18} /></span>
             Colour
           </p>
-          <div role="group" aria-labelledby="accent" className="hk-swatches mt-3 sm:pl-[47px]">
-            {ACCENT_SWATCHES.map(([color, label, dot]) => {
-              const active = settings.accentColor === "blue" ? "violet" : settings.accentColor;
-              const chosen = active === color;
-              return (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={label}
-                  aria-pressed={chosen}
-                  title={label}
-                  style={{ "--k": dot } as React.CSSProperties}
-                  onClick={() => change("accent_color", color, { accentColor: color })}
-                  className="tap"
-                >
-                  {chosen && <Check size={15} strokeWidth={2.6} />}
-                </button>
-              );
-            })}
-          </div>
+          <Swatches
+            label="Colour"
+            colors={ACCENT_SWATCHES.map(([, label, dot]) => [label, dot])}
+            value={activeDot}
+            onChange={(dot) => {
+              const chosen = ACCENT_SWATCHES.find(([, , value]) => value === dot)?.[0];
+              if (chosen) void change("accent_color", chosen, { accentColor: chosen });
+            }}
+            className="mt-3 sm:pl-[47px]"
+          />
         </div>
       </SettingGroup>
 
@@ -221,13 +222,12 @@ const Settings: React.FC = () => {
         <SettingRow icon={HardDrive} title="Backup and import" to="/settings/backup" />
         <SettingRow icon={Activity} title="Activity" to="/settings/audit-logs" />
         {/* The wide menu has these two */}
-        <div className="md:hidden divide-y divide-gray-800">
+        <div className="md:hidden divide-y divide-divider">
           <SettingRow icon={Archive} title="Archive" to="/archive" />
           <SettingRow icon={Trash2} title="Trash" to="/trash" />
         </div>
         <SettingRow icon={RefreshCw} title="Sync">
-          <Button busy={isSyncing}
-            onClick={sync}>
+          <Button busy={isSyncing} onClick={sync}>
             {isSyncing ? "Syncing" : "Sync now"}
           </Button>
         </SettingRow>
@@ -238,22 +238,29 @@ const Settings: React.FC = () => {
           onClick={() => {
             void lock();
             navigate("/", { replace: true });
-          }}>
+          }}
+        >
           <Lock size={18} /> Lock
         </Button>
-        <Button variant="dangerOutline"
+        <Button
+          variant="dangerOutline"
           onClick={async () => {
             if (await signOutWithWarning()) navigate("/", { replace: true });
-          }}>
+          }}
+        >
           <LogOut size={18} /> Sign out
         </Button>
       </div>
 
-      <div className="pb-4 text-center text-xs text-gray-400">
+      <div className="pb-4 text-center text-label text-dim">
         <p>HushKey Vault {__APP_VERSION__}</p>
         <p className="mt-1 flex justify-center gap-6">
-          <button onClick={() => setModal("privacy")} className="tap hover:text-white underline">Privacy policy</button>
-          <button onClick={() => setModal("terms")} className="tap hover:text-white underline">Terms of service</button>
+          <button type="button" onClick={() => setModal("privacy")} className="tap hover:text-ink underline">
+            Privacy policy
+          </button>
+          <button type="button" onClick={() => setModal("terms")} className="tap hover:text-ink underline">
+            Terms of service
+          </button>
         </p>
       </div>
     </div>

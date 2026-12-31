@@ -15,12 +15,14 @@ import {
 } from "lucide-react";
 import { checkPassphrase } from "../services/vaultKey";
 import BackupOptionCard from "../components/BackupOptionCard";
-import { Skeleton } from "../components/ui/Skeleton";
-import { PageHeader } from "../components/ui/PageHeader";
 import { Button } from "../components/ui/Button";
+import { FieldGroup } from "../components/ui/FieldGroup";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
 import { Tabs } from "../components/ui/Tabs";
+import { Tag } from "../components/ui/Tag";
 import ConfirmationModal from "../components/ConfirmationModal";
-import { cardClass, inputClass, labelClass } from "../components/ui/styles";
+import { cardClass } from "../components/ui/styles";
 
 const BackupSettings: React.FC = () => {
   const navigate = useNavigate();
@@ -171,27 +173,34 @@ const BackupSettings: React.FC = () => {
       {alert && (
         <div
           role={alert.type === "success" ? "status" : "alert"}
-          className={`p-4 rounded-lg flex items-center gap-3 ${
+          className={`p-4 rounded-card flex items-center gap-3 font-semibold ${
             alert.type === "error"
-              ? "bg-red-900/50 text-red-200 border border-red-800"
+              ? "bg-fixbg text-fix"
               : alert.type === "warning"
-              ? "bg-yellow-900/50 text-yellow-200 border border-yellow-800"
-              : "bg-emerald-900/50 text-emerald-200 border border-emerald-800"
+              ? "bg-soft text-lamp border border-divider"
+              : "bg-okbg text-ok"
           }`}
         >
           {alert.type === "error" ? (
-            <XCircle size={20} />
+            <XCircle size={20} className="shrink-0" />
           ) : alert.type === "warning" ? (
-            <AlertTriangle size={20} />
+            <AlertTriangle size={20} className="shrink-0" />
           ) : (
-            <CheckCircle size={20} />
+            <CheckCircle size={20} className="shrink-0" />
           )}
           <span>{alert.message}</span>
         </div>
       )}
 
-      <Tabs label="Backup and import" value={activeTab} onChange={setActiveTab}
-        tabs={[{ value: "backup", label: "Backup" }, { value: "import", label: "Import and export" }]} />
+      <Tabs
+        label="Backup and import"
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { value: "backup", label: "Backup" },
+          { value: "import", label: "Import and export" },
+        ]}
+      />
 
       {activeTab === "backup" ? (
         <div className="space-y-6 animate-fade-in">
@@ -199,53 +208,29 @@ const BackupSettings: React.FC = () => {
           {!health && !healthFailed && <Skeleton rows={1} />}
           {health && (
             <div className={`${cardClass} p-5`}>
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-bold text-white">
-                      Backup status
-                    </h2>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-bold rounded-full ${
-                        health.status === "healthy"
-                          ? "bg-emerald-500/20 text-emerald-400"
-                          : health.status === "warning"
-                          ? "bg-yellow-500/20 text-yellow-400"
-                          : "bg-red-500/20 text-red-400"
-                      }`}
-                    >
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-window-title text-ink">Backup status</h2>
+                    <Tag tone={health.status === "healthy" ? "ok" : health.status === "warning" ? "quiet" : "fix"}>
                       {{ healthy: "Up to date", warning: "Getting old", critical: "Too old", never: "No backup" }[health.status]}
-                    </span>
+                    </Tag>
                   </div>
-                  <p className="text-gray-400 text-xs">
-                    {health.recommendation}
-                  </p>
-                  <div className="flex gap-4 text-xs text-gray-400 mt-2">
-                    <span>
-                      Last backup:{" "}
-                      {lastBackup ? lastBackup.toLocaleString() : "Never"}
-                    </span>
+                  <p className="text-body text-dim">{health.recommendation}</p>
+                  <div className="text-label text-dim">
+                    Last backup: {lastBackup ? lastBackup.toLocaleString() : "Never"}
                   </div>
                 </div>
                 <div
-                  className={`p-3 rounded-xl ${
+                  className={`p-3 rounded-control shrink-0 ${
                     health.status === "healthy"
-                      ? "bg-emerald-500/10"
+                      ? "bg-okbg text-ok"
                       : health.status === "warning"
-                      ? "bg-yellow-500/10"
-                      : "bg-red-500/10"
+                      ? "bg-soft text-lamp"
+                      : "bg-fixbg text-fix"
                   }`}
                 >
-                  <Shield
-                    size={32}
-                    className={
-                      health.status === "healthy"
-                        ? "text-emerald-500"
-                        : health.status === "warning"
-                        ? "text-yellow-500"
-                        : "text-red-500"
-                    }
-                  />
+                  <Shield size={28} />
                 </div>
               </div>
             </div>
@@ -254,11 +239,9 @@ const BackupSettings: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Create Backup */}
             <div className={`${cardClass} p-5`}>
-              <div className="mb-4">
-                <h2 className="text-lg font-bold text-white">Make a backup</h2>
-              </div>
+              <h2 className="mb-4 text-window-title text-ink">Make a backup</h2>
 
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Format">
                   <BackupOptionCard
                     id="hkb"
@@ -280,55 +263,69 @@ const BackupSettings: React.FC = () => {
                 </div>
 
                 {selectedFormat === "zip" && (
-                  <div className="space-y-2 animate-fade-in">
-                    <label htmlFor="archive-password" className={labelClass}>
-                      Password for the ZIP
+                  <FieldGroup className="animate-fade-in">
+                    <label htmlFor="archive-password" className="hk-field">
+                      <span>Password for the ZIP</span>
+                      <input
+                        id="archive-password"
+                        type="password"
+                        value={zipPassword}
+                        onChange={(e) => setZipPassword(e.target.value)}
+                        placeholder="At least 12 characters"
+                        className="focus-visible:!shadow-none font-mono text-secret"
+                      />
                     </label>
-                    <input id="archive-password"
-                      type="password"
-                      value={zipPassword}
-                      onChange={(e) => setZipPassword(e.target.value)}
-                      placeholder="At least 12 characters"
-                      className={inputClass}
-                    />
-                  </div>
+                  </FieldGroup>
                 )}
 
                 {selectedFormat === "hkb" && (
-                  <div className="space-y-2 animate-fade-in">
-                    <label htmlFor="set-backup-password" className={labelClass}>
-                      Password for the backup
-                    </label>
-                    <input id="set-backup-password"
-                      type="password"
-                      value={hkbPin}
-                      onChange={(e) => setHkbPin(e.target.value)}
-                      placeholder="At least 12 characters"
-                      className={inputClass}
-                    />
-                    <p className="text-xs text-gray-400">You need it to restore the backup.</p>
+                  <div className="space-y-1.5 animate-fade-in">
+                    <FieldGroup>
+                      <label htmlFor="set-backup-password" className="hk-field">
+                        <span>Password for the backup</span>
+                        <input
+                          id="set-backup-password"
+                          type="password"
+                          value={hkbPin}
+                          onChange={(e) => setHkbPin(e.target.value)}
+                          placeholder="At least 12 characters"
+                          className="focus-visible:!shadow-none font-mono text-secret"
+                        />
+                      </label>
+                    </FieldGroup>
+                    <p className="px-1 text-label text-dim">You need it to restore the backup.</p>
                   </div>
                 )}
 
-                <Button variant="primary" busy={isBackingUp} className="w-full"
+                <Button
+                  variant="primary"
+                  busy={isBackingUp}
+                  className="w-full"
                   onClick={() => handleBackup(false)}
-                  disabled={selectedFormat === "zip" ? !zipPassword : !hkbPin}>
-                  {!isBackingUp ? <><Download size={16} /> Download backup</> : progress ? `${progress.stage} ${Math.round(progress.progress)}%` : "Working"}
+                  disabled={selectedFormat === "zip" ? !zipPassword : !hkbPin}
+                >
+                  {!isBackingUp ? (
+                    <>
+                      <Download size={16} /> Download backup
+                    </>
+                  ) : progress ? (
+                    `${progress.stage} ${Math.round(progress.progress)}%`
+                  ) : (
+                    "Working"
+                  )}
                 </Button>
               </div>
             </div>
 
             {/* Restore Section */}
-            <div className={`${cardClass} p-5`}>
-              <div className="mb-4">
-                <h2 className="text-lg font-bold text-white">Restore a backup</h2>
-              </div>
+            <div className={`${cardClass} p-5 flex flex-col`}>
+              <h2 className="mb-3 text-window-title text-ink">Restore a backup</h2>
+              <p className="mb-6 text-body text-dim">Adds copies. It never changes what you have.</p>
 
-              <p className="mb-6 text-gray-300">Adds copies. It never changes what you have.</p>
-
-              <Button className="w-full"
-                // Navigate to import page primarily now, as we unified flow
-                onClick={() => navigate("/import")}>
+              <Button
+                className="w-full mt-auto"
+                onClick={() => navigate("/import")}
+              >
                 <Upload size={18} />
                 Choose a backup file
               </Button>
@@ -339,15 +336,15 @@ const BackupSettings: React.FC = () => {
         <div className="space-y-6 animate-fade-in">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Import Section */}
-            <div className={`${cardClass} p-5`}>
-              <div className="mb-4">
-                <h2 className="text-lg font-bold text-white">Import</h2>
-              </div>
+            <div className={`${cardClass} p-5 flex flex-col`}>
+              <h2 className="mb-3 text-window-title text-ink">Import</h2>
+              <p className="mb-6 text-body text-dim">From a HushKey file. You choose the items first.</p>
 
-              <p className="mb-6 text-gray-300">From a HushKey file. You choose the items first.</p>
-
-              <Button variant="primary" className="w-full"
-                onClick={() => navigate("/import")}>
+              <Button
+                variant="primary"
+                className="w-full mt-auto"
+                onClick={() => navigate("/import")}
+              >
                 <Upload size={18} />
                 Choose a file
               </Button>
@@ -355,11 +352,9 @@ const BackupSettings: React.FC = () => {
 
             {/* Export Section */}
             <div className={`${cardClass} p-5`}>
-              <div className="mb-4">
-                <h2 className="text-lg font-bold text-white">Export without protection</h2>
-              </div>
+              <h2 className="mb-4 text-window-title text-ink">Export without protection</h2>
 
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-3" role="radiogroup" aria-label="Format">
                   <BackupOptionCard
                     id="raw_csv"
@@ -382,7 +377,15 @@ const BackupSettings: React.FC = () => {
                 </div>
 
                 <Button busy={isBackingUp} className="w-full" onClick={() => handleBackup(true)}>
-                  {!isBackingUp ? <><Download size={16} /> Export</> : progress ? `${progress.stage} ${Math.round(progress.progress)}%` : "Working"}
+                  {!isBackingUp ? (
+                    <>
+                      <Download size={16} /> Export
+                    </>
+                  ) : progress ? (
+                    `${progress.stage} ${Math.round(progress.progress)}%`
+                  ) : (
+                    "Working"
+                  )}
                 </Button>
               </div>
             </div>

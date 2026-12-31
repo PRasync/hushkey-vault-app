@@ -1165,6 +1165,49 @@ html:has(.app) {
     color: var(--fix);
   }
 
+  /* Settings, empty states, and option cards */
+  .hk-empty {
+    text-align: center;
+    padding: 36px 20px;
+    color: var(--dim);
+  }
+  .hk-empty-view {
+    display: block;
+    width: 190px;
+    height: 96px;
+    margin: 0 auto 18px;
+    border-radius: 22px;
+    background: linear-gradient(150deg, color-mix(in srgb, var(--harbour-light) 35%, var(--well)), var(--well));
+    box-shadow: var(--shadow-card);
+  }
+  .hk-empty b {
+    display: block;
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .hk-opt {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    padding: 12px 17px;
+    min-height: 64px;
+    border-radius: var(--radius-card);
+    text-align: left;
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bottom));
+    box-shadow: var(--shadow-card);
+    transition: box-shadow 0.2s;
+  }
+  .hk-opt[aria-checked="true"] {
+    box-shadow: 0 0 0 2px var(--acc);
+  }
+  .hk-opt[aria-checked="true"]::after {
+    display: none;
+  }
+
   .hk-toast {
     color: var(--toast-ink);
     background: linear-gradient(180deg, var(--toast-top), var(--toast-bottom));

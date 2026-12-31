@@ -7,28 +7,31 @@ import { ask, toast, toastError } from "../stores/feedback";
 import { useTrashStore } from "../stores/trashStore";
 import type { Vault } from "../../types";
 import ConfirmationModal from "../components/ConfirmationModal";
-import { ItemTypeIcon, typeLabel } from "../components/itemTypes";
-import { Skeleton } from "../components/ui/Skeleton";
-import { BackLink } from "../components/ui/PageHeader";
+import { ItemTypeIcon, typeColor, typeLabel } from "../components/itemTypes";
+import { vaultColor } from "../components/vaultLook";
 import { Button } from "../components/ui/Button";
+import { EmptyState } from "../components/ui/EmptyState";
+import { BackLink } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tile } from "../components/ui/Tile";
 import { cardClass } from "../components/ui/styles";
 
 const DAY = 24 * 60 * 60 * 1000;
 const count = (number: number, one: string) => `${number} ${number === 1 ? one : `${one}s`}`;
 
 const Row: React.FC<{
-  icon: React.ReactNode;
+  tile: React.ReactNode;
   name: string;
   text: string;
   onRestore: () => void;
   onDelete: () => void;
-}> = ({ icon, name, text, onRestore, onDelete }) => (
+}> = ({ tile, name, text, onRestore, onDelete }) => (
   <li className="p-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-    <div className="flex-1 min-w-0 flex items-center gap-4">
-      <span className="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center shrink-0">{icon}</span>
+    <div className="flex-1 min-w-0 flex items-center gap-3.5">
+      {tile}
       <span className="min-w-0">
-        <span className="block font-medium text-white break-words">{name}</span>
-        <span className="block text-xs text-gray-400">{text}</span>
+        <span className="block text-body-strong text-ink break-words">{name}</span>
+        <span className="block text-label text-dim">{text}</span>
       </span>
     </div>
     <div className="flex gap-2">
@@ -96,10 +99,10 @@ const Trash: React.FC = () => {
   };
 
   const isEmpty = deletedItems.length === 0 && deletedVaults.length === 0;
-  const listClass = "bg-gray-900 border border-gray-800 rounded-2xl divide-y divide-gray-800";
+  const listClass = `${cardClass} divide-y divide-divider overflow-hidden`;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-[var(--size-page)] mx-auto space-y-6">
       <ConfirmationModal
         isOpen={!!restoring}
         onClose={() => setRestoring(null)}
@@ -109,12 +112,15 @@ const Trash: React.FC = () => {
         confirmText="Restore all"
         type="info"
       >
-        <Button variant="ghost" className="w-full mt-3"
+        <Button
+          variant="ghost"
+          className="w-full mt-3"
           onClick={() => {
             const vault = restoring!;
             setRestoring(null);
             void run(() => restoreVault(vault.id, false), "Restored without its items");
-          }}>
+          }}
+        >
           Only the empty vault
         </Button>
       </ConfirmationModal>
@@ -122,12 +128,12 @@ const Trash: React.FC = () => {
       <div className="flex flex-wrap items-center gap-4">
         <div className="mr-auto">
           <span className="md:hidden"><BackLink to="/settings">Settings</BackLink></span>
-          <h1 className="text-xl md:text-2xl font-bold text-white">Trash</h1>
-          <p className="mt-1 text-xs text-gray-400">
+          <h1 className="text-title text-ink">Trash</h1>
+          <p className="mt-1 text-label text-dim">
             {days === 0 ? "Stays here until you delete it."
               : days ? `Gone for good after ${count(days, "day")}.`
               : "Deleted items and vaults."}{" "}
-            <Link to="/settings" className="tap underline hover:text-white">Change</Link>
+            <Link to="/settings" className="tap underline hover:text-ink">Change</Link>
           </p>
         </div>
         {!isEmpty && (
@@ -140,21 +146,19 @@ const Trash: React.FC = () => {
       {!ready && isEmpty ? (
         <Skeleton rows={3} />
       ) : isEmpty ? (
-        <div className={`${cardClass} p-6 md:p-8`}>
-          <Trash2 size={24} className="mb-3 text-primary-300" />
-          <p className="font-medium text-white">The trash is empty</p>
-          <p className="mt-1 text-xs text-gray-400">Things you delete come here first.</p>
-        </div>
+        <EmptyState title="The trash is empty">
+          Things you delete come here first.
+        </EmptyState>
       ) : (
         <>
           {deletedVaults.length > 0 && (
             <section>
-              <h2 className="mb-2 font-bold text-white">Vaults</h2>
+              <h2 className="mb-2 text-body-strong text-ink">Vaults</h2>
               <ul className={listClass}>
                 {deletedVaults.map((vault) => (
                   <Row
                     key={vault.id}
-                    icon={<Folder size={20} className="text-gray-300" />}
+                    tile={<Tile color={vaultColor(vault.id)} icon={<Folder size={17} />} />}
                     name={vault.name}
                     text={`${count(vault.itemCount, "item")}${timeLeft(vault.deletedAt)}`}
                     onRestore={() => setRestoring(vault)}
@@ -166,12 +170,12 @@ const Trash: React.FC = () => {
           )}
           {deletedItems.length > 0 && (
             <section>
-              <h2 className="mb-2 font-bold text-white">Items</h2>
+              <h2 className="mb-2 text-body-strong text-ink">Items</h2>
               <ul className={listClass}>
                 {deletedItems.map((item) => (
                   <Row
                     key={item.id}
-                    icon={<ItemTypeIcon type={item.type} />}
+                    tile={<Tile color={typeColor(item.type)} icon={<ItemTypeIcon type={item.type} size={18} />} />}
                     name={item.name}
                     text={`${typeLabel(item.type)}${timeLeft(item.deletedAt)}`}
                     onRestore={() => void run(() => restoreItem(item.id), (vault) => (vault ? `Restored, with its vault “${vault}”` : "Restored"))}

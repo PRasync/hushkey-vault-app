@@ -526,6 +526,109 @@ html:has(.app) {
       var(--glass);
   }
 
+  /* The frame: search field, places in the sidebar, keys and the tab bar */
+  .hk-search {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 38px;
+    padding: 0 10px 0 11px;
+    border-radius: var(--radius-control);
+    color: var(--dim);
+    background: linear-gradient(180deg, var(--control-top), var(--control-bottom));
+    box-shadow: var(--shadow-chip);
+    transition: color 0.2s;
+  }
+  .hk-search:hover {
+    color: var(--ink);
+  }
+  .hk-search .hk-key {
+    margin-left: auto;
+    background: none;
+    box-shadow: none;
+  }
+
+  .hk-nav {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    color: var(--glass-dim);
+    transition: color 0.2s, background 0.2s;
+  }
+  .hk-nav:hover {
+    color: var(--ink);
+  }
+  .hk-nav em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-nav[aria-current="page"] {
+    color: var(--ink);
+    font-weight: 600;
+    background: linear-gradient(180deg, var(--control-top), var(--control-bottom));
+    box-shadow: var(--shadow-chip);
+  }
+  .hk-nav[aria-current="page"] > svg {
+    color: var(--acc);
+  }
+  .hk-nav .hk-dot {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin: 0 -1px;
+    flex: none;
+    border-radius: 7px;
+    background: linear-gradient(rgb(255 255 255 / 0.15), transparent), var(--c);
+    color: white;
+  }
+
+  .hk-key {
+    display: inline-block;
+    font: 500 12px/15px var(--font-sans);
+    color: var(--glass-dim);
+    background: var(--rowon);
+    box-shadow: 0 0 0 1px var(--divider), 0 1px 0 var(--divider);
+    border-radius: var(--radius-keycap);
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+
+  .hk-tabs {
+    background: linear-gradient(180deg, var(--paper-top), var(--panel));
+    box-shadow: 0 -1px 0 var(--line);
+  }
+  .hk-tabs > a,
+  .hk-tabs > button {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 52px;
+    font-size: 13px;
+    line-height: 18px;
+    letter-spacing: -0.025em;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--dim);
+  }
+  .hk-tabs > [aria-current="page"] {
+    color: var(--acc);
+    font-weight: 600;
+  }
+
   .hk-toast {
     color: var(--toast-ink);
     background: linear-gradient(180deg, var(--toast-top), var(--toast-bottom));

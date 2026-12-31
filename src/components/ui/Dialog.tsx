@@ -14,6 +14,8 @@ interface DialogProps {
   top?: boolean;
   /** A panel at the right side, for tasks with steps. It covers a phone completely. */
   side?: boolean;
+  /** Glass over the page, with a light scrim, for the search palette. Use with `top`. */
+  glass?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -29,7 +31,7 @@ const open: HTMLElement[] = [];
  * The element with `data-autofocus` gets the focus.
  */
 export const Dialog: React.FC<DialogProps> = ({
-  label, onClose, closeOnBackdrop = true, top = false, side = false, className = "max-w-[var(--size-window)]", children,
+  label, onClose, closeOnBackdrop = true, top = false, side = false, glass = false, className = "max-w-[var(--size-window)]", children,
 }) => {
   const panel = useRef<HTMLDivElement>(null);
   // Read this while drawing: afterwards an autoFocus field already has the focus
@@ -73,7 +75,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex bg-scrim animate-fade ${
+      className={`fixed inset-0 z-[60] flex animate-fade ${glass ? "bg-scrim-glass" : "bg-scrim"} ${
         side ? "justify-end"
         : top ? "justify-center p-4 items-start pt-[calc(1rem+env(safe-area-inset-top))] md:pt-24"
         : "justify-center items-end sm:items-center sm:p-4"
@@ -90,11 +92,13 @@ export const Dialog: React.FC<DialogProps> = ({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`relative flex flex-col w-full bg-panel text-ink shadow-window outline-none ${
+        className={`relative flex flex-col w-full text-ink outline-none ${
+          glass ? "hk-glass hk-lit" : "bg-panel shadow-window"
+        } ${
           side
             ? "h-full sm:max-w-md sm:border-l border-divider pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-slide-in"
             : top
-              ? `max-h-[90dvh] overflow-hidden rounded-window animate-fade-in ${className}`
+              ? `max-h-[90dvh] overflow-hidden ${glass ? "rounded-glass" : "rounded-window"} animate-fade-in ${className}`
               : `max-h-[90dvh] overflow-hidden max-sm:max-w-none rounded-t-window sm:rounded-window pb-[env(safe-area-inset-bottom)] sm:pb-0 animate-fade-in ${className}`
         }`}
       >

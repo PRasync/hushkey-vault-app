@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Archive, Bell, Check, Key, LayoutGrid, Lock, LogOut, PanelLeft, Plus, Search, Settings, Shield, Trash, Trash2,
+  Archive, Bell, Check, Folder, Key, LayoutGrid, Lock, LogOut, Plus, Search, Settings, Shield, Trash, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import { useAuthStore } from "../stores/auth";
@@ -10,12 +10,14 @@ import { useVaultStore } from "../stores/vaultStore";
 import { signOutWithWarning } from "../utils/signOut";
 import { canLeave } from "../hooks/useUnsavedChanges";
 import { useAutoLock } from "../hooks/useAutoLock";
-import { NotificationType, type ItemType } from "../../types";
+import { NotificationType, type ItemType, type Vault } from "../../types";
 import { ItemTypePicker } from "./itemTypes";
 import SyncStatus from "./SyncStatus";
 import SearchOverlay from "./SearchOverlay";
+import { VAULT_ICONS, vaultColor } from "./vaultLook";
 import { Skeleton } from "./ui/Skeleton";
 import { IconButton } from "./ui/IconButton";
+import { Logo } from "./ui/Logo";
 
 const PAGES = [
   { to: "/vaults", icon: LayoutGrid, label: "Vaults" },
@@ -28,15 +30,8 @@ const PAGES = [
 
 /** On phones, Settings leads to the archive and the trash. Their place is for a new item. */
 const TABS = PAGES.filter(({ to }) => to !== "/archive" && to !== "/trash");
-const tabClass = "flex-1 min-w-0 flex flex-col items-center gap-1 py-2 text-xs font-medium whitespace-nowrap transition-colors";
 
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
-
-const Logo = () => (
-  <span className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center shrink-0">
-    <img src="/hushkey-icon.png" alt="" width={22} height={22} />
-  </span>
-);
 
 function useLock() {
   const navigate = useNavigate();
@@ -47,56 +42,108 @@ function useLock() {
   };
 }
 
-/** The menu at the left, on wide screens */
-const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ collapsed, onToggle }) => {
+/** A quiet count at the end of a place */
+const Count: React.FC<{ value?: number }> = ({ value }) =>
+  value === undefined ? null : (
+    <em>
+      <span className="sr-only">, </span>
+      {value}
+    </em>
+  );
+
+/** The places of the app, on wide screens. Below 1080px it is narrower and hides the word HushKey. */
+const Sidebar: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
   const navigate = useNavigate();
   const lock = useLock();
-  const rowClass = `tap flex items-center gap-3 px-3 min-h-[40px] w-full rounded-lg font-medium transition-colors ${
-    collapsed ? "justify-center" : ""
-  }`;
-  const text = (label: string) => (collapsed ? <span className="sr-only">{label}</span> : label);
+  const { pathname, search } = useLocation();
+  const allVaults = useVaultStore((state) => state.vaults);
+  const items = useItemStore((state) => state.items);
+
+  const vaults = allVaults.filter((vault) => !vault.deletedAt);
+  const archivedIn = (vault?: Vault) =>
+    items.filter((item) => item.archivedAt && !item.deletedAt && (!vault || item.vaultId === vault.id)).length;
+  /** The server counts archived items too: it cannot see which ones they are */
+  const countOf = (vault: Vault) => Math.max(0, vault.itemCount - archivedIn(vault));
+  const total = vaults.length > 0 ? vaults.reduce((sum, vault) => sum + countOf(vault), 0) : undefined;
+  const archived = archivedIn();
+
+  const openVault = pathname === "/items" ? new URLSearchParams(search).get("vault") : null;
+  const place = ({ to, icon: Icon, label }: (typeof PAGES)[number], count?: number) => (
+    <NavLink key={to} to={to} className="hk-nav">
+      <Icon size={18} className="shrink-0" /> {label} <Count value={count} />
+    </NavLink>
+  );
 
   return (
-    <aside
-      className={`hidden md:flex flex-col h-screen bg-gray-950 border-r border-gray-850 fixed left-0 top-0 z-20 transition-[width] duration-300 ${
-        collapsed ? "w-20" : "w-64"
-      }`}
-    >
-      <div className={`px-5 py-4 flex items-center gap-3 ${collapsed ? "flex-col" : ""}`}>
+    <aside className="hidden md:flex flex-col fixed left-0 top-0 z-20 h-screen w-[200px] min-[1081px]:w-[var(--size-sidebar)] px-3 py-3.5 overflow-y-auto">
+      <div className="flex items-center gap-1 pl-[9px]">
         <Logo />
-        {!collapsed && <span className="flex-1 text-lg font-bold text-white">HushKey</span>}
-        <IconButton label={collapsed ? "Wide menu" : "Narrow menu"} onClick={onToggle}>
-          <PanelLeft size={18} />
+        <span className="flex-1 min-w-0 ml-1.5 text-body-strong text-ink">
+          <span className="max-[1080px]:sr-only">HushKey</span>
+        </span>
+        <Notifications />
+        <IconButton raised label="Lock" onClick={lock}>
+          <Lock size={17} />
         </IconButton>
       </div>
 
-      <nav aria-label="Main" className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-        {PAGES.map(({ to, icon: Icon, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            title={collapsed ? label : undefined}
-            className={({ isActive }) =>
-              `${rowClass} ${isActive ? "bg-primary-600 text-white" : "text-gray-300 hover:bg-gray-850 hover:text-white"}`
-            }
-          >
-            <Icon size={18} className="shrink-0" /> {text(label)}
-          </NavLink>
-        ))}
+      <button type="button" onClick={onSearch} className="tap hk-search my-3">
+        <Search size={17} className="shrink-0" /> Search
+        <kbd className="hk-key">{SHORTCUT}</kbd>
+      </button>
+
+      <nav aria-label="Main" className="flex-1 flex flex-col gap-px">
+        {place(PAGES[0])}
+        <Link
+          to="/items"
+          className="hk-nav"
+          aria-current={pathname.startsWith("/items") && !openVault ? "page" : undefined}
+        >
+          <Key size={18} className="shrink-0" /> Items <Count value={total} />
+        </Link>
+        {place(PAGES[2])}
+
+        {vaults.length > 0 && (
+          <>
+            <h2 className="mt-4 mb-1 ml-[11px] text-label text-glass-dim">Vaults</h2>
+            {vaults.map((vault) => {
+              const Icon = VAULT_ICONS[vault.icon] ?? Folder;
+              return (
+                <Link
+                  key={vault.id}
+                  to={`/items?vault=${vault.id}`}
+                  className="hk-nav"
+                  aria-current={openVault === vault.id ? "page" : undefined}
+                >
+                  <span className="hk-dot" style={{ "--c": vaultColor(vault.id) } as React.CSSProperties}>
+                    <Icon size={12} strokeWidth={2.2} />
+                  </span>
+                  <span className="truncate">{vault.name}</span>
+                  <Count value={countOf(vault)} />
+                </Link>
+              );
+            })}
+          </>
+        )}
+
+        <h2 className="mt-4 mb-1 ml-[11px] text-label text-glass-dim">More</h2>
+        {place(PAGES[3], archived > 0 ? archived : undefined)}
+        {place(PAGES[4])}
+        {place(PAGES[5])}
       </nav>
 
-      <div className="px-3 py-4 border-t border-gray-850 space-y-1">
-        <button onClick={lock} title={collapsed ? "Lock" : undefined} className={`${rowClass} text-gray-300 hover:bg-gray-850 hover:text-white`}>
-          <Lock size={18} className="shrink-0" /> {text("Lock")}
-        </button>
+      <div className="mt-4 flex flex-col gap-px">
+        <div className="flex items-center min-h-[36px] px-[11px]">
+          <SyncStatus />
+        </div>
         <button
+          type="button"
+          className="hk-nav"
           onClick={async () => {
             if (await signOutWithWarning()) navigate("/", { replace: true });
           }}
-          title={collapsed ? "Sign out" : undefined}
-          className={`${rowClass} text-gray-300 hover:bg-gray-850 hover:text-white`}
         >
-          <LogOut size={18} className="shrink-0" /> {text("Sign out")}
+          <LogOut size={18} className="shrink-0" /> Sign out
         </button>
       </div>
     </aside>
@@ -104,10 +151,10 @@ const Sidebar: React.FC<{ collapsed: boolean; onToggle: () => void }> = ({ colla
 };
 
 const NOTIFICATION_ICONS = {
-  [NotificationType.SECURITY]: <Shield size={18} className="text-red-400" />,
-  [NotificationType.ALERT]: <Bell size={18} className="text-orange-400" />,
-  [NotificationType.SUCCESS]: <Check size={18} className="text-green-400" />,
-  [NotificationType.INFO]: <Bell size={18} className="text-blue-400" />,
+  [NotificationType.SECURITY]: <Shield size={18} className="text-fix" />,
+  [NotificationType.ALERT]: <Bell size={18} className="text-lamp" />,
+  [NotificationType.SUCCESS]: <Check size={18} className="text-ok" />,
+  [NotificationType.INFO]: <Bell size={18} className="text-acc" />,
 };
 
 const Notifications: React.FC = () => {
@@ -138,16 +185,16 @@ const Notifications: React.FC = () => {
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Bell size={20} />
+        <Bell size={18} />
         {unreadNotificationCount > 0 && (
-          <span className="absolute top-1 right-1.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-gray-950" />
+          <span className="absolute top-[7px] right-2 w-2 h-2 rounded-full bg-lamp shadow-[0_0_0_2px_var(--canvas)]" />
         )}
       </IconButton>
 
       {open && (
-        <div className="absolute z-50 top-full mt-2 inset-x-4 md:inset-x-auto md:right-0 md:w-96 bg-gray-900 border border-gray-700 rounded-xl shadow-2xl overflow-hidden animate-fade-in">
-          <div className="pl-4 pr-2 py-2 border-b border-gray-800 flex items-center justify-between">
-            <h2 className="font-bold text-white">Notifications</h2>
+        <div className="hk-lit absolute z-50 top-full mt-2 inset-x-4 md:inset-x-auto md:-left-2 md:w-96 bg-panel text-ink shadow-window rounded-window overflow-hidden animate-fade-in">
+          <div className="pl-4 pr-2 py-2 border-b border-divider flex items-center justify-between">
+            <h2 className="text-body-strong">Notifications</h2>
             {notifications.length > 0 && (
               <div className="flex gap-2">
                 <IconButton label="Mark all as read" onClick={markNotificationsRead}><Check size={18} /></IconButton>
@@ -155,18 +202,18 @@ const Notifications: React.FC = () => {
               </div>
             )}
           </div>
-          <ul className="max-h-[60dvh] overflow-y-auto divide-y divide-gray-800">
-            {notifications.length === 0 && <li className="py-8 text-center text-gray-400 text-xs">Nothing new</li>}
+          <ul className="max-h-[60dvh] overflow-y-auto divide-y divide-divider">
+            {notifications.length === 0 && <li className="py-8 text-center text-dim text-label">Nothing new</li>}
             {notifications.map((notification) => (
               <li key={notification.id} className="p-4 flex gap-3">
                 <span className="mt-0.5">{NOTIFICATION_ICONS[notification.type] ?? NOTIFICATION_ICONS.INFO}</span>
                 <div className="min-w-0">
-                  <p className={notification.read ? "text-gray-300" : "font-bold text-white"}>
+                  <p className={notification.read ? "text-dim" : "font-semibold text-ink"}>
                     {notification.title}
                     {!notification.read && <span className="sr-only"> (new)</span>}
                   </p>
-                  <p className="mt-0.5 text-gray-300 break-words">{notification.message}</p>
-                  <p className="mt-1 text-xs text-gray-400">{new Date(notification.timestamp).toLocaleString()}</p>
+                  <p className="mt-0.5 text-dim break-words">{notification.message}</p>
+                  <p className="mt-1 text-label text-dim">{new Date(notification.timestamp).toLocaleString()}</p>
                 </div>
               </li>
             ))}
@@ -177,28 +224,20 @@ const Notifications: React.FC = () => {
   );
 };
 
+/** The top bar, on phones */
 const Header: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
   const lock = useLock();
   return (
-    <header className="sticky top-0 z-30 bg-gray-950 border-b border-gray-850 pt-[env(safe-area-inset-top)]">
-      <div className="relative flex items-center gap-1 h-14 px-4 md:px-8">
-        <span className="md:hidden flex items-center gap-2 mr-auto">
+    <header className="md:hidden sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top)]">
+      <div className="relative flex items-center gap-1 h-14 pl-[18px] pr-3">
+        <span className="flex items-center gap-2 mr-auto">
           <Logo />
-          <span className="font-bold text-lg text-white">HushKey</span>
+          <span className="text-body-strong text-ink">HushKey</span>
         </span>
-
-        <button
-          onClick={onSearch}
-          className="tap hidden md:flex items-center gap-3 w-full max-w-xl h-9 px-4 mr-auto rounded-lg bg-gray-900 border border-gray-800 hover:border-gray-600 text-xs text-gray-400 transition-colors"
-        >
-          <Search size={18} /> Search your vault
-          <kbd className="ml-auto">{SHORTCUT}</kbd>
-        </button>
-
-        <span className="mr-1 md:mr-2"><SyncStatus /></span>
-        <IconButton label="Search" className="md:hidden" onClick={onSearch}><Search size={20} /></IconButton>
+        <span className="mr-1"><SyncStatus /></span>
+        <IconButton label="Search" onClick={onSearch}><Search size={20} /></IconButton>
         <Notifications />
-        <IconButton label="Lock" className="md:hidden" onClick={lock}><Lock size={20} /></IconButton>
+        <IconButton raised label="Lock" className="ml-1" onClick={lock}><Lock size={18} /></IconButton>
       </div>
     </header>
   );
@@ -211,7 +250,6 @@ const AppLayout: React.FC = () => {
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   useAutoLock();
 
   useEffect(() => {
@@ -239,22 +277,19 @@ const AppLayout: React.FC = () => {
   };
 
   const tab = ({ to, icon: Icon, label }: (typeof PAGES)[number]) => (
-    <NavLink
-      key={to}
-      to={to}
-      className={({ isActive }) => `${tabClass} ${isActive ? "text-primary-400" : "text-gray-400"}`}
-    >
-      <Icon size={22} /> {label}
+    <NavLink key={to} to={to}>
+      <Icon size={21} /> {label}
     </NavLink>
   );
 
   return (
-    <div className="app min-h-screen bg-gray-950 text-gray-100 font-sans">
-      <Sidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
+    <div className="app min-h-screen bg-canvas text-ink font-sans">
+      <Sidebar onSearch={() => setSearchOpen(true)} />
 
-      <div className={`min-h-screen flex flex-col transition-[margin] duration-300 ${collapsed ? "md:ml-20" : "md:ml-64"}`}>
+      {/* The page sits on its own pane, 10px from the edges, next to the sidebar */}
+      <div className="min-h-screen flex flex-col md:ml-[200px] min-[1081px]:ml-[var(--size-sidebar)] md:py-2.5 md:pr-2.5">
         <Header onSearch={() => setSearchOpen(true)} />
-        <main className="flex-1 min-w-0 p-4 md:p-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8">
+        <main className="hk-lit flex-1 min-w-0 bg-panel rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9">
           {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one
               is there. Every new item starts with an empty form, also when a form is open already. */}
           <React.Suspense key={pathname === "/items/new" ? key : pathname} fallback={<Skeleton title />}>
@@ -266,14 +301,16 @@ const AppLayout: React.FC = () => {
       {picking && <ItemTypePicker onClose={() => setPicking(false)} onSelect={addItem} />}
       <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} items={items} vaults={vaults} />
 
-      {/* The menu at the bottom, on phones */}
+      {/* The places of the app on phones, within reach of the thumb */}
       <nav
         aria-label="Main"
-        className="md:hidden fixed inset-x-0 bottom-0 z-30 flex bg-gray-950 border-t border-gray-850 pb-[env(safe-area-inset-bottom)]"
+        className="hk-tabs md:hidden fixed inset-x-0 bottom-0 z-30 flex px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
       >
         {TABS.slice(0, 2).map(tab)}
-        <button type="button" onClick={() => setPicking(true)} className={`${tabClass} text-gray-200`}>
-          <span className="w-10 h-[22px] flex items-center justify-center rounded-lg bg-primary-600 text-white"><Plus size={18} /></span>
+        <button type="button" onClick={() => setPicking(true)} className="!text-ink">
+          <span className="w-10 h-[22px] flex items-center justify-center rounded-control bg-acc text-onacc">
+            <Plus size={18} />
+          </span>
           New item
         </button>
         {TABS.slice(2).map(tab)}

@@ -308,7 +308,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     return (
       <form onSubmit={save} noValidate autoComplete="off" className="max-w-5xl mx-auto">
         {/* Stays in view, so that Save is always one tap away */}
-        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-10 -mx-4 px-4 md:-mx-1 md:px-1 -mt-4 md:-mt-6 py-3 mb-2 flex items-center gap-2 bg-gray-950">
+        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-0 z-10 -mx-[18px] px-[18px] md:-mx-1 md:px-1 -mt-4 md:-mt-6 py-3 mb-2 flex items-center gap-2 bg-panel">
           <h1 className="mr-auto text-lg font-bold text-white truncate">
             {isNew ? `New ${typeInText(item.type)}` : "Edit"}
           </h1>

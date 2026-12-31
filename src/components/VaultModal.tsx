@@ -3,9 +3,9 @@ import { Vault } from "../../types";
 import { toastError } from "../stores/feedback";
 import { useVaultStore } from "../stores/vaultStore";
 import { VAULT_ICONS } from "./vaultLook";
-import { Dialog, DialogHeader } from "./ui/Dialog";
 import { Button } from "./ui/Button";
-import { inputClass, labelClass } from "./ui/styles";
+import { Dialog, DialogHeader } from "./ui/Dialog";
+import { FieldGroup, NameField } from "./ui/FieldGroup";
 
 interface VaultModalProps {
   isOpen: boolean;
@@ -16,7 +16,6 @@ interface VaultModalProps {
 
 const ICONS = VAULT_ICONS;
 const ICON_NAMES: Record<string, string> = { CreditCard: "Card", User: "Person" };
-
 
 const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
   const { createVault, updateVault } = useVaultStore();
@@ -60,34 +59,41 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
 
         <div className="p-5 space-y-5 overflow-y-auto">
           <div>
-            <label htmlFor="vault-name" className={labelClass}>Name</label>
-            <input
+            <NameField
               id="vault-name"
               data-autofocus
               value={name}
-              onChange={(event) => { setName(event.target.value); setNameMissing(false); }}
+              onChange={(event) => {
+                setName(event.target.value);
+                setNameMissing(false);
+              }}
               placeholder="Personal, Work, Family"
               aria-invalid={nameMissing}
               aria-describedby={nameMissing ? "vault-name-error" : undefined}
-              className={`${inputClass} ${nameMissing ? "!border-red-500" : ""}`}
             />
-            {nameMissing && <p id="vault-name-error" role="alert" className="mt-1.5 text-xs text-red-400">Give the vault a name</p>}
+            {nameMissing && (
+              <p id="vault-name-error" role="alert" className="mt-1.5 text-label text-fix">
+                Give the vault a name
+              </p>
+            )}
           </div>
 
-          <div>
-            <label htmlFor="vault-description" className={labelClass}>Description (optional)</label>
-            <textarea
-              id="vault-description"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              rows={2}
-              className={`${inputClass} resize-none`}
-            />
-          </div>
+          <FieldGroup>
+            <label htmlFor="vault-description" className="hk-field">
+              <span>What is it for? (optional)</span>
+              <textarea
+                id="vault-description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                rows={2}
+                className="focus-visible:!shadow-none"
+              />
+            </label>
+          </FieldGroup>
 
           <fieldset>
-            <legend className={labelClass}>Icon</legend>
-            <div className="flex gap-3">
+            <legend className="mb-2 text-label text-dim">Symbol</legend>
+            <div className="flex flex-wrap gap-2.5">
               {Object.entries(ICONS).map(([key, Icon]) => (
                 <button
                   key={key}
@@ -95,8 +101,10 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
                   aria-label={ICON_NAMES[key] ?? key}
                   aria-pressed={icon === key}
                   onClick={() => setIcon(key)}
-                  className={`w-11 h-11 rounded-xl flex items-center justify-center transition-colors ${
-                    icon === key ? "bg-primary-600 text-white" : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                  className={`tap w-11 h-11 rounded-control flex items-center justify-center border transition-colors ${
+                    icon === key
+                      ? "bg-acc text-onacc border-acc"
+                      : "bg-soft text-dim border-divider hover:text-ink hover:bg-hover"
                   }`}
                 >
                   <Icon size={20} />
@@ -106,7 +114,7 @@ const VaultModal: React.FC<VaultModalProps> = ({ isOpen, onClose, vault }) => {
           </fieldset>
         </div>
 
-        <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
+        <div className="p-4 border-t border-divider flex justify-end gap-3">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>

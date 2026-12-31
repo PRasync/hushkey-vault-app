@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import {
-  AlertTriangle, Calendar, Check, ChevronRight, Copy, FileText, HardDrive, History, Scan, ShieldAlert, ShieldCheck,
-  Smartphone,
-} from "lucide-react";
+import { Check, ChevronRight, FileText, Scan, Smartphone } from "lucide-react";
 import { supabase } from "../supabaseClient";
 import DatabaseService, { type DeviceRow } from "../services/database";
 import EncryptionService from "../services/encryption";
@@ -14,16 +11,23 @@ import { ask, toast, toastError } from "../stores/feedback";
 import { useGuardianStore } from "../stores/guardianStore";
 import { useItemStore } from "../stores/itemStore";
 import { formatRelativeDate } from "../utils/dateUtils";
-import { ItemTypeIcon, typeBar, typeLabel } from "../components/itemTypes";
+import { ItemTypeIcon, typeBar, typeColor, typeLabel } from "../components/itemTypes";
 import { FindingsManager } from "../components/FindingsManager";
+import { SiteIcon } from "../components/SiteIcon";
 import { PasswordGenerator } from "../components/guardian/PasswordGenerator";
 import { ScanDialog, ScanProgress, ScanType } from "../components/guardian/ScanDialogs";
 import { Topic, TOPICS } from "../components/guardian/topics";
-import { Skeleton } from "../components/ui/Skeleton";
-import type { Item } from "../../types";
+import { ItemType, type Item } from "../../types";
 import { Button } from "../components/ui/Button";
-import { Tabs } from "../components/ui/Tabs";
+import { Notice } from "../components/ui/Notice";
 import { BackLink } from "../components/ui/PageHeader";
+import { QuickRow } from "../components/ui/QuickRow";
+import { ScoreCard } from "../components/ui/ScoreCard";
+import { SeaStatus } from "../components/ui/SeaStatus";
+import { Skeleton } from "../components/ui/Skeleton";
+import { StatCard } from "../components/ui/StatCard";
+import { Tabs } from "../components/ui/Tabs";
+import { Tile } from "../components/ui/Tile";
 import { cardClass } from "../components/ui/styles";
 
 // Holds the chart library, which nothing else needs
@@ -94,55 +98,36 @@ function analyse(items: Item[]) {
 const daysText = (days: number) =>
   days < 0 ? `Ended ${count(-days, "day")} ago` : days === 0 ? "Ends today" : `${count(days, "day")} left`;
 
-// --- Parts ---
-
-type Tone = "bad" | "warn" | "good" | "plain";
-const TONES: Record<Tone, { card: string; icon: string }> = {
-  bad: { card: "border-red-500/60 bg-red-950/40", icon: "text-red-400" },
-  warn: { card: "border-amber-500/50 bg-amber-950/30", icon: "text-amber-400" },
-  good: { card: "border-gray-800 bg-gray-900", icon: "text-green-400" },
-  plain: { card: "border-gray-800 bg-gray-900", icon: "text-gray-300" },
+const itemTile = (item: Item) => {
+  const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
+  return (
+    <Tile
+      color={typeColor(item.type)}
+      icon={<SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={18} />} />}
+    />
+  );
 };
 
-const Card: React.FC<{
-  topic: Topic;
-  value: React.ReactNode;
-  note: string;
-  tone: Tone;
-  icon: React.ElementType;
-  onOpen: () => void;
-}> = ({ topic, value, note, tone, icon: Icon, onOpen }) => (
-  <div className={`relative rounded-2xl border transition-colors hover:border-gray-600 ${TONES[tone].card}`}>
-    <button onClick={onOpen} className="w-full h-full p-4 md:p-5 text-left rounded-2xl flex flex-col">
-      <Icon size={22} className={TONES[tone].icon} />
-      <span className="mt-4 text-xl md:text-2xl font-bold text-white tabular-nums">{value}</span>
-      <span className="font-medium text-gray-200">{TOPICS[topic].title}</span>
-      <span className="mt-1 text-xs text-gray-400">{note}</span>
-    </button>
-  </div>
-);
+// --- Parts ---
 
 const ItemRow: React.FC<{ item: Item; note?: React.ReactNode }> = ({ item, note }) => (
-  <Link
-    to={`/items/${item.id}`}
-    className="flex items-center gap-3 p-4 hover:bg-gray-800 transition-colors"
-  >
-    <ItemTypeIcon type={item.type} />
+  <Link to={`/items/${item.id}`} className="hk-line">
+    {itemTile(item)}
     <span className="flex-1 min-w-0">
-      <span className="block font-medium text-white break-words">{item.name}</span>
-      <span className="block text-xs text-gray-400 break-words">{note ?? item.data?.username}</span>
+      <span className="block text-body-strong text-ink break-words">{item.name}</span>
+      <span className="block text-label text-dim break-words">{note ?? item.data?.username}</span>
     </span>
-    <ChevronRight size={18} className="text-gray-400 shrink-0" />
+    <ChevronRight size={18} className="text-dim shrink-0" />
   </Link>
 );
 
 const Rows: React.FC<{ children: React.ReactNode; empty: string }> = ({ children, empty }) =>
   React.Children.count(children) === 0 ? (
-    <p className="flex items-center gap-2 py-6 text-gray-300">
-      <Check size={20} className="text-green-400 shrink-0" /> {empty}
+    <p className="flex items-center gap-2 py-6 text-body text-dim">
+      <Check size={20} className="text-ok shrink-0" /> {empty}
     </p>
   ) : (
-    <div className="border border-gray-800 rounded-xl divide-y divide-gray-800 overflow-hidden">{children}</div>
+    <div className={`${cardClass} overflow-hidden`}>{children}</div>
   );
 
 // --- Page ---
@@ -183,6 +168,23 @@ const Guardian: React.FC = () => {
         }),
     [findings, items]
   );
+
+  // Deduplicated list of items that need a password change
+  const toFix = useMemo(() => {
+    const map = new Map<string, { item: Item; reason: string }>();
+    for (const { item } of leaked) {
+      map.set(item.id, { item, reason: "In a known leak" });
+    }
+    for (const group of stats.reused) {
+      for (const item of group) {
+        if (!map.has(item.id)) map.set(item.id, { item, reason: "Used on more than one site" });
+      }
+    }
+    for (const { item } of stats.weak) {
+      if (!map.has(item.id)) map.set(item.id, { item, reason: "Easy to guess" });
+    }
+    return [...map.values()];
+  }, [leaked, stats.reused, stats.weak]);
 
   useEffect(() => {
     if (!user || !masterKey) return;
@@ -255,11 +257,6 @@ const Guardian: React.FC = () => {
     : !breachCheck ? "Not checked yet"
     : breachCheck.unchecked > 0 ? "Some were not checked"
     : "None found";
-  const scoreText =
-    stats.score === null ? "Add a password to get a score"
-    : stats.score >= 80 ? "Strong"
-    : stats.score >= 50 ? "Can be better"
-    : "Needs work";
 
   const dialogs = (
     <>
@@ -281,15 +278,18 @@ const Guardian: React.FC = () => {
   if (view && view !== "generator" && view in TOPICS) {
     const contents: Record<Topic, () => React.ReactNode> = {
       score: () => (
-        <dl className="border border-gray-800 rounded-xl divide-y divide-gray-800">
-          {[["Strong", stats.strengths.strong], ["Medium", stats.strengths.medium], ["Weak", stats.strengths.weak], ["All passwords", stats.passwords]].map(
-            ([name, number]) => (
-              <div key={name} className="flex justify-between p-4">
-                <dt className="text-gray-300">{name}</dt>
-                <dd className="font-bold text-white tabular-nums">{number}</dd>
-              </div>
-            )
-          )}
+        <dl className={`${cardClass} divide-y divide-divider overflow-hidden`}>
+          {[
+            ["Strong", stats.strengths.strong],
+            ["Fair", stats.strengths.medium],
+            ["Weak", stats.strengths.weak],
+            ["All passwords", stats.passwords],
+          ].map(([name, number]) => (
+            <div key={name} className="flex justify-between px-4 py-3.5">
+              <dt className="text-body text-dim">{name}</dt>
+              <dd className="text-body-strong text-ink tabular-nums">{number}</dd>
+            </div>
+          ))}
         </dl>
       ),
       weak: () => (
@@ -300,11 +300,13 @@ const Guardian: React.FC = () => {
         </Rows>
       ),
       reused: () =>
-        stats.reused.length === 0 ? <Rows empty="Every password is used once.">{[]}</Rows> : (
+        stats.reused.length === 0 ? (
+          <Rows empty="Every password is used once.">{[]}</Rows>
+        ) : (
           <div className="space-y-6">
             {stats.reused.map((group) => (
               <section key={group[0].id}>
-                <h3 className="mb-2 font-medium text-gray-300">{count(group.length, "item")} with the same password</h3>
+                <h3 className="mb-2 text-label text-dim">{count(group.length, "item")} with the same password</h3>
                 <Rows empty="">{group.map((item) => <ItemRow key={item.id} item={item} />)}</Rows>
               </section>
             ))}
@@ -313,11 +315,17 @@ const Guardian: React.FC = () => {
       leaked: () =>
         !breachCheck ? (
           <div className="space-y-4">
-            <p className="text-gray-300">Your passwords were not checked yet.</p>
+            <p className="text-body text-dim">Your passwords were not checked yet.</p>
             <Button onClick={() => scan(["breaches"])}>Check now</Button>
           </div>
         ) : (
-          <Rows empty={breachCheck.unchecked > 0 ? "None found so far. Some passwords were not checked." : "None of your passwords was found in a leak."}>
+          <Rows
+            empty={
+              breachCheck.unchecked > 0
+                ? "None found so far. Some passwords were not checked."
+                : "None of your passwords was found in a leak."
+            }
+          >
             {leaked.map(({ item, times }) => (
               <ItemRow key={item.id} item={item} note={times ? `Seen ${times.toLocaleString()} times in leaks` : "Seen in a leak"} />
             ))}
@@ -342,15 +350,15 @@ const Guardian: React.FC = () => {
           {files.map((file) => {
             const item = items.find(({ id }) => id === file.itemId);
             return (
-              <Link key={file.id} to={`/items/${file.itemId}`} className="flex items-center gap-3 p-4 hover:bg-gray-800">
-                <FileText size={20} className="text-blue-400 shrink-0" />
+              <Link key={file.id} to={`/items/${file.itemId}`} className="hk-line">
+                <span className="hk-ibox"><FileText size={17} /></span>
                 <span className="flex-1 min-w-0">
-                  <span className="block font-medium text-white break-words">{file.name}</span>
-                  <span className="block text-xs text-gray-400">
+                  <span className="block text-body-strong text-ink break-words">{file.name}</span>
+                  <span className="block text-label text-dim">
                     {fileSize(file.size)}{item && `, in ${item.name}`}, added {new Date(file.createdAt).toLocaleDateString()}
                   </span>
                 </span>
-                <ChevronRight size={18} className="text-gray-400 shrink-0" />
+                <ChevronRight size={18} className="text-dim shrink-0" />
               </Link>
             );
           })}
@@ -360,11 +368,11 @@ const Guardian: React.FC = () => {
         <div className="space-y-4">
           <Rows empty="No devices yet.">
             {devices.map((device) => (
-              <div key={device.id} className="flex items-center gap-3 p-4">
-                <Smartphone size={20} className="text-gray-300 shrink-0" />
+              <div key={device.id} className="hk-line">
+                <span className="hk-ibox"><Smartphone size={17} /></span>
                 <span className="min-w-0">
-                  <span className="block font-medium text-white break-words">{device.device_name || "Unknown device"}</span>
-                  <span className="block text-xs text-gray-400">
+                  <span className="block text-body-strong text-ink break-words">{device.device_name || "Unknown device"}</span>
+                  <span className="block text-label text-dim">
                     {device.device_id === deviceId ? "This device" : `Last used: ${formatRelativeDate(device.last_active)}`}
                   </span>
                 </span>
@@ -376,9 +384,9 @@ const Guardian: React.FC = () => {
       ),
       backup: () => (
         <div className="space-y-4">
-          <p className="text-gray-300">{backupHealth?.recommendation ?? "Loading…"}</p>
+          <p className="text-body text-dim">{backupHealth?.recommendation ?? "Loading…"}</p>
           {!!backupHealth?.totalBackups && (
-            <p className="text-gray-300">
+            <p className="text-body text-dim">
               {count(backupHealth.totalBackups, "backup")} so far. The last one has {count(backupHealth.lastBackupItemCount, "item")}.
             </p>
           )}
@@ -388,14 +396,14 @@ const Guardian: React.FC = () => {
     };
 
     return (
-      <div className="max-w-3xl mx-auto pb-4">
+      <div className="max-w-[var(--size-page)] mx-auto pb-4">
         {dialogs}
         <BackLink onClick={() => navigate(-1)}>Guardian</BackLink>
-        <h1 className="mt-2 text-xl md:text-2xl font-bold text-white">{TOPICS[view].title}</h1>
-        <p className="mt-1 mb-6 text-gray-400">{TOPICS[view].about}</p>
+        <h1 className="mt-2 text-title text-ink">{TOPICS[view].title}</h1>
+        <p className="mt-1 mb-6 text-body text-dim">{TOPICS[view].about}</p>
         {contents[view]()}
-        <h2 className="mt-8 mb-2 font-bold text-white">Good to know</h2>
-        <ul className="list-disc pl-5 space-y-1 text-gray-300">
+        <h2 className="mt-8 mb-2 text-body-strong text-ink">Good to know</h2>
+        <ul className="list-disc pl-5 space-y-1 text-body text-dim">
           {TOPICS[view].tips.map((tip) => <li key={tip}>{tip}</li>)}
         </ul>
       </div>
@@ -404,36 +412,54 @@ const Guardian: React.FC = () => {
 
   // --- Overview ---
 
-  const card = (topic: Topic) => ({ topic, onOpen: () => open(topic) });
+  const scoreTitle =
+    stats.score === null
+      ? "Add a password to get a score"
+      : toFix.length > 0
+        ? `${count(toFix.length, "password")} need${toFix.length === 1 ? "s" : ""} a change`
+        : "Your passwords look strong";
+
+  const reusedCount = stats.reused.reduce((sum, group) => sum + group.length, 0);
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-4">
       {dialogs}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold text-white">Guardian</h1>
-          <p className="mt-1 text-xs text-gray-400">
-            {lastScan ? `Last scan: ${formatRelativeDate(lastScan.scanDate)}` : "No scan yet"}
-          </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2.5">
+          <h1 className="text-title text-ink">Guardian</h1>
+          <SeaStatus
+            fixes={toFix.length}
+            note={
+              toFix.length > 0
+                ? `${count(toFix.length, "password")} to fix${lastScan ? ` · Scanned ${formatRelativeDate(lastScan.scanDate)}` : ""}`
+                : lastScan
+                  ? `Scanned ${formatRelativeDate(lastScan.scanDate)}`
+                  : "Not scanned yet"
+            }
+          />
         </div>
-        <Button variant="primary"
-          onClick={() => setDialog("scan")}>
+        <Button variant="primary" onClick={() => setDialog("scan")}>
           <Scan size={18} /> Scan
         </Button>
       </div>
 
       {(scanError || (breachCheck && breachCheck.unchecked > 0)) && !isScanning && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-amber-950/40 border border-amber-500/50 text-amber-200">
-          <span>{scanError || "Some passwords could not be checked for leaks. They may not be safe."}</span>
-          <Button onClick={() => scan(["breaches"])}>Check again</Button>
-        </div>
+        <Notice action="Check again" onAction={() => scan(["breaches"])}>
+          {scanError || "Some passwords could not be checked for leaks. They may not be safe."}
+        </Notice>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <Tabs label="Guardian" value={view === "generator" ? "generator" : "overview"}
+        <Tabs
+          label="Guardian"
+          value={view === "generator" ? "generator" : "overview"}
           onChange={(next) => (next === "generator" ? open("generator") : setParams({}))}
-          tabs={[{ value: "overview", label: "Overview" }, { value: "generator", label: "Generator" }]} />
+          tabs={[
+            { value: "overview", label: "Overview" },
+            { value: "generator", label: "Generator" },
+          ]}
+        />
         {lastScan && !view && (
           <>
             <Button variant="ghost" onClick={() => setDialog("history")}>Scan history</Button>
@@ -449,23 +475,109 @@ const Guardian: React.FC = () => {
       ) : !ready && items.length === 0 ? (
         <Skeleton rows={4} />
       ) : (
-        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
-          <Card {...card("score")} icon={ShieldCheck} note={scoreText}
-            value={stats.score === null ? "–" : <>{stats.score}<span className="text-base font-medium text-gray-400"> / 100</span></>}
-            tone={stats.score === null ? "plain" : stats.score >= 80 ? "good" : "warn"} />
-          <Card {...card("weak")} icon={ShieldAlert} value={stats.weak.length}
-            note={stats.weak.length ? "Open to fix them" : "None"} tone={stats.weak.length ? "bad" : "good"} />
-          <Card {...card("reused")} icon={Copy} value={stats.reused.length}
-            note={stats.reused.length ? `On ${count(stats.reused.flat().length, "item")}` : "None"} tone={stats.reused.length ? "bad" : "good"} />
-          <Card {...card("leaked")} icon={AlertTriangle} value={breachCheck ? leaked.length : "–"}
-            note={breachText} tone={leaked.length ? "bad" : breachCheck?.unchecked === 0 ? "good" : "plain"} />
+        <div className="space-y-6">
+          <ScoreCard
+            score={stats.score}
+            title={scoreTitle}
+            counts={[
+              ["Leaked", breachCheck ? leaked.length : "–", true],
+              ["Reused", reusedCount, true],
+              ["Weak", stats.weak.length, true],
+              ["Good", stats.strengths.strong + stats.strengths.medium, false],
+            ]}
+          />
 
-          <section className={`col-span-2 p-4 md:p-5 ${cardClass}`}>
-            <h2 className="flex justify-between mb-4 font-medium text-gray-200">
-              In your vault <span className="text-gray-400">{count(items.length, "item")}</span>
+          {toFix.length > 0 && (
+            <section>
+              <div className="flex items-center justify-between mb-2.5">
+                <h2 className="text-body-strong text-ink">Passwords to fix</h2>
+                <button
+                  type="button"
+                  onClick={() => open("generator")}
+                  className="text-label text-dim hover:text-ink transition-colors"
+                >
+                  Make a password
+                </button>
+              </div>
+              <div className={`${cardClass} overflow-hidden`}>
+                {toFix.map(({ item, reason }, index) => (
+                  <QuickRow
+                    key={item.id}
+                    tile={itemTile(item)}
+                    name={item.name}
+                    detail={reason}
+                    fix
+                    onOpen={() => navigate(`/items/${item.id}`)}
+                  >
+                    <Button
+                      variant={index === 0 ? "primary" : "secondary"}
+                      onClick={() => navigate(`/items/${item.id}`, { state: { isEditing: true } })}
+                    >
+                      New password
+                    </Button>
+                  </QuickRow>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            <StatCard
+              value={stats.weak.length}
+              label="Weak"
+              note={stats.weak.length ? "Open to fix them" : "None"}
+              hot={stats.weak.length > 0}
+              onClick={() => open("weak")}
+            />
+            <StatCard
+              value={stats.reused.length}
+              label="Reused"
+              note={stats.reused.length ? `On ${count(reusedCount, "item")}` : "None"}
+              hot={stats.reused.length > 0}
+              onClick={() => open("reused")}
+            />
+            <StatCard
+              value={breachCheck ? leaked.length : "–"}
+              label="Leaked"
+              note={breachText}
+              hot={leaked.length > 0}
+              onClick={() => open("leaked")}
+            />
+            <StatCard
+              value={lastBackup}
+              label="Backups"
+              note={backupHealth?.status === "healthy" ? "Up to date" : backupHealth ? "Make a new backup" : "Loading"}
+              hot={!!backupHealth && backupHealth.status !== "healthy"}
+              onClick={() => open("backup")}
+            />
+            <StatCard value={devices.length} label="Devices" note="Opened your vault" onClick={() => open("devices")} />
+            <StatCard
+              value={files.length}
+              label="Files"
+              note={files.length ? fileSize(files.reduce((sum, file) => sum + file.size, 0)) : "No files"}
+              onClick={() => open("files")}
+            />
+            <StatCard
+              value={stats.old.length}
+              label="Old passwords"
+              note={stats.old.length ? "Older than a year" : "None"}
+              onClick={() => open("old")}
+            />
+            <StatCard
+              value={stats.expiring.length}
+              label={TOPICS.expiry.title}
+              note={stats.expiring.length ? daysText(stats.expiring[0].days) : "Nothing in 90 days"}
+              hot={stats.expiring.some(({ days }) => days < 0)}
+              onClick={() => open("expiry")}
+            />
+          </div>
+
+          <section className={`${cardClass} p-5`}>
+            <h2 className="flex justify-between mb-4 text-body-strong text-ink">
+              In your vault <span className="font-normal text-dim tabular-nums">{count(items.length, "item")}</span>
             </h2>
             {items.length === 0 ? (
-              <p className="text-xs text-gray-400">Add your first item to see it here.</p>
+              <p className="text-body text-dim">Add your first item to see it here.</p>
             ) : (
               <>
                 <div className="flex gap-0.5 h-3 rounded-full overflow-hidden" aria-hidden="true">
@@ -473,48 +585,17 @@ const Guardian: React.FC = () => {
                     <div key={type} className={typeBar(type)} style={{ flexGrow: number }} />
                   ))}
                 </div>
-                <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-gray-300">
+                <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-body text-dim">
                   {stats.types.map(([type, number]) => (
                     <li key={type} className="flex items-center gap-1.5">
                       <span className={`w-2.5 h-2.5 rounded-sm ${typeBar(type)}`} aria-hidden="true" />
-                      {typeLabel(type)} <span className="text-gray-400 tabular-nums">{number}</span>
+                      {typeLabel(type)} <span className="text-ink tabular-nums">{number}</span>
                     </li>
                   ))}
                 </ul>
               </>
             )}
           </section>
-
-          <section className={`col-span-2 relative ${cardClass}`}>
-            <button onClick={() => open("expiry")} className="w-full h-full p-4 md:p-5 text-left rounded-2xl hover:bg-gray-850 transition-colors flex flex-col">
-              <span className="flex items-center gap-2 font-medium text-gray-200">
-                <Calendar size={18} className="text-gray-300" /> {TOPICS.expiry.title}
-              </span>
-              {stats.expiring.length === 0 ? (
-                <span className="mt-4 text-xs text-gray-400">Nothing ends in the next 90 days</span>
-              ) : (
-                <span className="mt-3 w-full space-y-1.5">
-                  {stats.expiring.slice(0, 3).map(({ item, days }) => (
-                    <span key={item.id} className="flex justify-between gap-4">
-                      <span className="text-white truncate">{item.name}</span>
-                      <span className={`shrink-0 ${days < 0 ? "text-red-400" : "text-amber-400"}`}>{daysText(days)}</span>
-                    </span>
-                  ))}
-                  {stats.expiring.length > 3 && (
-                    <span className="block text-xs text-gray-400">and {stats.expiring.length - 3} more</span>
-                  )}
-                </span>
-              )}
-            </button>
-          </section>
-
-          <Card {...card("backup")} icon={HardDrive} value={lastBackup}
-            note={backupHealth?.status === "healthy" ? "Up to date" : backupHealth ? "Make a new backup" : "Loading"}
-            tone={!backupHealth ? "plain" : backupHealth.status === "healthy" ? "good" : backupHealth.status === "warning" ? "warn" : "bad"} />
-          <Card {...card("devices")} icon={Smartphone} value={devices.length} note="Opened your vault" tone="plain" />
-          <Card {...card("files")} icon={FileText} value={files.length}
-            note={files.length ? fileSize(files.reduce((sum, file) => sum + file.size, 0)) : "No files"} tone="plain" />
-          <Card {...card("old")} icon={History} value={stats.old.length} note={stats.old.length ? "Only worth a look" : "None"} tone="plain" />
         </div>
       )}
     </div>

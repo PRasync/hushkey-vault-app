@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Ban, Check, Copy, Link2, Lock } from "lucide-react";
+import { Ban, Check, Copy, Link2 } from "lucide-react";
 import { useAuthStore } from "../stores/auth";
 import { ask, toast, toastError } from "../stores/feedback";
 import { useItemStore } from "../stores/itemStore";
@@ -8,19 +8,21 @@ import { useVaultStore } from "../stores/vaultStore";
 import { formatDate } from "../utils/dateUtils";
 import { shareStatus, ShareStatus } from "../utils/shareStatus";
 import type { Share } from "../../types";
+import { Button } from "../components/ui/Button";
+import { IconButton } from "../components/ui/IconButton";
+import { BackLink } from "../components/ui/PageHeader";
+import { QuickRow } from "../components/ui/QuickRow";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tabs } from "../components/ui/Tabs";
-import { BackLink } from "../components/ui/PageHeader";
-import { Button } from "../components/ui/Button";
+import { Tag } from "../components/ui/Tag";
 import { cardClass } from "../components/ui/styles";
 
-const STATUS: Record<ShareStatus, { text: string; className: string }> = {
-  active: { text: "Open", className: "bg-green-900/40 text-green-300" },
-  expired: { text: "Expired", className: "bg-gray-800 text-gray-300" },
-  used: { text: "All views used", className: "bg-gray-800 text-gray-300" },
-  revoked: { text: "Stopped", className: "bg-red-900/40 text-red-300" },
+const STATUS: Record<ShareStatus, { text: string; tone: "ok" | "quiet" | "fix" }> = {
+  active: { text: "Open", tone: "ok" },
+  expired: { text: "Ended", tone: "quiet" },
+  used: { text: "Used up", tone: "quiet" },
+  revoked: { text: "Stopped", tone: "fix" },
 };
-
 
 const Shares: React.FC = () => {
   const { shares, fetchShares, revokeShare, getShareUrl, isLoading } = useShareStore();
@@ -74,13 +76,23 @@ const Shares: React.FC = () => {
   const shown = onlyOpen ? shares.filter((share) => shareStatus(share) === "active") : shares;
 
   return (
-    <div>
+    <div className="max-w-[var(--size-page)] mx-auto">
       <BackLink to="/vaults">Vaults</BackLink>
       <div className="mt-1 mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-bold text-white">Shared links</h1>
+        <div>
+          <h1 className="text-title text-ink">Shared links</h1>
+          <p className="mt-0.5 text-label text-dim">To share, open an item and choose Share.</p>
+        </div>
         {shares.length > 0 && (
-          <Tabs label="Show" value={onlyOpen ? "open" : "all"} onChange={(next) => setOnlyOpen(next === "open")}
-            tabs={[{ value: "all", label: "All" }, { value: "open", label: "Open" }]} />
+          <Tabs
+            label="Show"
+            value={onlyOpen ? "open" : "all"}
+            onChange={(next) => setOnlyOpen(next === "open")}
+            tabs={[
+              { value: "all", label: "All" },
+              { value: "open", label: "Open" },
+            ]}
+          />
         )}
       </div>
 
@@ -88,50 +100,51 @@ const Shares: React.FC = () => {
         <Skeleton rows={4} />
       ) : shown.length === 0 ? (
         <div className={`${cardClass} p-6 md:p-8`}>
-          <Link2 size={24} className="mb-3 text-primary-300" />
-          <p className="font-medium text-white">{onlyOpen ? "No open links" : "You have not shared anything"}</p>
-          <p className="mt-1 text-xs text-gray-400">To share something, choose Share in the menu of an item or a vault.</p>
+          <Link2 size={24} className="mb-3 text-acc" />
+          <p className="text-body-strong text-ink">{onlyOpen ? "No open links" : "You have not shared anything"}</p>
+          <p className="mt-1 text-body text-dim">To share something, choose Share in the menu of an item or a vault.</p>
         </div>
       ) : (
-        <ul className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className={`${cardClass} overflow-hidden`}>
           {shown.map((share) => {
             const status = shareStatus(share);
             const limit = share.oneTimeAccess ? 1 : share.maxViews;
+            const opened = share.viewCount || 0;
+            const detail = [
+              `Opened ${opened}${limit ? ` of ${limit}` : ""} ${opened === 1 && !limit ? "time" : "times"}`,
+              share.expiresAt ? `Ends ${formatDate(share.expiresAt)}` : "No end date",
+              share.passwordProtected ? "Asks for a password" : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
             return (
-              <li key={share.id} className={`${cardClass} flex flex-col p-4`}>
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-bold text-white break-words min-w-0">{nameOf(share)}</h2>
-                  <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${STATUS[status].className}`}>
-                    {STATUS[status].text}
-                  </span>
-                </div>
-                <dl className="mt-3 mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                  <dt className="text-gray-400">Opened</dt>
-                  <dd className="text-gray-200">{share.viewCount || 0}{limit ? ` of ${limit}` : ""} times</dd>
-                  <dt className="text-gray-400">Ends</dt>
-                  <dd className="text-gray-200">{share.expiresAt ? formatDate(share.expiresAt) : "Never"}</dd>
-                  {share.passwordProtected && (
+              <QuickRow
+                key={share.id}
+                tile={<span className="hk-ibox"><Link2 size={17} /></span>}
+                name={nameOf(share)}
+                detail={detail}
+              >
+                <div className="flex items-center gap-2 shrink-0">
+                  <Tag tone={STATUS[status].tone}>{STATUS[status].text}</Tag>
+                  {status === "active" && (
                     <>
-                      <dt className="text-gray-400">Password</dt>
-                      <dd className="text-gray-200 flex items-center gap-1.5"><Lock size={14} /> Needed</dd>
+                      <IconButton
+                        label={copied === share.id ? "Copied" : "Copy link"}
+                        onClick={() => void copy(share)}
+                      >
+                        {copied === share.id ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
+                      </IconButton>
+                      <Button variant="dangerOutline" onClick={() => void stop(share)}>
+                        <Ban size={15} /> Stop
+                      </Button>
                     </>
                   )}
-                </dl>
-                {status === "active" && (
-                  <div className="mt-auto flex gap-2">
-                    <Button className="flex-1" onClick={() => copy(share)}>
-                      {copied === share.id ? <Check size={16} className="text-green-400" /> : <Copy size={16} />}
-                      {copied === share.id ? "Copied" : "Copy link"}
-                    </Button>
-                    <Button variant="dangerOutline" className="flex-1" onClick={() => stop(share)}>
-                      <Ban size={16} /> Stop
-                    </Button>
-                  </div>
-                )}
-              </li>
+                </div>
+              </QuickRow>
             );
           })}
-        </ul>
+        </div>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Check, Globe, Loader2, Shield } from "lucide-react";
-import { Dialog, DialogHeader } from "../ui/Dialog";
 import { Button } from "../ui/Button";
+import { Dialog, DialogHeader } from "../ui/Dialog";
 
 export type ScanType = "passwords" | "breaches";
 
@@ -27,25 +27,24 @@ export const ScanDialog: React.FC<{
           return (
             <button
               key={id}
+              type="button"
               role="checkbox"
               aria-checked={on}
               onClick={() => toggle(id)}
-              className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-colors ${
-                on ? "bg-primary-900/30 border-primary-500" : "bg-gray-800 border-gray-700"
+              className={`w-full flex items-center gap-3 p-3.5 rounded-control border text-left transition-colors ${
+                on ? "bg-soft border-acc" : "bg-well border-divider hover:bg-hover"
               }`}
             >
-              <Icon size={20} className={on ? "text-primary-300" : "text-gray-400"} />
+              <Icon size={20} className={on ? "text-acc" : "text-dim"} />
               <span className="flex-1">
-                <span className="block font-medium text-white">{label}</span>
-                {text && <span className="block text-xs text-gray-400">{text}</span>}
+                <span className="block text-body-strong text-ink">{label}</span>
+                {text && <span className="block text-label text-dim">{text}</span>}
               </span>
-              <Check size={18} className={on ? "text-primary-300" : "invisible"} />
+              <Check size={18} className={on ? "text-acc" : "invisible"} />
             </button>
           );
         })}
-        <Button variant="primary" className="w-full"
-          onClick={() => onScan(chosen)}
-          disabled={chosen.length === 0}>
+        <Button variant="primary" className="w-full" onClick={() => onScan(chosen)} disabled={chosen.length === 0}>
           Start scan
         </Button>
       </div>
@@ -56,8 +55,8 @@ export const ScanDialog: React.FC<{
 /** Percent is null while the end is not known */
 export const ScanProgress: React.FC<{ percent: number | null }> = ({ percent }) => (
   <Dialog label="Scanning" className="max-w-xs p-8 items-center text-center gap-4">
-    <Loader2 size={40} className="animate-spin text-primary-400" />
-    <p className="text-lg font-bold text-white" role="status">
+    <Loader2 size={40} className="animate-spin text-acc" />
+    <p className="text-window-title text-ink" role="status">
       {percent === null ? "Checking your passwords" : "Looking for leaked passwords"}
     </p>
     {percent !== null && (
@@ -67,9 +66,9 @@ export const ScanProgress: React.FC<{ percent: number | null }> = ({ percent }) 
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="w-full h-2 rounded-full bg-gray-800 overflow-hidden"
+        className="w-full h-2 rounded-full bg-line overflow-hidden"
       >
-        <div className="h-full bg-primary-500" style={{ width: `${percent}%` }} />
+        <div className="h-full bg-acc transition-[width]" style={{ width: `${percent}%` }} />
       </div>
     )}
   </Dialog>

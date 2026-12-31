@@ -8,6 +8,7 @@ import { Button } from "./ui/Button";
 import { Dialog, DialogHeader } from "./ui/Dialog";
 import { Skeleton } from "./ui/Skeleton";
 import { Tabs } from "./ui/Tabs";
+import { cardClass } from "./ui/styles";
 
 type Filter = "open" | "resolved" | "all";
 
@@ -56,27 +57,38 @@ export const FindingsManager: React.FC<{ userId: string; onClose: () => void }> 
     <Dialog side label="Findings" onClose={onClose}>
       <DialogHeader title="Findings" onClose={onClose} />
       <div className="p-5 space-y-4 overflow-y-auto">
-        <Tabs label="Show" full value={filter} onChange={setFilter}
-          tabs={[{ value: "open", label: "Open" }, { value: "resolved", label: "Done" }, { value: "all", label: "All" }]} />
+        <Tabs
+          label="Show"
+          full
+          value={filter}
+          onChange={setFilter}
+          tabs={[
+            { value: "open", label: "Open" },
+            { value: "resolved", label: "Done" },
+            { value: "all", label: "All" },
+          ]}
+        />
         {!findings ? (
           <Skeleton rows={4} />
         ) : findings.length === 0 ? (
-          <p className="py-8 flex flex-col items-center gap-3 text-gray-300">
-            <CheckCircle size={24} className="text-green-400" /> Nothing here
+          <p className="py-8 flex flex-col items-center gap-3 text-dim">
+            <CheckCircle size={24} className="text-ok" /> Nothing here
           </p>
         ) : (
-          <ul className="border border-gray-800 rounded-2xl divide-y divide-gray-800">
+          <ul className={`${cardClass} divide-y divide-divider overflow-hidden`}>
             {findings.map((finding) => {
               const item = items.find(({ id }) => id === finding.item_id);
               return (
                 <li key={finding.id} className="flex items-center gap-2 pr-3">
                   <div className="flex-1 min-w-0 px-4 py-3">
                     {item ? (
-                      <Link to={`/items/${item.id}`} className="tap font-medium text-white hover:text-primary-300 break-words">{item.name}</Link>
+                      <Link to={`/items/${item.id}`} className="tap text-body-strong text-ink hover:text-acc break-words">
+                        {item.name}
+                      </Link>
                     ) : (
-                      <span className="font-medium text-gray-300">Deleted item</span>
+                      <span className="text-body-strong text-dim">Deleted item</span>
                     )}
-                    <p className="text-xs text-gray-400">
+                    <p className="text-label text-dim">
                       {describe(finding)}, {new Date(finding.created_at).toLocaleDateString()}
                     </p>
                   </div>

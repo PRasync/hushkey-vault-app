@@ -934,6 +934,237 @@ html:has(.app) {
     border-color: var(--acc);
   }
 
+  /* Vaults, Guardian, and quick rows */
+  .hk-sea {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 36px;
+    padding: 4px 14px 4px 11px;
+    border-radius: var(--radius-control);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--dim);
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bottom));
+    box-shadow: var(--shadow-card);
+  }
+  .hk-sea b {
+    color: var(--ink);
+    font-weight: 600;
+    margin-right: 3px;
+  }
+  .hk-sea-ok svg {
+    color: var(--ok);
+  }
+  .hk-sea-rough svg {
+    color: var(--fix);
+  }
+
+  .hk-score {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    max-width: 540px;
+    padding: 18px 26px 18px 20px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bottom));
+    box-shadow: var(--shadow-raised);
+  }
+  .hk-dial {
+    position: relative;
+    width: 124px;
+    height: 124px;
+    flex: none;
+  }
+  .hk-dial svg {
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke-width: 10;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+  }
+  .hk-dial > div {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+  .hk-dial b {
+    font-size: 37px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-dial small {
+    font-size: 13px;
+    color: var(--dim);
+  }
+  .hk-counts {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px 14px;
+  }
+  .hk-counts p {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    font-size: 18px;
+    line-height: 24px;
+    letter-spacing: -0.015em;
+    margin-bottom: 8px;
+    color: var(--ink);
+  }
+  .hk-counts b {
+    display: block;
+    font-size: 26px;
+    line-height: 31px;
+    letter-spacing: -0.03em;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-counts span {
+    font-size: 14px;
+    color: var(--dim);
+  }
+  .hk-counts .hk-count-hot b {
+    color: var(--fix);
+  }
+  @media (max-width: 560px) {
+    .hk-score {
+      gap: 14px;
+      padding: 14px 16px 14px 12px;
+    }
+    .hk-dial {
+      width: 92px;
+      height: 92px;
+    }
+    .hk-dial b {
+      font-size: 27px;
+    }
+    .hk-counts {
+      gap: 2px 6px;
+    }
+  }
+
+  .hk-stat {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 17px 19px;
+    border-radius: var(--radius-card);
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bottom));
+    box-shadow: var(--shadow-card);
+    transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1);
+  }
+  .hk-stat:hover {
+    transform: translateY(-3px);
+  }
+  .hk-stat b {
+    display: block;
+    font-size: 22px;
+    line-height: 31px;
+    letter-spacing: -0.03em;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-stat span {
+    display: block;
+    font-size: 13px;
+    color: var(--dim);
+  }
+
+  .hk-vault {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 224px;
+    padding: 20px;
+    border-radius: var(--radius-vault);
+    color: white;
+    text-align: left;
+    background-color: var(--c);
+    background-image: linear-gradient(transparent 30%, rgb(0 0 0 / 0.3)), url(/sea-mono.webp);
+    background-blend-mode: normal, multiply;
+    background-size: 100% 100%, 760px auto;
+    background-position: 0 0, var(--px, 30%) var(--py, 64%);
+    box-shadow: var(--shadow-card);
+    text-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+    transition: transform 0.5s cubic-bezier(0.2, 1.3, 0.35, 1), background-position 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .hk-vault:hover {
+    transform: translateY(-5px);
+    background-position: 0 0, calc(var(--px, 30%) + 9%) var(--py, 64%);
+  }
+  .hk-vault-tiles {
+    display: flex;
+  }
+  .hk-vault-tiles .hk-tile {
+    margin-right: -8px;
+    box-shadow: 0 0 0 2.5px var(--c);
+  }
+  .hk-vault h3 {
+    margin-top: auto;
+    font-size: 24px;
+    line-height: 27px;
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+
+  .hk-new {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 224px;
+    border: 1.5px dashed color-mix(in srgb, var(--dim) 74%, transparent);
+    border-radius: var(--radius-vault);
+    font-weight: 600;
+    color: var(--dim);
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .hk-new:hover {
+    color: var(--acc);
+    border-color: var(--acc);
+    background: var(--soft);
+  }
+
+  .hk-card > .hk-line + .hk-line {
+    border-top: 1px solid var(--divider);
+  }
+  .hk-line {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    width: 100%;
+    min-height: var(--size-row-card);
+    padding: 9px 14px 9px 17px;
+    transition: background 0.18s;
+  }
+  .hk-line:hover {
+    background: var(--hover);
+  }
+  .hk-num {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-control);
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    background: var(--fixbg);
+    color: var(--fix);
+  }
+
   .hk-toast {
     color: var(--toast-ink);
     background: linear-gradient(180deg, var(--toast-top), var(--toast-bottom));

@@ -3,15 +3,17 @@ import { RefreshCw } from "lucide-react";
 import { generateMemorablePassword, generatePassword } from "../../services/passwordGenerator";
 import { CopyButton } from "../ui/CopyButton";
 import { IconButton } from "../ui/IconButton";
+import { SecretText } from "../ui/SecretBox";
+import { Tabs } from "../ui/Tabs";
 import { cardClass } from "../ui/styles";
 
 const OPTIONS = { uppercase: "Capital letters", numbers: "Numbers", symbols: "Symbols" };
 
 const choiceClass = (chosen: boolean) =>
-  `tap min-h-[36px] px-4 rounded-lg border font-medium transition-colors ${
+  `tap min-h-[36px] px-4 rounded-pill border text-button transition-colors ${
     chosen
-      ? "bg-primary-900/40 border-primary-500 text-white"
-      : "bg-gray-800 border-gray-700 text-gray-300 hover:text-white"
+      ? "bg-acc text-onacc border-acc"
+      : "bg-soft border-divider text-dim hover:text-ink hover:bg-hover"
   }`;
 
 export const PasswordGenerator: React.FC = () => {
@@ -34,9 +36,14 @@ export const PasswordGenerator: React.FC = () => {
 
   return (
     <div className={`${cardClass} max-w-2xl p-4 md:p-6 space-y-6`}>
-      <div className="flex items-center gap-1 bg-gray-950 border border-gray-800 rounded-xl p-4">
-        <output aria-label="New password" className="flex-1 min-h-[3.5rem] flex items-center text-lg md:text-lg font-mono text-white break-all">
-          {password}
+      <div className="flex items-center gap-2 bg-well shadow-well rounded-card px-5 py-4">
+        <output
+          aria-label="New password"
+          className="flex-1 min-h-[3.5rem] flex items-center text-item-title font-mono text-ink break-all"
+        >
+          <span>
+            <SecretText value={password} />
+          </span>
         </output>
         <IconButton label="Make another password" onClick={() => setRound(round + 1)}>
           <RefreshCw size={20} />
@@ -44,23 +51,25 @@ export const PasswordGenerator: React.FC = () => {
         <CopyButton id="generator" name="password" value={password} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3" role="group" aria-label="Kind of password">
-        <button aria-pressed={!words} onClick={() => setWords(false)} className={choiceClass(!words)}>
-          Random
-        </button>
-        <button aria-pressed={words} onClick={() => setWords(true)} className={choiceClass(words)}>
-          Easy to type
-        </button>
-      </div>
+      <Tabs
+        label="Kind of password"
+        full
+        value={words ? "words" : "random"}
+        onChange={(next) => setWords(next === "words")}
+        tabs={[
+          { value: "random", label: "Random" },
+          { value: "words", label: "Easy to type" },
+        ]}
+      />
 
       {words ? (
-        <p className="text-xs text-gray-400">Five random words. Good for passwords that you type yourself.</p>
+        <p className="text-label text-dim">Five random words. Good for passwords that you type yourself.</p>
       ) : (
         <>
           <div>
             <div className="flex justify-between mb-2">
-              <label htmlFor="password-length" className="text-gray-300">Length</label>
-              <span className="text-white font-medium tabular-nums">{length}</span>
+              <label htmlFor="password-length" className="text-body text-dim">Length</label>
+              <span className="text-body-strong text-ink tabular-nums">{length}</span>
             </div>
             <input
               id="password-length"
@@ -69,13 +78,14 @@ export const PasswordGenerator: React.FC = () => {
               max="64"
               value={length}
               onChange={(event) => setLength(Number(event.target.value))}
-              className="w-full h-6 accent-primary-500 cursor-pointer"
+              className="w-full h-6 accent-acc cursor-pointer"
             />
           </div>
-          <div className="flex flex-wrap gap-3" role="group" aria-label="Characters">
+          <div className="flex flex-wrap gap-2.5" role="group" aria-label="Characters">
             {(Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]).map((key) => (
               <button
                 key={key}
+                type="button"
                 aria-pressed={options[key]}
                 onClick={() => setOptions({ ...options, [key]: !options[key] })}
                 className={choiceClass(options[key])}

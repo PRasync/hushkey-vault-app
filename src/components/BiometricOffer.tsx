@@ -5,6 +5,7 @@ import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
 import { IconButton } from "./ui/IconButton";
 import { Button } from "./ui/Button";
+import { cardClass } from "./ui/styles";
 
 let available: boolean | undefined;
 
@@ -41,11 +42,13 @@ export const BiometricOffer: React.FC = () => {
   };
 
   return (
-    <section aria-label="Unlock faster" className="p-4 flex items-center gap-4 bg-primary-900/30 border border-primary-500/40 rounded-2xl">
-      <ScanFace size={24} className="shrink-0 text-primary-300" />
+    <section aria-label="Unlock faster" className={`${cardClass} p-4 flex items-center gap-4`}>
+      <div className="hk-ibox text-acc">
+        <ScanFace size={20} />
+      </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-white">Unlock with your fingerprint or face</p>
-        <p className="text-gray-300">Your PIN keeps working.</p>
+        <p className="text-body-strong text-ink">Unlock with your fingerprint or face</p>
+        <p className="text-label text-dim">Your PIN keeps working.</p>
       </div>
       <Button variant="primary" busy={busy}
         onClick={turnOn}>

@@ -1247,13 +1247,135 @@ html:has(.app) {
   [data-theme="dark"] .hk-swatches [aria-checked="true"] {
     box-shadow: 0 0 0 3px var(--paper-bottom), 0 0 0 5px var(--ink);
   }
+
+  .hk-pin {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n, 6), 1fr);
+    gap: 9px;
+    width: 100%;
+    max-width: 408px;
+  }
+  .hk-pin i {
+    display: grid;
+    place-items: center;
+    height: 56px;
+    border-radius: var(--radius-pin);
+    background: var(--hi);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--dim) 74%, transparent);
+    font: 500 22px var(--font-mono);
+    font-style: normal;
+    color: var(--ink);
+    transition: box-shadow 0.15s ease;
+  }
+  .hk-pin i.f::after {
+    content: "";
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--lamp);
+    box-shadow: 0 0 12px var(--lamp);
+  }
+  .hk-pin i.c {
+    box-shadow: 0 0 0 2px var(--acc), 0 0 0 6px color-mix(in srgb, var(--acc) 17%, transparent);
+  }
+  .hk-pin i.err {
+    box-shadow: 0 0 0 2px var(--fix), 0 0 0 6px color-mix(in srgb, var(--fix) 17%, transparent);
+  }
+  .hk-pin input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .hk-lock {
+    width: 348px;
+    max-width: 100%;
+    padding: 30px 26px 26px;
+    border-radius: var(--radius-lock);
+    text-align: center;
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow-glass);
+  }
+  .hk-dots {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    min-height: 20px;
+    align-items: center;
+  }
+  .hk-dots i {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--glass-dim) inset;
+    transition: transform 0.4s cubic-bezier(0.2, 1.3, 0.35, 1), background-color 0.2s, box-shadow 0.2s;
+  }
+  .hk-dots i.f {
+    background: var(--lamp);
+    box-shadow: 0 0 14px 3px color-mix(in srgb, var(--lamp) 65%, transparent);
+    transform: scale(1.28);
+  }
+  .hk-dots i.err {
+    background: var(--fix);
+    box-shadow: 0 0 12px 2px color-mix(in srgb, var(--fix) 55%, transparent);
+  }
+  .hk-keys {
+    display: grid;
+    grid-template-columns: repeat(3, var(--size-key));
+    gap: 12px 18px;
+    justify-content: center;
+  }
+  .hk-keys button {
+    display: grid;
+    place-items: center;
+    width: var(--size-key);
+    height: var(--size-key);
+    border-radius: 50%;
+    font-size: 24px;
+    font-weight: 500;
+    color: var(--ink);
+    background: var(--rowon);
+    box-shadow: 0 0 0 1px var(--divider);
+    user-select: none;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.35s cubic-bezier(0.2, 1.3, 0.35, 1);
+  }
+  .hk-keys button:disabled {
+    opacity: 0.5;
+  }
+  .hk-keys button:not(:disabled):active {
+    transform: scale(0.92);
+  }
+  .hk-keys .bare {
+    background: none;
+    box-shadow: none;
+    color: var(--glass-dim);
+  }
+  .hk-keys .bare:hover {
+    color: var(--ink);
+  }
+  @media (max-width: 560px) {
+    .hk-lock {
+      --size-key: 64px;
+    }
+    .hk-keys {
+      gap: 10px 16px;
+    }
+  }
 }
 
 /* The soft light behind the sign-in pages, in the accent colour */
 .glow {
   position: absolute;
   /* A gradient, not a blur: that is lighter work for a phone */
-  background: radial-gradient(closest-side, rgb(var(--color-primary-600) / var(--strength, 0.5)), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--acc) calc(var(--strength, 0.5) * 45%), transparent), transparent);
   pointer-events: none;
   animation: drift 16s ease-in-out infinite alternate;
 }

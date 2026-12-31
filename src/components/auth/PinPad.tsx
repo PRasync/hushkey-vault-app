@@ -14,12 +14,6 @@ interface PinPadProps {
   extra?: React.ReactNode;
 }
 
-// The keys look the same at all times, also when pressed. Otherwise someone
-// who sees the screen can read the PIN. Only the dots show that a key worked.
-const keyClass =
-  "w-16 h-16 rounded-full bg-white/5 border border-white/10 text-xl font-medium text-white mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]";
-
-/** A clicked key would keep the focus, and typing then shows a ring around it */
 const keepFocus = (event: React.MouseEvent) => event.preventDefault();
 
 export const PinPad: React.FC<PinPadProps> = ({
@@ -54,29 +48,31 @@ export const PinPad: React.FC<PinPadProps> = ({
   });
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full">
-      <div className={`flex gap-3 h-8 items-center ${error ? "animate-shake" : ""}`}>
+    <div className="flex flex-col items-center gap-5 w-full">
+      <div
+        className={`hk-dots ${error ? "animate-shake" : ""}`}
+        role="img"
+        aria-label={`${pin.length} of ${PIN_LENGTH} digits`}
+      >
         {busy ? (
-          <Loader2 size={22} className="animate-spin text-primary-400" />
+          <Loader2 size={20} className="animate-spin text-acc" />
         ) : (
           Array.from({ length: PIN_LENGTH }, (_, i) => (
-            <div
+            <i
               key={i}
-              className={`w-3 h-3 rounded-full transition duration-200 ${
-                error ? "bg-red-500" : i < pin.length ? "bg-primary-500 scale-110" : "bg-gray-700"
-              }`}
+              className={error ? "err" : i < pin.length ? "f" : undefined}
             />
           ))
         )}
       </div>
-      <div className="grid grid-cols-3 gap-4 w-full px-4" onMouseDown={keepFocus}>
+      <div className="hk-keys" onMouseDown={keepFocus}>
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
-          <button key={digit} type="button" onClick={() => add(digit)} disabled={busy} className={keyClass}>
+          <button key={digit} type="button" onClick={() => add(digit)} disabled={busy}>
             {digit}
           </button>
         ))}
         {extra || <div />}
-        <button type="button" onClick={() => add("0")} disabled={busy} className={keyClass}>
+        <button type="button" onClick={() => add("0")} disabled={busy}>
           0
         </button>
         <button
@@ -84,7 +80,7 @@ export const PinPad: React.FC<PinPadProps> = ({
           onClick={remove}
           disabled={busy}
           aria-label="Delete last digit"
-          className="w-16 h-16 rounded-full text-gray-400 mx-auto select-none cursor-default disabled:opacity-50 [-webkit-tap-highlight-color:transparent]"
+          className="bare"
         >
           <Delete size={22} className="mx-auto" />
         </button>

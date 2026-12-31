@@ -7,6 +7,7 @@ import { ItemView } from "../components/item/ItemView";
 import { IconButton } from "../components/ui/IconButton";
 import type { Item } from "../../types";
 import { Button } from "../components/ui/Button";
+import { Logo } from "../components/ui/Logo";
 import { cardClass, inputClass, labelClass } from "../components/ui/styles";
 
 /** What went wrong, in words that help the person who got the link */
@@ -26,14 +27,14 @@ const isLastView = (info: ShareInfo) =>
   info.one_time_access || (info.max_views !== null && info.max_views - info.view_count <= 1);
 
 const Frame: React.FC<{ children: React.ReactNode; wide?: boolean }> = ({ children, wide }) => (
-  <div className="min-h-[100dvh] bg-gray-950 flex flex-col">
-    <header className="px-5 py-4 border-b border-gray-800">
-      <p className="flex items-center gap-3 text-lg font-bold text-white">
-        <img src="/hushkey-icon.png" alt="" width={32} height={32} className="rounded-lg bg-primary-600" /> HushKey
+  <div className="min-h-[100dvh] bg-panel text-ink flex flex-col">
+    <header className="px-5 py-4 border-b border-divider">
+      <p className="flex items-center gap-3 text-window-title text-ink">
+        <Logo className="h-7" /> HushKey
       </p>
     </header>
     <main className={`flex-1 w-full mx-auto px-4 py-8 md:py-12 ${wide ? "max-w-2xl" : "max-w-md"}`}>{children}</main>
-    <footer className="px-5 py-6 text-center text-xs text-gray-400">
+    <footer className="px-5 py-6 text-center text-label text-dim">
       Encrypted before it was sent. HushKey cannot read it.
     </footer>
   </div>
@@ -85,9 +86,9 @@ const ShareAccess: React.FC = () => {
     return (
       <Frame>
         <div className={`${cardClass} p-6`} role="alert">
-          <Unlink size={28} className="mb-4 text-red-400" />
-          <h1 className="text-lg font-bold text-white">{title}</h1>
-          <p className="mt-2 text-gray-300">{text}</p>
+          <Unlink size={24} className="mb-4 text-fix" />
+          <h1 className="text-window-title text-ink">{title}</h1>
+          <p className="mt-2 text-body text-dim">{text}</p>
         </div>
       </Frame>
     );
@@ -96,8 +97,8 @@ const ShareAccess: React.FC = () => {
   if (!info || (loading && !info.password_protected)) {
     return (
       <Frame>
-        <p role="status" className="flex items-center justify-center gap-3 py-16 text-gray-300">
-          <Loader2 size={20} className="animate-spin" /> Opening
+        <p role="status" className="flex items-center justify-center gap-3 py-16 text-body text-dim">
+          <Loader2 size={20} className="animate-spin text-acc" /> Opening
         </p>
       </Frame>
     );
@@ -112,12 +113,12 @@ const ShareAccess: React.FC = () => {
           className={`${cardClass} p-6 space-y-5`}
         >
           <div>
-            {needsPassword ? <Lock size={28} className="mb-4 text-primary-300" /> : <Shield size={28} className="mb-4 text-primary-300" />}
-            <h1 className="text-lg font-bold text-white">{needsPassword ? "This link has a password" : "Someone shared this with you"}</h1>
-            {needsPassword && <p className="mt-2 text-gray-300">Ask the sender for it.</p>}
+            {needsPassword ? <Lock size={24} className="mb-4 text-acc" /> : <Shield size={24} className="mb-4 text-acc" />}
+            <h1 className="text-window-title text-ink">{needsPassword ? "This link has a password" : "Someone shared this with you"}</h1>
+            {needsPassword && <p className="mt-2 text-body text-dim">Ask the sender for it.</p>}
           </div>
           {isLastView(info) && (
-            <p className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
+            <p className="p-4 rounded-control bg-fixbg text-fix text-label">
               You can open it only once. It is gone when you reload or close the page.
             </p>
           )}
@@ -144,10 +145,10 @@ const ShareAccess: React.FC = () => {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </IconButton>
               </div>
-              {passwordError && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs text-red-400">{passwordError}</p>}
+              {passwordError && <p id={`${id}-error`} role="alert" className="mt-1.5 text-label text-fix">{passwordError}</p>}
             </div>
           )}
-          <Button variant="primary" busy={loading} className="w-full"
+          <Button variant="primary" large busy={loading} className="w-full"
             type="submit"
             disabled={(needsPassword && !password)}>
             Open
@@ -166,13 +167,13 @@ const ShareAccess: React.FC = () => {
   return (
     <Frame wide>
       <div className="mb-6">
-        <h1 className="text-xl md:text-2xl font-bold text-white [overflow-wrap:anywhere]">{data.name}</h1>
-        <p className="mt-1 text-gray-400">
+        <h1 className="text-title text-ink [overflow-wrap:anywhere]">{data.name}</h1>
+        <p className="mt-1 text-body text-dim">
           {isVault ? `Shared vault, ${items.length} ${items.length === 1 ? "item" : "items"}` : `Shared ${typeInText(data.type)}`}
           {ends && `. The link works until ${ends}.`}
         </p>
         {(info.one_time_access || (info.max_views !== null && info.view_count >= info.max_views)) && (
-          <p className="mt-4 p-4 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
+          <p className="mt-4 p-4 rounded-control bg-fixbg text-fix text-label">
             Save what you need now. This link does not open again.
           </p>
         )}
@@ -182,21 +183,21 @@ const ShareAccess: React.FC = () => {
         <div className={`${cardClass} p-5 md:p-6`}><ItemView item={asItem(data, 0)} isShared /></div>
       ) : (
         <div className="space-y-3">
-          {data.notes && <p className="mb-5 text-gray-200 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.notes}</p>}
+          {data.notes && <p className="mb-5 text-body text-ink whitespace-pre-wrap [overflow-wrap:anywhere]">{data.notes}</p>}
           {items.length === 0 && (
-            <p className={`${cardClass} p-5 text-gray-300`}>This link has no items. Ask the sender for a new one.</p>
+            <p className={`${cardClass} p-5 text-body text-dim`}>This link has no items. Ask the sender for a new one.</p>
           )}
           {items.map((item, index) => (
             <details key={index} className={`${cardClass} group`}>
-              <summary className="min-h-[64px] px-4 py-3 flex items-center gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-2xl">
+              <summary className="min-h-[64px] px-4 py-3 flex items-center gap-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-card">
                 <ItemTypeIcon type={item.type} />
                 <span className="flex-1 min-w-0">
-                  <span className="block font-medium text-white [overflow-wrap:anywhere]">{item.name}</span>
-                  <span className="block text-xs text-gray-400">{typeLabel(item.type)}</span>
+                  <span className="block text-body-strong text-ink [overflow-wrap:anywhere]">{item.name}</span>
+                  <span className="block text-label text-dim">{typeLabel(item.type)}</span>
                 </span>
-                <ChevronDown size={18} className="text-gray-400 transition-transform group-open:rotate-180" />
+                <ChevronDown size={18} className="text-dim transition-transform group-open:rotate-180" />
               </summary>
-              <div className="p-4 md:p-6 border-t border-gray-800"><ItemView item={asItem(item, index)} isShared /></div>
+              <div className="p-4 md:p-6 border-t border-divider"><ItemView item={asItem(item, index)} isShared /></div>
             </details>
           ))}
         </div>

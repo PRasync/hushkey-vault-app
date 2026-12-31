@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { Lock } from "lucide-react";
-import { StepHeader } from "./AuthCard";
-import { PinPad } from "./PinPad";
+import { StepHeader, linkClass } from "./AuthCard";
+import { PinBoxes } from "./PinBoxes";
+
+const PIN_LENGTH = 6;
 
 /** 111111, 123456 and 987654 are the first ones people try */
 const isWeakPin = (pin: string) => {
@@ -40,22 +42,38 @@ export const SetPin: React.FC<{ onDone: (pin: string) => Promise<void> }> = ({ o
     }
   };
 
+  const handleChange = (next: string) => {
+    if (busy) return;
+    setPin(next);
+    if (next) setError("");
+    if (next.length === PIN_LENGTH) {
+      setTimeout(() => void complete(next), 100);
+    }
+  };
+
   return (
     <div className="flex flex-col items-center gap-4">
-      <StepHeader icon={<Lock size={28} />} title={first ? "Confirm your PIN" : "Set a PIN for this device"}>
+      <StepHeader icon={<Lock size={24} />} title={first ? "Confirm your PIN" : "Choose a new PIN"}>
         {first
           ? "Enter the same 6 digits again"
-          : "It opens the vault on this device only. New devices ask for your passphrase."}
+          : "6 digits, for this device only. New devices ask for your passphrase."}
       </StepHeader>
-      <p role="alert" className="text-red-400 min-h-5 text-center">{error}</p>
-      <PinPad
-        pin={pin}
-        onChange={(next) => { setPin(next); if (next) setError(""); }}
-        onComplete={complete}
-        busy={busy}
+      <PinBoxes
+        length={PIN_LENGTH}
+        value={pin}
+        onChange={handleChange}
+        label={first ? "Confirm your PIN" : "Choose a new PIN"}
+        disabled={busy}
+        error={!!error}
+        autoFocus
       />
+      <div className="flex items-center gap-2" aria-hidden="true">
+        <span className={`h-1.5 w-6 rounded-full transition-colors ${!first ? "bg-lamp" : "bg-acc"}`} />
+        <span className={`h-1.5 w-6 rounded-full transition-colors ${first ? "bg-lamp" : "bg-line"}`} />
+      </div>
+      <p role="alert" className="text-label text-fix min-h-5 text-center">{error}</p>
       {first && !busy && (
-        <button className="tap text-gray-300 hover:text-white" onClick={() => startAgain("")}>
+        <button type="button" className={linkClass} onClick={() => startAgain("")}>
           Choose another PIN
         </button>
       )}

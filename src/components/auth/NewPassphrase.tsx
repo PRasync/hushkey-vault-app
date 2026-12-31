@@ -49,7 +49,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <StepHeader icon={<KeyRound size={28} />} title="Create a passphrase">
+      <StepHeader icon={<KeyRound size={24} />} title="Create a passphrase">
         {children ??
           "You type it once on each new device. Capital letters do not matter. Do not use the password you sign in with."}
       </StepHeader>
@@ -57,9 +57,9 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         <Sparkles size={16} /> {suggested ? "Suggest another" : "Suggest a strong one"}
       </Button>
       {suggested && suggested === passphrase && (
-        <div className="bg-gray-950 border border-gray-700 rounded-lg p-4 text-center">
-          <p data-testid="suggested" className="text-lg text-white select-all">{suggested}</p>
-          <p className="text-amber-300 mt-2">
+        <div className="bg-well border border-line rounded-control p-4 text-center shadow-well">
+          <p data-testid="suggested" className="text-value font-medium text-ink select-all">{suggested}</p>
+          <p className="text-label text-dim mt-2">
             Write these words down on paper before you go on.
           </p>
         </div>
@@ -77,7 +77,7 @@ export const NewPassphrase: React.FC<NewPassphraseProps> = ({
         wordHelp={!!suggested}
         disabled={busy}
       />
-      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      {error && <p role="alert" className="text-label text-fix text-center">{error}</p>}
       <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!passphrase || !again}>
         {button}
       </Button>

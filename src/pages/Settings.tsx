@@ -44,12 +44,14 @@ const Dropdown: React.FC<{
   </select>
 );
 
-const ACCENT_NAMES: Record<AccentColor, string> = {
-  violet: "Violet", blue: "Blue", emerald: "Green", rose: "Rose", amber: "Amber", cyan: "Cyan",
-};
-const ACCENT_DOTS: Record<AccentColor, string> = {
-  violet: "bg-violet-500", blue: "bg-blue-500", emerald: "bg-emerald-500", rose: "bg-rose-500", amber: "bg-amber-500", cyan: "bg-cyan-500",
-};
+const ACCENT_SWATCHES: [color: AccentColor, name: string, dot: string][] = [
+  ["violet", "Harbour", "var(--swatch-default)"],
+  ["lilac", "Violet", "var(--accent-violet)"],
+  ["emerald", "Green", "var(--accent-green)"],
+  ["rose", "Rose", "var(--accent-rose)"],
+  ["amber", "Amber", "var(--accent-amber)"],
+  ["cyan", "Cyan", "var(--accent-cyan)"],
+];
 
 const Settings: React.FC = () => {
   const navigate = useNavigate();
@@ -187,25 +189,27 @@ const Settings: React.FC = () => {
             onChange={(on) => change("group_items_by_category", on, { groupItemsByCategory: on })}
           />
         </SettingRow>
-        <div className="px-4 py-4">
-          <p id="accent" className="flex items-center gap-4 font-medium text-white">
-            <Palette size={20} className="text-gray-300" /> Colour
+        <div className="px-[17px] py-3.5">
+          <p id="accent" className="flex items-center gap-[13px] text-body-strong text-ink">
+            <span className="hk-ibox"><Palette size={18} /></span>
+            Colour
           </p>
-          <div role="group" aria-labelledby="accent" className="mt-3 sm:pl-9 flex flex-wrap gap-4">
-            {(Object.keys(ACCENT_NAMES) as AccentColor[]).map((color) => {
-              const chosen = settings.accentColor === color;
+          <div role="group" aria-labelledby="accent" className="hk-swatches mt-3 sm:pl-[47px]">
+            {ACCENT_SWATCHES.map(([color, label, dot]) => {
+              const active = settings.accentColor === "blue" ? "violet" : settings.accentColor;
+              const chosen = active === color;
               return (
                 <button
                   key={color}
-                  aria-label={ACCENT_NAMES[color]}
+                  type="button"
+                  aria-label={label}
                   aria-pressed={chosen}
-                  title={ACCENT_NAMES[color]}
+                  title={label}
+                  style={{ "--k": dot } as React.CSSProperties}
                   onClick={() => change("accent_color", color, { accentColor: color })}
-                  className={`tap w-9 h-9 rounded-full flex items-center justify-center ${ACCENT_DOTS[color]} ${
-                    chosen ? "ring-2 ring-white ring-offset-2 ring-offset-gray-900" : ""
-                  }`}
+                  className="tap"
                 >
-                  {chosen && <Check size={18} className="text-gray-950" />}
+                  {chosen && <Check size={15} strokeWidth={2.6} />}
                 </button>
               );
             })}

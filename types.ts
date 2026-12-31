@@ -223,6 +223,7 @@ export interface LogEntry {
 export type AccentColor =
   | "violet"
   | "blue"
+  | "lilac"
   | "emerald"
   | "rose"
   | "amber"

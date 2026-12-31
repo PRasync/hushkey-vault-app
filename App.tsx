@@ -60,15 +60,26 @@ const ImportData = React.lazy(() => import("./src/pages/ImportData"));
 
 // --- Accent colours ---
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
-// The Tailwind colours. White text sits on 600 and 700: emerald, amber and cyan
-// are too light for that, so from 600 on they use the next darker step.
+// The Tailwind colours for pages that still use primary-*. White text sits on 600 and 700:
+// emerald, amber and cyan are too light for that, so from 600 on they use the next darker step.
+const VIOLET_SHADES = "f5f3ff ede9fe ddd6fe c4b5fd a78bfa 8b5cf6 7c3aed 6d28d9 5b21b6 4c1d95";
 const ACCENTS: Record<AccentColor, string> = {
-  violet: "f5f3ff ede9fe ddd6fe c4b5fd a78bfa 8b5cf6 7c3aed 6d28d9 5b21b6 4c1d95",
+  violet: VIOLET_SHADES,
+  lilac: VIOLET_SHADES,
   blue: "eff6ff dbeafe bfdbfe 93c5fd 60a5fa 3b82f6 2563eb 1d4ed8 1e40af 1e3a8a",
   emerald: "ecfdf5 d1fae5 a7f3d0 6ee7b7 34d399 10b981 047857 065f46 064e3b 022c22",
   rose: "fff1f2 ffe4e6 fecdd3 fda4af fb7185 f43f5e e11d48 be123c 9f1239 881337",
   amber: "fffbeb fef3c7 fde68a fcd34d fbbf24 f59e0b b45309 92400e 78350f 451a03",
   cyan: "ecfeff cffafe a5f3fc 67e8f9 22d3ee 06b6d4 0e7490 155e75 164e63 083344",
+};
+
+// Stored "violet" (the default in storage/db) and old "blue" use the theme's harbour and lamp gold.
+const ACCENT_TOKENS: Partial<Record<AccentColor, string>> = {
+  lilac: "var(--accent-violet)",
+  emerald: "var(--accent-green)",
+  rose: "var(--accent-rose)",
+  amber: "var(--accent-amber)",
+  cyan: "var(--accent-cyan)",
 };
 
 /** "7c3aed" -> "124 58 237" */
@@ -197,8 +208,19 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Apply Accent Color Effect
   useEffect(() => {
-    const palette = ACCENTS[settings.accentColor] || ACCENTS.violet;
     const root = document.documentElement;
+    const isLight = root.dataset.theme === "light";
+    const token = ACCENT_TOKENS[settings.accentColor];
+    if (token) {
+      root.style.setProperty("--acc", token);
+      if (isLight) root.style.removeProperty("--onacc");
+      else root.style.setProperty("--onacc", "color-mix(in srgb, var(--acc) 15%, black)");
+    } else {
+      root.style.removeProperty("--acc");
+      root.style.removeProperty("--onacc");
+    }
+    const defaultPalette = isLight ? ACCENTS.blue : ACCENTS.amber;
+    const palette = token ? (ACCENTS[settings.accentColor] || defaultPalette) : defaultPalette;
     palette.split(" ").forEach((hex, i) => {
       root.style.setProperty(`--color-primary-${SHADES[i]}`, channels(hex));
     });

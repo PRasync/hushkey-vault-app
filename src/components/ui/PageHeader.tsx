@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
-const className = "tap h-9 inline-flex items-center gap-2 text-gray-300 hover:text-white";
+const className = "tap h-9 inline-flex items-center gap-2 text-button text-dim hover:text-ink transition-colors";
 
 /** The way back, at the top of a page: `to` a page, or with `onClick` */
 export const BackLink: React.FC<{ to?: string; onClick?: () => void; children: React.ReactNode }> = ({ to, onClick, children }) => {
@@ -16,6 +16,6 @@ export const BackLink: React.FC<{ to?: string; onClick?: () => void; children: R
 export const PageHeader: React.FC<{ title: string; backTo: string; backLabel: string }> = ({ title, backTo, backLabel }) => (
   <div>
     <BackLink to={backTo}>{backLabel}</BackLink>
-    <h1 className="mt-1 text-xl md:text-2xl font-bold text-white">{title}</h1>
+    <h1 className="mt-1 text-title text-ink">{title}</h1>
   </div>
 );

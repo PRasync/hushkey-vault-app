@@ -29,7 +29,7 @@ const open: HTMLElement[] = [];
  * The element with `data-autofocus` gets the focus.
  */
 export const Dialog: React.FC<DialogProps> = ({
-  label, onClose, closeOnBackdrop = true, top = false, side = false, className = "max-w-md", children,
+  label, onClose, closeOnBackdrop = true, top = false, side = false, className = "max-w-[var(--size-window)]", children,
 }) => {
   const panel = useRef<HTMLDivElement>(null);
   // Read this while drawing: afterwards an autoFocus field already has the focus
@@ -73,10 +73,10 @@ export const Dialog: React.FC<DialogProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[60] flex bg-black/75 animate-fade ${
+      className={`fixed inset-0 z-[60] flex bg-scrim animate-fade ${
         side ? "justify-end"
         : top ? "justify-center p-4 items-start pt-[calc(1rem+env(safe-area-inset-top))] md:pt-24"
-        : "justify-center p-4 items-center"
+        : "justify-center items-end sm:items-center sm:p-4"
       }`}
       // React sends events of a portal to its parents: a click here is not a click there
       onClick={(event) => event.stopPropagation()}
@@ -90,10 +90,12 @@ export const Dialog: React.FC<DialogProps> = ({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className={`relative flex flex-col w-full bg-gray-900 border-gray-800 shadow-2xl outline-none ${
+        className={`relative flex flex-col w-full bg-panel text-ink shadow-window outline-none ${
           side
-            ? "h-full sm:max-w-md sm:border-l pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-slide-in"
-            : `max-h-[90dvh] overflow-hidden border rounded-2xl animate-fade-in ${className}`
+            ? "h-full sm:max-w-md sm:border-l border-divider pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-slide-in"
+            : top
+              ? `max-h-[90dvh] overflow-hidden rounded-window animate-fade-in ${className}`
+              : `max-h-[90dvh] overflow-hidden max-sm:max-w-none rounded-t-window sm:rounded-window pb-[env(safe-area-inset-bottom)] sm:pb-0 animate-fade-in ${className}`
         }`}
       >
         {children}
@@ -111,11 +113,11 @@ export const DialogHeader: React.FC<{
   onClose: () => void;
   onBack?: () => void;
 }> = ({ title, text, onClose, onBack }) => (
-  <div className={`shrink-0 pr-3 py-2.5 border-b border-gray-800 flex items-center gap-2 ${onBack ? "pl-3" : "pl-5"}`}>
+  <div className={`shrink-0 pr-3.5 py-3.5 border-b border-divider flex items-center gap-2 ${onBack ? "pl-3.5" : "pl-6"}`}>
     {onBack && <IconButton label="Back" onClick={onBack}><ArrowLeft size={20} /></IconButton>}
     <div className="flex-1 min-w-0">
-      <h2 className="text-lg font-bold text-white">{title}</h2>
-      {text && <p className="text-xs text-gray-400 truncate">{text}</p>}
+      <h2 className="text-window-title text-ink">{title}</h2>
+      {text && <p className="mt-0.5 text-label text-dim truncate">{text}</p>}
     </div>
     <IconButton label="Close" onClick={onClose}><X size={20} /></IconButton>
   </div>

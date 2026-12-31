@@ -1,12 +1,19 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useData } from "../../../App";
 import { copySecret, useClipboard } from "../../stores/clipboard";
-import { IconButton } from "./IconButton";
 
-const RING = 2 * Math.PI * 14;
+const chipText = (name: string) => {
+  const what = name.split(" of ")[0];
+  if (/username/i.test(what)) return "Username";
+  if (/password/i.test(what)) return "Password";
+  if (/number/i.test(what)) return "Number";
+  if (/key/i.test(what)) return "Key";
+  if (/code/i.test(what)) return "Code";
+  return "Copy";
+};
 
-/** Copies a value, then shows how long it stays on the clipboard. The ring lies over the whole button, so its padding cannot push it aside. */
+/** Copies one value from a row and answers on the spot. Feedback shows when the clipboard clears. */
 export const CopyButton: React.FC<{
   /** Unique in the app, for example the item and the field */
   id: string;
@@ -14,38 +21,38 @@ export const CopyButton: React.FC<{
   name: string;
   value?: string;
   className?: string;
-}> = ({ id, name, value, className }) => {
+  children?: React.ReactNode;
+}> = ({ id, name, value, className = "", children }) => {
   const { settings } = useData();
-  const { copiedId, secondsLeft, clearAfter } = useClipboard();
+  const [done, setDone] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   if (!value) return null;
+  const label = `Copy ${name}`;
 
   return (
-    <IconButton
-      label={`Copy ${name}`}
-      className={`w-8 h-8 ${className ?? ""}`}
-      onClick={(event) => {
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={async (event) => {
         event.stopPropagation();
-        void copySecret(id, value, settings.clipboardClearSeconds);
+        await copySecret(id, value, settings.clipboardClearSeconds);
+        if (useClipboard.getState().copiedId !== id) return;
+        setDone(true);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setDone(false), 1300);
       }}
+      className={`tap hk-chip ${done ? "hk-chip-done" : ""} inline-flex items-center justify-center gap-1.5 h-[var(--size-control-small)] pl-2.5 pr-3 rounded-control text-label font-semibold whitespace-nowrap shrink-0 ${className}`}
     >
-      {copiedId !== id ? (
-        <Copy size={16} />
-      ) : !clearAfter ? (
-        <Check size={16} className="text-green-400" />
+      {done ? (
+        <Check size={14} className="shrink-0" />
       ) : (
-        <span className="absolute inset-0.5 flex items-center justify-center" aria-hidden="true">
-          <svg className="absolute inset-0 w-full h-full -rotate-90" viewBox="0 0 32 32">
-            <circle cx="16" cy="16" r="14" fill="none" strokeWidth="2" className="stroke-gray-700" />
-            <circle
-              cx="16" cy="16" r="14" fill="none" strokeWidth="2" strokeLinecap="round"
-              strokeDasharray={RING}
-              strokeDashoffset={RING * (1 - secondsLeft / clearAfter)}
-              className="stroke-green-500 transition-[stroke-dashoffset] duration-1000 ease-linear"
-            />
-          </svg>
-          <span className="relative text-xs leading-none font-bold text-green-400 tabular-nums">{secondsLeft}</span>
-        </span>
+        <Copy size={14} className="shrink-0 text-acc" />
       )}
-    </IconButton>
+      <span>{done ? "Copied" : (children ?? chipText(name))}</span>
+    </button>
   );
 };

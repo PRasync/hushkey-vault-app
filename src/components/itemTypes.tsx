@@ -1,30 +1,34 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import {
-  ChevronDown, CreditCard, Database, FileText, Globe, IdCard, Landmark, Server, StickyNote, Terminal, User, Wifi,
+  CreditCard, Database, FileText, Globe, IdCard, Landmark, Server, StickyNote, Terminal, User, Wifi,
 } from "lucide-react";
 import { ItemType } from "../../types";
-import { Dialog, DialogHeader } from "./ui/Dialog";
-import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
+import { X } from "lucide-react";
 
-/** Every kind of item: its name, icon and colour */
+/** Every kind of item: its name, icon and Lighthouse token colour */
 export const ITEM_TYPES = [
-  { type: ItemType.LOGIN, label: "Login", icon: Globe, color: "text-blue-400", bg: "bg-blue-400/10", bar: "bg-blue-400" },
-  { type: ItemType.CARD, label: "Card", icon: CreditCard, color: "text-green-400", bg: "bg-green-400/10", bar: "bg-green-400" },
-  { type: ItemType.NOTE, label: "Secure note", icon: StickyNote, color: "text-yellow-400", bg: "bg-yellow-400/10", bar: "bg-yellow-400" },
-  { type: ItemType.IDENTITY, label: "Identity", icon: User, color: "text-pink-400", bg: "bg-pink-400/10", bar: "bg-pink-400" },
-  { type: ItemType.WIFI, label: "Wi-Fi", icon: Wifi, color: "text-purple-400", bg: "bg-purple-400/10", bar: "bg-purple-400" },
-  { type: ItemType.BANK, label: "Bank account", icon: Landmark, color: "text-emerald-400", bg: "bg-emerald-400/10", bar: "bg-emerald-400" },
-  { type: ItemType.DATABASE, label: "Database", icon: Database, color: "text-cyan-400", bg: "bg-cyan-400/10", bar: "bg-cyan-400" },
-  { type: ItemType.SERVER, label: "Server", icon: Server, color: "text-indigo-400", bg: "bg-indigo-400/10", bar: "bg-indigo-400" },
-  { type: ItemType.SSH_KEY, label: "SSH key", icon: Terminal, color: "text-slate-400", bg: "bg-slate-400/10", bar: "bg-slate-400" },
-  { type: ItemType.ID_CARD, label: "ID card", icon: IdCard, color: "text-teal-400", bg: "bg-teal-400/10", bar: "bg-teal-400" },
-  { type: ItemType.FILE, label: "Files", icon: FileText, color: "text-rose-400", bg: "bg-rose-400/10", bar: "bg-rose-400" },
+  { type: ItemType.LOGIN, label: "Login", icon: Globe, token: "var(--type-login)", color: "text-type-login", bar: "bg-type-login" },
+  { type: ItemType.CARD, label: "Card", icon: CreditCard, token: "var(--type-card)", color: "text-type-card", bar: "bg-type-card" },
+  { type: ItemType.NOTE, label: "Secure note", icon: StickyNote, token: "var(--type-note)", color: "text-type-note", bar: "bg-type-note" },
+  { type: ItemType.WIFI, label: "Wi-Fi", icon: Wifi, token: "var(--type-wifi)", color: "text-type-wifi", bar: "bg-type-wifi" },
+  { type: ItemType.IDENTITY, label: "Identity", icon: User, token: "var(--type-identity)", color: "text-type-identity", bar: "bg-type-identity" },
+  { type: ItemType.BANK, label: "Bank account", icon: Landmark, token: "var(--type-bank)", color: "text-type-bank", bar: "bg-type-bank" },
+  { type: ItemType.DATABASE, label: "Database", icon: Database, token: "var(--type-database)", color: "text-type-database", bar: "bg-type-database" },
+  { type: ItemType.SERVER, label: "Server", icon: Server, token: "var(--type-server)", color: "text-type-server", bar: "bg-type-server" },
+  { type: ItemType.SSH_KEY, label: "SSH key", icon: Terminal, token: "var(--type-ssh)", color: "text-type-ssh", bar: "bg-type-ssh" },
+  { type: ItemType.ID_CARD, label: "ID card", icon: IdCard, token: "var(--type-idcard)", color: "text-type-idcard", bar: "bg-type-idcard" },
+  { type: ItemType.FILE, label: "Files", icon: FileText, token: "var(--type-files)", color: "text-type-files", bar: "bg-type-files" },
 ];
 
 const find = (type?: string) => ITEM_TYPES.find((option) => option.type === type);
 
+/** The token colour for a Tile or TypeCard */
+export const typeColor = (type?: string) => find(type)?.token ?? "var(--acc)";
+
 /** The full colour, for charts */
-export const typeBar = (type?: string) => find(type)?.bar ?? "bg-gray-400";
+export const typeBar = (type?: string) => find(type)?.bar ?? "bg-dim";
 
 /** "SSH key" for SSH_KEY */
 export const typeLabel = (type?: string) => find(type)?.label ?? "Item";
@@ -33,63 +37,50 @@ export const typeLabel = (type?: string) => find(type)?.label ?? "Item";
 export const typeInText = (type?: string) =>
   typeLabel(type).replace(/^[A-Z](?=[a-z]+( |$))/, (letter) => letter.toLowerCase());
 
-export const ItemTypeIcon: React.FC<{ type?: string; size?: number }> = ({ type, size = 20 }) => {
-  const { icon: Icon, color } = find(type) ?? { icon: FileText, color: "text-gray-400" };
-  return <Icon size={size} className={color} />;
+export const ItemTypeIcon: React.FC<{ type?: string; size?: number; className?: string }> = ({
+  type, size = 18, className,
+}) => {
+  const { icon: Icon } = find(type) ?? { icon: FileText };
+  return <Icon size={size} className={className} />;
 };
 
-const MAIN: ItemType[] = [ItemType.LOGIN, ItemType.CARD, ItemType.NOTE, ItemType.WIFI];
+/** Chooses what to save. Tips slightly under the pointer. */
+export const TypeCard: React.FC<{
+  name: string;
+  icon: React.ElementType;
+  color: string;
+  onClick: () => void;
+}> = ({ name, icon: Icon, color, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="hk-type"
+    style={{ "--c": color } as React.CSSProperties}
+  >
+    <Icon className="hk-type-wm" aria-hidden="true" />
+    <Icon size={23} className="relative" aria-hidden="true" />
+    <span className="relative">{name}</span>
+  </button>
+);
 
-/** The first step of a new item: the common ones, then the rest */
+/** The first step of a new item: all eleven types under one question */
 export const ItemTypePicker: React.FC<{
   onClose: () => void;
   onSelect: (type: ItemType) => void;
-}> = ({ onClose, onSelect }) => {
-  const [showAll, setShowAll] = useState(false);
-  const others = useRef<HTMLUListElement>(null);
-
-  // The keyboard goes on in the list that just opened
-  useEffect(() => {
-    if (showAll) others.current?.querySelector("button")?.focus();
-  }, [showAll]);
-
-  return (
-    <Dialog label="New item" onClose={onClose}>
-      <DialogHeader title="New item" onClose={onClose} />
-      <div className="p-4 overflow-y-auto">
-        <ul className="grid grid-cols-2 gap-3">
-          {ITEM_TYPES.filter(({ type }) => MAIN.includes(type)).map(({ type, label, icon: Icon, color, bg }) => (
-            <li key={type}>
-              <button
-                onClick={() => onSelect(type)}
-                className="w-full p-4 flex flex-col items-start gap-3 text-left font-medium text-white bg-gray-800/60 hover:bg-gray-800 border border-gray-800 hover:border-gray-600 rounded-xl transition-colors"
-              >
-                <span className={`p-2 rounded-lg ${bg} ${color}`}><Icon size={20} /></span> {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {!showAll ? (
-          <Button variant="ghost" className="mt-3 w-full"
-            aria-expanded={false}
-            onClick={() => setShowAll(true)}>
-            More <ChevronDown size={16} />
-          </Button>
-        ) : (
-          <ul ref={others} className="mt-3 grid sm:grid-cols-2 gap-1">
-            {ITEM_TYPES.filter(({ type }) => !MAIN.includes(type)).map(({ type, label, icon: Icon, color }) => (
-              <li key={type}>
-                <button
-                  onClick={() => onSelect(type)}
-                  className="w-full min-h-[44px] px-3 flex items-center gap-3 text-left text-gray-100 hover:bg-gray-800 rounded-lg transition-colors"
-                >
-                  <Icon size={18} className={color} /> {label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </Dialog>
-  );
-};
+}> = ({ onClose, onSelect }) => (
+  <Dialog label="New item" onClose={onClose} className="max-w-[780px]">
+    <div className="relative px-6 pt-7 pb-6 overflow-y-auto">
+      <IconButton label="Close" onClick={onClose} className="absolute top-3.5 right-3.5">
+        <X size={20} />
+      </IconButton>
+      <h2 className="text-center text-window-title sm:text-title text-ink mb-6 px-8">What do you want to keep safe?</h2>
+      <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {ITEM_TYPES.map(({ type, label, icon, token }) => (
+          <li key={type}>
+            <TypeCard name={label} icon={icon} color={token} onClick={() => onSelect(type)} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </Dialog>
+);

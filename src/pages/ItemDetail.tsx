@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Archive, ArchiveRestore, Clock, Edit2, Files, FolderInput, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Edit2, File, Files, FolderInput, Paperclip, Plus, Share2, Trash2 } from "lucide-react";
 import AttachmentsService from "../services/attachmentsService";
 import SyncService from "../services/syncService";
 import { useAttachments } from "../hooks/useAttachments";
@@ -16,16 +16,19 @@ import { FileAttachments } from "../components/FileAttachments";
 import { FieldError, errorProps, ItemForm } from "../components/item/ItemForm";
 import { ItemView } from "../components/item/ItemView";
 import { fieldId, findErrors } from "../components/item/fields";
-import { ItemTypeIcon, typeInText, typeLabel } from "../components/itemTypes";
+import { ItemTypeIcon, typeColor, typeInText, typeLabel } from "../components/itemTypes";
 import MoveToVaultModal from "../components/MoveToVaultModal";
 import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
+import { Button } from "../components/ui/Button";
+import { FieldGroup, NameField } from "../components/ui/FieldGroup";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
-import { Skeleton } from "../components/ui/Skeleton";
-import { Button } from "../components/ui/Button";
+import { Notice } from "../components/ui/Notice";
 import { BackLink } from "../components/ui/PageHeader";
-import { cardClass, inputClass, labelClass } from "../components/ui/styles";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tile } from "../components/ui/Tile";
+import { cardClass } from "../components/ui/styles";
 
 const DAY = 24 * 60 * 60 * 1000;
 const panelClass = `${cardClass} p-5 md:p-6`;
@@ -36,7 +39,7 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const copyOf = ({ id: _id, lastUpdated: _changed, archivedAt: _archived, deletedAt: _deleted, ...rest }: Item): Partial<Item> =>
   clone({ ...rest, name: `${rest.name} (copy)` });
 
-/** "Change this password: it is 95 days old" when the chosen time is over, or almost */
+/** "Change this password in 3 days." when the chosen time is over, or almost */
 function passwordReminder({ data, lastUpdated }: Partial<Item>): string | null {
   const interval = data?.passwordExpiryInterval;
   const since = data?.passwordLastModified || lastUpdated;
@@ -62,22 +65,33 @@ const NewFiles: React.FC<{ files: File[]; onChange: (files: File[]) => void }> =
   };
 
   return (
-    <div>
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-bold text-white">Attachments</h2>
+        <h2 className="text-body-strong text-ink">Attachments</h2>
         <IconButton label="Add files" onClick={() => input.current?.click()}><Plus size={20} /></IconButton>
       </div>
-      <input ref={input} type="file" multiple className="hidden"
-        onChange={(event) => { add(event.target.files); event.target.value = ""; }} />
-      {files.length === 0 ? (
-        <p className="mt-1 text-xs text-gray-400">No files</p>
-      ) : (
-        <ul className="mt-2 space-y-2">
+      <input
+        ref={input}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          add(event.target.files);
+          event.target.value = "";
+        }}
+      />
+      <button type="button" onClick={() => input.current?.click()} className="hk-drop">
+        <File size={26} className="text-acc" />
+        <b>Choose files</b>
+        <span className="text-label">Encrypted before upload</span>
+      </button>
+      {files.length > 0 && (
+        <ul className="space-y-2">
           {files.map((file, index) => (
-            <li key={index} className="flex items-center gap-3 pl-3 pr-1 py-1 bg-gray-800 rounded-xl">
-              <Paperclip size={16} className="text-gray-400 shrink-0" />
-              <span className="flex-1 min-w-0 truncate text-white">{file.name}</span>
-              <IconButton label={`Remove ${file.name}`} className="hover:bg-gray-700" onClick={() => onChange(files.filter((_, i) => i !== index))}>
+            <li key={index} className="flex items-center gap-3 pl-3 pr-1 py-1.5 bg-soft rounded-control">
+              <Paperclip size={16} className="text-dim shrink-0" />
+              <span className="flex-1 min-w-0 truncate text-body text-ink">{file.name}</span>
+              <IconButton label={`Remove ${file.name}`} onClick={() => onChange(files.filter((_, i) => i !== index))}>
                 <Trash2 size={16} />
               </IconButton>
             </li>
@@ -281,10 +295,12 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     navigate(`/items/new?type=${item.type}&copy=${itemId}`);
 
   const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
-  const icon = (
-    <span className="w-12 h-12 rounded-xl bg-gray-800 flex items-center justify-center overflow-hidden p-2 shrink-0">
-      <SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={24} />} />
-    </span>
+  const tile = (
+    <Tile
+      size="large"
+      color={typeColor(item.type)}
+      icon={<SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={29} />} />}
+    />
   );
   const vault = vaults.find(({ id }) => id === item.vaultId);
   const category = categories.find(({ id }) => id === item.categoryId);
@@ -308,8 +324,8 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     return (
       <form onSubmit={save} noValidate autoComplete="off" className="max-w-5xl mx-auto">
         {/* Stays in view, so that Save is always one tap away */}
-        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-0 z-10 -mx-[18px] px-[18px] md:-mx-1 md:px-1 -mt-4 md:-mt-6 py-3 mb-2 flex items-center gap-2 bg-panel">
-          <h1 className="mr-auto text-lg font-bold text-white truncate">
+        <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-0 z-10 -mx-[18px] px-[18px] md:-mx-1 md:px-1 -mt-4 md:-mt-6 py-3 mb-4 flex items-center gap-2 bg-panel">
+          <h1 className="mr-auto text-window-title text-ink truncate">
             {isNew ? `New ${typeInText(item.type)}` : "Edit"}
           </h1>
           <Button variant="ghost" onClick={cancel} disabled={isSaving}>
@@ -323,73 +339,76 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
         <p role="alert" className="sr-only">
           {Object.keys(errors).length > 0 && `Not saved. ${Object.values(errors).join(". ")}`}
         </p>
-        <div className="grid lg:grid-cols-3 gap-4 items-start">
-          <div className={`lg:col-span-2 space-y-5 ${panelClass}`}>
-            <div>
-              <label htmlFor={fieldId("name")} className={labelClass}>Name</label>
-              <div className="flex items-center gap-3">
-                {icon}
-                <input
+
+        <div className="grid lg:grid-cols-3 gap-5 items-start">
+          <div className="lg:col-span-2 space-y-5">
+            <div className="flex items-center gap-4">
+              {tile}
+              <div className="flex-1 min-w-0">
+                <NameField
                   {...errorProps(fieldId("name"), errors.name)}
                   value={item.name ?? ""}
                   onChange={(event) => change({ name: event.target.value }, "name")}
-                  placeholder={item.type === ItemType.LOGIN ? "For example Netflix" : undefined}
-                  autoComplete="off"
+                  placeholder={item.type === ItemType.LOGIN ? "For example Netflix" : "Name it"}
                   autoFocus={isNew && window.matchMedia("(min-width: 768px)").matches}
-                  className={`${inputClass} text-lg font-medium`}
                 />
+                <FieldError id={fieldId("name")} text={errors.name} />
               </div>
-              <FieldError id={fieldId("name")} text={errors.name} />
             </div>
+
             <ItemForm item={item} errors={errors} onChange={changeData} />
+
             {item.type !== ItemType.NOTE && (
-              <div>
-                <label htmlFor={fieldId("notes")} className={labelClass}>Notes</label>
-                <textarea
-                  id={fieldId("notes")}
-                  rows={3}
-                  value={item.notes ?? ""}
-                  onChange={(event) => change({ notes: event.target.value }, "notes")}
-                  className={inputClass}
-                />
-              </div>
+              <FieldGroup>
+                <label htmlFor={fieldId("notes")} className="hk-field">
+                  <span>Notes</span>
+                  <textarea
+                    id={fieldId("notes")}
+                    rows={3}
+                    value={item.notes ?? ""}
+                    onChange={(event) => change({ notes: event.target.value }, "notes")}
+                    className="focus-visible:!shadow-none"
+                  />
+                </label>
+              </FieldGroup>
             )}
           </div>
+
           <div className="space-y-4">
-          <div className={panelClass}>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
-              <div>
-                <label htmlFor={fieldId("vaultId")} className={labelClass}>Vault</label>
+            <FieldGroup>
+              <label htmlFor={fieldId("vaultId")} className={`hk-field ${errors.vaultId ? "hk-field-bad" : ""}`}>
+                <span>Vault</span>
                 <select
                   {...errorProps(fieldId("vaultId"), errors.vaultId)}
                   value={item.vaultId ?? ""}
                   onChange={(event) => change({ vaultId: event.target.value }, "vaultId")}
-                  className={inputClass}
+                  className="focus-visible:!shadow-none"
                 >
                   {openVaults.length === 0 && <option value="">No vault yet</option>}
                   {openVaults.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                 </select>
                 {openVaults.length === 0
-                  ? <p className="mt-1.5 text-amber-300"><Link to="/vaults" className="underline">Make a vault</Link> first.</p>
+                  ? <p className="mt-1.5 text-label text-lamp"><Link to="/vaults" className="underline">Make a vault</Link> first.</p>
                   : <FieldError id={fieldId("vaultId")} text={errors.vaultId} />}
-              </div>
+              </label>
+
               {categories.length > 0 && (
-                <div>
-                  <label htmlFor={fieldId("categoryId")} className={labelClass}>Category</label>
+                <label htmlFor={fieldId("categoryId")} className="hk-field">
+                  <span>Category</span>
                   <select
                     id={fieldId("categoryId")}
                     value={item.categoryId ?? ""}
                     onChange={(event) => change({ categoryId: event.target.value }, "categoryId")}
-                    className={inputClass}
+                    className="focus-visible:!shadow-none"
                   >
                     <option value="">None</option>
                     {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
                   </select>
-                </div>
+                </label>
               )}
-            </div>
-          </div>
-          <div className={panelClass}>{files || <NewFiles files={newFiles} onChange={setNewFiles} />}</div>
+            </FieldGroup>
+
+            <div className={panelClass}>{files || <NewFiles files={newFiles} onChange={setNewFiles} />}</div>
           </div>
         </div>
       </form>
@@ -400,7 +419,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
 
   const reminder = passwordReminder(item);
   const facts: [string, React.ReactNode][] = [
-    ["Vault", vault && <Link to={`/items?vault=${vault.id}`} className="tap text-primary-300 hover:text-primary-200">{vault.name}</Link>],
+    ["Vault", vault && <Link to={`/items?vault=${vault.id}`} className="tap text-acc hover:underline">{vault.name}</Link>],
     ["Category", category && (
       <span className="inline-flex items-center gap-2">
         <span className={`w-2 h-2 rounded-full ${category.color}`} aria-hidden="true" /> {category.name}
@@ -415,10 +434,9 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
       <ShareModal isOpen={isSharing} onClose={() => setIsSharing(false)} item={item as Item} type="item" />
       <MoveToVaultModal isOpen={isMoving} onClose={() => setIsMoving(false)} onMove={move} currentVaultId={item.vaultId || ""} vaults={openVaults} />
 
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-2 mb-4">
         <span className="mr-auto"><BackLink onClick={goBack}>Back</BackLink></span>
-        <Button
-          onClick={() => setIsEditing(true)}>
+        <Button onClick={() => setIsEditing(true)}>
           <Edit2 size={16} /> Edit
         </Button>
         <Menu
@@ -436,29 +454,31 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
       </div>
 
       {item.archivedAt && (
-        <div className="mb-4 pl-4 pr-3 py-2.5 flex items-center gap-3 rounded-xl bg-gray-900 border border-gray-700 text-gray-200">
-          <Archive size={18} className="shrink-0 text-gray-300" />
-          <span className="flex-1">In the archive since {formatDate(item.archivedAt)}</span>
+        <div className={`${cardClass} mb-4 pl-4 pr-3 py-2.5 flex items-center gap-3 text-ink`}>
+          <Archive size={18} className="shrink-0 text-dim" />
+          <span className="flex-1 text-body">In the archive since {formatDate(item.archivedAt)}</span>
           <Button onClick={() => void putBack(item as Item)}>
             Put back
           </Button>
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-4 items-start">
-        <div className={`lg:col-span-2 ${panelClass}`}>
-          <div className="flex items-center gap-4 mb-6">
-            {icon}
+      <div className="grid lg:grid-cols-3 gap-5 items-start">
+        <div className="lg:col-span-2 space-y-5">
+          <div className="flex items-center gap-4">
+            {tile}
             <div className="min-w-0">
-              <h1 className="text-xl font-bold text-white break-words">{item.name}</h1>
-              <p className="text-xs text-gray-400">{typeLabel(item.type)}</p>
+              <h1 className="text-item-title text-ink break-words">{item.name}</h1>
+              <p className="mt-0.5 text-label text-dim">{typeLabel(item.type)}</p>
             </div>
           </div>
+
           {reminder && (
-            <p className="mb-6 p-4 flex items-center gap-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-200">
-              <Clock size={18} className="shrink-0" /> {reminder}
-            </p>
+            <Notice action="Edit password" onAction={() => setIsEditing(true)}>
+              {reminder}
+            </Notice>
           )}
+
           <ItemView item={item as Item} />
         </div>
 
@@ -466,8 +486,8 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
           <dl className={`space-y-3 ${panelClass}`}>
             {facts.map(([name, value]) => value && (
               <div key={name} className="flex items-baseline justify-between gap-4">
-                <dt className="text-xs text-gray-400">{name}</dt>
-                <dd className="text-right text-white break-words min-w-0">{value}</dd>
+                <dt className="text-label text-dim">{name}</dt>
+                <dd className="text-right text-body text-ink break-words min-w-0">{value}</dd>
               </div>
             ))}
           </dl>

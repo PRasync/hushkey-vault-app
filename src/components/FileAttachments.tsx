@@ -171,9 +171,9 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
   );
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="font-bold text-white">Attachments</h2>
+        <h2 className="text-body-strong text-ink">Attachments</h2>
         {isEditing && (
           <IconButton label="Add files" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
             <Plus size={20} />
@@ -189,59 +189,72 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
       />
 
       {error && (
-        <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400">
+        <div className="p-3 bg-fixbg rounded-control text-fix text-label font-semibold">
           {error}
         </div>
       )}
 
       {uploading && uploadProgress && (
-        <div className="p-4 bg-gray-800 rounded-lg">
+        <div className="p-4 bg-well rounded-control shadow-well">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-gray-300">Uploading</span>
-            <span className="text-xs text-gray-400">
+            <span className="text-body text-ink">Uploading</span>
+            <span className="text-label text-dim tabular-nums">
               {uploadProgress.percentage}%
             </span>
           </div>
-          <div className="w-full bg-gray-700 rounded-full h-2">
+          <div className="w-full bg-line rounded-full h-1.5 overflow-hidden">
             <div
-              className="bg-primary-500 h-2 rounded-full"
+              className="bg-acc h-full rounded-full transition-[width]"
               style={{ width: `${uploadProgress.percentage}%` }}
             />
           </div>
         </div>
       )}
 
+      {isEditing && (
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="hk-drop"
+        >
+          <File size={26} className="text-acc" />
+          <b>Choose files</b>
+          <span className="text-label">Encrypted before upload</span>
+        </button>
+      )}
+
       <div className="space-y-2">
         {visibleAttachments.map((file) => (
           <div
             key={file.id}
-            className="flex items-center justify-between p-3 bg-gray-800 rounded-lg hover:bg-gray-750 transition-colors"
+            className="flex items-center justify-between px-3 py-2.5 bg-soft hover:bg-hover rounded-control transition-colors"
           >
             <div className="flex items-center gap-3 flex-1 min-w-0">
-              <File className="w-5 h-5 text-gray-400 flex-shrink-0" />
+              <File className="w-5 h-5 text-dim flex-shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="text-gray-200 truncate">{file.name}</p>
-                <p className="text-xs text-gray-400">
+                <p className="text-body text-ink truncate">{file.name}</p>
+                <p className="text-label text-dim">
                   {(file.size / 1024).toFixed(1)} KB
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               {!isEditing &&
                 (file.mimeType.startsWith("image/") ||
                   file.mimeType === "application/pdf" ||
                   file.mimeType === "text/plain") && (
-                  <IconButton label={`View ${file.name}`} className="hover:bg-gray-700" onClick={() => handleView(file.id, file.mimeType)}>
-                  <Eye size={16} />
-                </IconButton>
+                  <IconButton label={`View ${file.name}`} onClick={() => handleView(file.id, file.mimeType)}>
+                    <Eye size={16} />
+                  </IconButton>
                 )}
               {!isEditing && (
-                <IconButton label={`Download ${file.name}`} className="hover:bg-gray-700" onClick={() => handleDownload(file.id, file.name)}>
+                <IconButton label={`Download ${file.name}`} onClick={() => handleDownload(file.id, file.name)}>
                   <Download size={16} />
                 </IconButton>
               )}
               {isEditing && (
-                <IconButton label={`Delete ${file.name}`} className="hover:bg-gray-700 !text-red-400" onClick={() => stageDelete(file.id)}>
+                <IconButton label={`Delete ${file.name}`} className="!text-fix" onClick={() => stageDelete(file.id)}>
                   <Trash2 size={16} />
                 </IconButton>
               )}
@@ -253,23 +266,23 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
         {isEditing && markedForDelete.map((file) => (
           <div
             key={file.id}
-            className="flex items-center justify-between p-3 bg-red-900/10 border border-red-900/20 rounded-lg opacity-60"
+            className="flex items-center justify-between px-3 py-2.5 bg-fixbg rounded-control opacity-80"
           >
             <div className="flex items-center gap-3 flex-1 min-w-0">
-              <File className="w-5 h-5 text-red-400 flex-shrink-0" />
+              <File className="w-5 h-5 text-fix flex-shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="text-red-300 truncate line-through">{file.name}</p>
-                <p className="text-xs text-red-300">Goes away when you save</p>
+                <p className="text-fix truncate line-through">{file.name}</p>
+                <p className="text-label text-fix">Goes away when you save</p>
               </div>
             </div>
-            <IconButton label={`Keep ${file.name}`} className="hover:bg-gray-700" onClick={() => unstageDelete(file.id)}>
-                  <Undo2 size={16} />
-                </IconButton>
+            <IconButton label={`Keep ${file.name}`} onClick={() => unstageDelete(file.id)}>
+              <Undo2 size={16} />
+            </IconButton>
           </div>
         ))}
 
         {attachments.length === 0 && !isEditing && (
-          <div className="text-center py-2 text-gray-400 text-xs">
+          <div className="text-center py-2 text-dim text-label">
             No files
           </div>
         )}
@@ -283,24 +296,24 @@ export const FileAttachments: React.FC<FileAttachmentsProps> = ({
               <img
                 src={viewingFile}
                 alt="Preview"
-                className="w-full h-auto max-h-[70vh] object-contain rounded-lg"
+                className="w-full h-auto max-h-[70vh] object-contain rounded-control"
               />
             ) : viewingMimeType === "text/plain" ? (
               <iframe
                 src={viewingFile}
-                className="w-full h-[70vh] rounded-lg bg-white"
+                className="w-full h-[70vh] rounded-control bg-white"
                 sandbox="allow-same-origin"
                 title="Preview"
               />
             ) : viewingMimeType === "application/pdf" ? (
               <iframe
                 src={viewingFile}
-                className="w-full h-[70vh] rounded-lg bg-white"
+                className="w-full h-[70vh] rounded-control bg-white"
                 sandbox="allow-same-origin"
                 title="Preview"
               />
             ) : (
-              <div className="flex items-center justify-center h-[70vh] text-gray-400">
+              <div className="flex items-center justify-center h-[70vh] text-dim">
                 <p>This file has no preview</p>
               </div>
             )}

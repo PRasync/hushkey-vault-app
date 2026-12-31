@@ -40,10 +40,10 @@ const DeviceSetup: React.FC = () => {
         <SetPin onDone={savePin} />
       ) : (
         <div className="flex flex-col gap-4">
-          <StepHeader icon={<Database size={28} />} title="Add sample items?">
+          <StepHeader icon={<Database size={24} />} title="Add sample items?">
             One vault with 3 examples, to look around.
           </StepHeader>
-          {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+          {error && <p role="alert" className="text-label text-fix text-center">{error}</p>}
           <Button variant="primary" large className="w-full" disabled={busy} onClick={finishDeviceSetup}>
             Start with an empty vault
           </Button>

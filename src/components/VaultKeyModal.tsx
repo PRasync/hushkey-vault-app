@@ -4,7 +4,7 @@ import { BiometricCancelledError, BiometricService } from "../services/biometric
 import { newRecoveryCode } from "../services/vaultKey";
 import { useAuthStore } from "../stores/auth";
 import { NewPassphrase } from "./auth/NewPassphrase";
-import { PinPad } from "./auth/PinPad";
+import { PinBoxes } from "./auth/PinBoxes";
 import { RecoveryCode } from "./auth/RecoveryCode";
 import { SetPin } from "./auth/SetPin";
 import { Dialog, DialogHeader } from "./ui/Dialog";
@@ -83,7 +83,7 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   if (!task) {
     content = auth.account === "legacy" ? (
       <div className="flex flex-col gap-4 p-6">
-        <p className="text-gray-300">
+        <p className="text-body text-dim">
           Your vault still depends on the PIN alone. Set a passphrase and a recovery code to
           protect it better. You can change your PIN after that.
         </p>
@@ -92,7 +92,7 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
         </Button>
       </div>
     ) : (
-      <div className="divide-y divide-gray-800">
+      <div className="divide-y divide-divider">
         <SettingRow icon={Lock} title="Change PIN" onOpen={() => start("pin")} />
         <SettingRow icon={KeyRound} title="Change passphrase" onOpen={() => start("passphrase")} />
         <SettingRow icon={LifeBuoy} title="New recovery code" text="The old one stops working" onOpen={() => start("code")} />
@@ -105,8 +105,21 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
   } else if (pin === null) {
     content = (
       <div className="p-6 flex flex-col items-center gap-4">
-        <p className="text-xs text-gray-400">Enter your current PIN</p>
-        <PinPad pin={entered} onChange={setEntered} onComplete={checkPin} busy={busy} />
+        <p className="text-label text-dim">Enter your current PIN</p>
+        <PinBoxes
+          length={6}
+          value={entered}
+          onChange={(next) => {
+            if (busy) return;
+            setEntered(next);
+            if (next) setMessage(null);
+            if (next.length === 6) setTimeout(() => void checkPin(next), 100);
+          }}
+          label="Current PIN"
+          disabled={busy}
+          error={!!(message && !message.ok)}
+          autoFocus
+        />
       </div>
     );
   } else {
@@ -148,7 +161,7 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
       <DialogHeader title={title} onClose={onClose} onBack={task ? back : undefined} />
       <div className="overflow-y-auto">
       {message && (
-        <p role="status" className={`mx-4 mt-4 p-3 rounded-lg ${message.ok ? "bg-emerald-900/40 text-emerald-200" : "bg-red-900/40 text-red-200"}`}>
+        <p role="status" className={`mx-4 mt-4 p-3 rounded-control text-label ${message.ok ? "bg-okbg text-ok" : "bg-fixbg text-fix"}`}>
           {message.text}
         </p>
       )}

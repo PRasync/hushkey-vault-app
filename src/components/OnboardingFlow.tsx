@@ -27,7 +27,7 @@ const OnboardingFlow: React.FC = () => {
           className="flex flex-col gap-6"
           onSubmit={(event) => { event.preventDefault(); setNamed(true); }}
         >
-          <StepHeader icon={<User size={28} />} title="What should we call you?">
+          <StepHeader icon={<User size={24} />} title="What should we call you?">
             This name is stored encrypted in your vault.
           </StepHeader>
           <input

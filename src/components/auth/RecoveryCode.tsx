@@ -52,12 +52,12 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <StepHeader icon={<LifeBuoy size={28} />} title="Save your recovery code">
+      <StepHeader icon={<LifeBuoy size={24} />} title="Save your recovery code">
         It is the only way back in if you forget your passphrase. Nobody can send it to you again.
       </StepHeader>
       <div
         data-testid="recovery-code"
-        className="font-mono text-lg text-white text-center tracking-wider bg-gray-950 border border-gray-700 rounded-lg p-4 break-words select-all"
+        className="font-mono text-value text-ink text-center tracking-wider bg-well border border-line rounded-control p-4 break-words select-all shadow-well"
       >
         {code}
       </div>
@@ -83,7 +83,7 @@ export const RecoveryCode: React.FC<RecoveryCodeProps> = ({ code, onDone, button
           disabled={busy}
         />
       </label>
-      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      {error && <p role="alert" className="text-label text-fix text-center">{error}</p>}
       <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!typed}>
         {busy ? "Securing your vault…" : button}
       </Button>

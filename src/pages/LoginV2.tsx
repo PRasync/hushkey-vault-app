@@ -98,12 +98,12 @@ const EmailScreen: React.FC<EmailScreenProps> = ({ mode, onModeChange }) => {
             </IconButton>
           </div>
           {mode === "signup" && (
-            <p className="mt-1.5 text-xs text-gray-400">For signing in only. Your vault gets its own passphrase in the next step.</p>
+            <p className="mt-1.5 text-label text-dim">For signing in only. Your vault gets its own passphrase in the next step.</p>
           )}
         </div>
 
-        {info && <p role="status" className="rounded-xl bg-emerald-900/40 p-3 text-emerald-200">{info}</p>}
-        {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+        {info && <p role="status" className="rounded-control bg-okbg p-3 text-label text-ok">{info}</p>}
+        {error && <p role="alert" className="text-label text-fix text-center">{error}</p>}
 
         <Button variant="primary" large busy={isLoading} className="w-full"
           type="submit">
@@ -136,7 +136,7 @@ const PinUnlockScreen: React.FC<{ onForgot?: () => void }> = ({ onForgot }) => {
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <p role="status" className={`min-h-6 text-center ${error ? "text-red-400" : "text-gray-300"}`}>
+      <p role="status" className={`min-h-5 text-center text-label ${error ? "text-fix" : "text-glass-dim"}`}>
         {error || "Enter your PIN"}
       </p>
       <PinPad
@@ -152,15 +152,17 @@ const PinUnlockScreen: React.FC<{ onForgot?: () => void }> = ({ onForgot }) => {
               onClick={() => unlock(unlockWithBiometrics)}
               disabled={busy}
               aria-label="Unlock with biometrics"
-              className="w-16 h-16 rounded-full bg-primary-600/20 hover:bg-primary-600/30 border border-primary-500/30 text-primary-400 transition active:scale-95 mx-auto disabled:opacity-50"
+              className="bare"
             >
-              <ScanFace size={22} className="mx-auto" />
+              <ScanFace size={24} className="mx-auto" />
             </button>
           )
         }
       />
       {hasPin && onForgot && (
-        <button className={linkClass} onClick={onForgot}>Forgot your PIN?</button>
+        <button className="tap self-center text-label text-glass-dim hover:text-ink transition-colors" onClick={onForgot}>
+          Forgot your PIN?
+        </button>
       )}
     </div>
   );
@@ -189,7 +191,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="text-xs text-gray-400 text-center">
+      <p className="text-label text-dim text-center">
         {useCode
           ? "Enter your recovery code. You then choose a new passphrase."
           : "Enter your passphrase once. You then set a PIN for this device."}
@@ -220,7 +222,7 @@ const PassphraseScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           disabled={busy}
         />
       )}
-      {error && <p role="alert" className="text-red-400 text-center">{error}</p>}
+      {error && <p role="alert" className="text-label text-fix text-center">{error}</p>}
       <Button variant="primary" large busy={busy} className="w-full" type="submit" disabled={!text.trim()}>
         Unlock
       </Button>
@@ -256,8 +258,8 @@ const RetryScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 text-center">
-      <p className="text-gray-300">{error}</p>
-      <p className="text-xs text-gray-400">
+      <p className="text-body text-ink">{error}</p>
+      <p className="text-label text-dim">
         Your data is safe. This device needs the internet for its first unlock.
       </p>
       <Button variant="primary" large busy={busy} className="w-full" onClick={retry}>
@@ -282,13 +284,21 @@ const LoginV2: React.FC = () => {
   }
 
   let screen: React.ReactNode;
-  if (account === "legacy") screen = <PinUnlockScreen />;
-  else if (hasPin && !forgotPin) screen = <PinUnlockScreen onForgot={() => setForgotPin(true)} />;
-  else if (account === "unknown" && !hasPin) screen = <RetryScreen />;
-  else screen = <PassphraseScreen onBack={hasPin ? () => setForgotPin(false) : undefined} />;
+  let isLock = false;
+  if (account === "legacy") {
+    screen = <PinUnlockScreen />;
+    isLock = true;
+  } else if (hasPin && !forgotPin) {
+    screen = <PinUnlockScreen onForgot={() => setForgotPin(true)} />;
+    isLock = true;
+  } else if (account === "unknown" && !hasPin) {
+    screen = <RetryScreen />;
+  } else {
+    screen = <PassphraseScreen onBack={hasPin ? () => setForgotPin(false) : undefined} />;
+  }
 
   return (
-    <AuthCard subtitle={`Welcome back, ${user.email}`} showSignOut>
+    <AuthCard variant={isLock ? "lock" : "card"} subtitle={`Welcome back, ${user.email}`} showSignOut>
       {screen}
     </AuthCard>
   );

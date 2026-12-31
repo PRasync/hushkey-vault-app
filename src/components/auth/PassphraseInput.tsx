@@ -59,7 +59,7 @@ export const PassphraseInput: React.FC<PassphraseInputProps> = ({
           type="button"
           onClick={() => setShow(!show)}
           aria-label={show ? "Hide passphrase" : "Show passphrase"}
-          className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-gray-400 hover:text-white"
+          className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-dim hover:text-ink transition-colors"
         >
           {show ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
@@ -68,7 +68,7 @@ export const PassphraseInput: React.FC<PassphraseInputProps> = ({
         <button
           type="button"
           onClick={() => { setShow(true); input.current?.focus(); }}
-          className="tap mt-2 text-primary-300 hover:text-primary-200"
+          className="tap mt-2 text-label text-acc hover:underline"
         >
           Show it and get help with spelling
         </button>
@@ -76,14 +76,14 @@ export const PassphraseInput: React.FC<PassphraseInputProps> = ({
       {help && (
         <div className="mt-2 flex flex-wrap items-center gap-2" aria-live="polite">
           {help.kind === "correct" && (
-            <span className="text-amber-300">Did you mean</span>
+            <span className="text-label text-lamp">Did you mean</span>
           )}
           {help.options.map((word) => (
             <button
               key={word}
               type="button"
               onClick={() => choose(word)}
-              className="px-3 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white"
+              className="px-3 py-1.5 rounded-pill bg-hi hover:bg-soft border border-line text-label text-ink transition-colors"
             >
               {word}
             </button>

@@ -22,8 +22,10 @@ import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
 import { BackLink } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
+import { Tabs } from "../components/ui/Tabs";
 import { Tag } from "../components/ui/Tag";
 import { Tile } from "../components/ui/Tile";
+import { WalletCard } from "../components/ui/WalletCard";
 import { cardClass } from "../components/ui/styles";
 
 /** The secret that people open the item for */
@@ -48,7 +50,21 @@ const Items: React.FC = () => {
 
   // Not "Nothing here yet" for a moment, before the first load starts
   const [ready, setReady] = useState(items.length > 0);
+  const [view, setView] = useState<"list" | "cards">(() => {
+    try {
+      return localStorage.getItem("hushkey_items_view") === "cards" ? "cards" : "list";
+    } catch {
+      return "list";
+    }
+  });
   const [picking, setPicking] = useState(false);
+
+  const changeView = (next: "list" | "cards") => {
+    setView(next);
+    try {
+      localStorage.setItem("hushkey_items_view", next);
+    } catch {}
+  };
   const [editingVault, setEditingVault] = useState(false);
   const [sharing, setSharing] = useState<{ item: Item | Vault; type: "item" | "vault" } | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
@@ -102,6 +118,32 @@ const Items: React.FC = () => {
       (group) => group.items.length > 0
     );
   }, [shown, settings.groupItemsByCategory, categories]);
+
+  const vaultStacks = useMemo(() => {
+    if (vaultId) {
+      return [{ id: vaultId, name: vault?.name ?? "Items", items: shown }];
+    }
+    const activeVaults = vaults.filter((v) => !v.deletedAt);
+    return activeVaults
+      .map((v) => ({ id: v.id, name: v.name, items: shown.filter((item) => item.vaultId === v.id) }))
+      .filter((stack) => stack.items.length > 0);
+  }, [vaultId, vault?.name, vaults, shown]);
+
+  const cardBig = (item: Item): string | undefined => {
+    if (item.type === ItemType.CARD && item.data?.number) {
+      const clean = String(item.data.number).replace(/\s/g, "");
+      return clean.length >= 4 ? `•••• •••• •••• ${clean.slice(-4)}` : "•••• •••• •••• ••••";
+    }
+    return item.data?.username || item.data?.email || item.data?.host || itemSummary(item);
+  };
+
+  const cardFoot = (item: Item): string | undefined => {
+    if (item.type === ItemType.CARD) {
+      const parts = [item.data?.holderName, item.data?.expiry].filter(Boolean);
+      return parts.length > 0 ? parts.join("  ") : "Card";
+    }
+    return item.data?.url || itemSummary(item);
+  };
 
   const addItem = (type: ItemType) =>
     navigate(`/items/new?type=${type}${vault ? `&vault=${vault.id}` : ""}`);
@@ -255,6 +297,15 @@ const Items: React.FC = () => {
             {typeFilter === "ALL" ? inVault.length : `${shown.length} of ${inVault.length}`}
           </span>
         </div>
+        <Tabs
+          label="View"
+          value={view}
+          onChange={changeView}
+          tabs={[
+            { value: "list", label: "List" },
+            { value: "cards", label: "Cards" },
+          ]}
+        />
         {(types.length > 1 || typeFilter !== "ALL") && (
           <select
             aria-label="Show"
@@ -293,6 +344,48 @@ const Items: React.FC = () => {
           <Button variant="primary" onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
             {inVault.length > 0 ? "Show all types" : "New item"}
           </Button>
+        </div>
+      ) : view === "cards" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+          {vaultStacks.map((stack) => (
+            <section key={stack.id} className="min-w-0">
+              {!vaultId && (
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-body-strong text-ink flex items-center gap-2">
+                    <span className="truncate">{stack.name}</span>
+                    <span className="text-dim font-normal tabular-nums">{stack.items.length}</span>
+                  </h2>
+                  <button
+                    type="button"
+                    aria-label={`New item in ${stack.name}`}
+                    onClick={() => navigate(`/items/new?vault=${stack.id}`)}
+                    className="tap text-dim hover:text-ink transition-colors"
+                  >
+                    <Plus size={18} />
+                  </button>
+                </div>
+              )}
+              <div className="hk-stack">
+                {stack.items.map((item) => {
+                  const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
+                  return (
+                    <WalletCard
+                      key={item.id}
+                      name={item.name}
+                      color={typeColor(item.type)}
+                      icon={<SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={18} />} />}
+                      watermark={<ItemTypeIcon type={item.type} size={160} />}
+                      tag={passwordIssues.get(item.id)}
+                      chip={item.type === ItemType.CARD}
+                      big={cardBig(item)}
+                      foot={cardFoot(item)}
+                      onOpen={() => navigate(`/items/${item.id}`)}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="space-y-6">

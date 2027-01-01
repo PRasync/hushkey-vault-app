@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, Archive, Bell, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
-  Palette, RefreshCw, Trash2,
+  Palette, RefreshCw, SunMoon, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import DatabaseService, { type UserSettingsRow } from "../services/database";
@@ -19,6 +19,7 @@ import { Dialog, DialogHeader } from "../components/ui/Dialog";
 import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
 import { Swatches } from "../components/ui/Swatches";
 import { Switch } from "../components/ui/Switch";
+import { Tabs } from "../components/ui/Tabs";
 import { cardClass } from "../components/ui/styles";
 
 /** The two texts at the bottom of the page */
@@ -78,6 +79,10 @@ const Settings: React.FC = () => {
           clipboardClearSeconds: row.clipboard_clear_seconds ?? settings.clipboardClearSeconds,
           allowScreenshots: row.allow_screenshots ?? settings.allowScreenshots,
           groupItemsByCategory: row.group_items_by_category ?? settings.groupItemsByCategory,
+          theme:
+            row.theme === "light" || row.theme === "dark" || row.theme === "system"
+              ? row.theme
+              : settings.theme,
           accentColor: row.accent_color ?? settings.accentColor,
           notifications: readNotificationSettings(row),
         });
@@ -198,6 +203,22 @@ const Settings: React.FC = () => {
             label="Group items by category"
             checked={grouped}
             onChange={(on) => change("group_items_by_category", on, { groupItemsByCategory: on })}
+          />
+        </SettingRow>
+        <SettingRow icon={SunMoon} title="Theme">
+          <Tabs
+            label="Theme"
+            value={
+              saved?.theme === "light" || saved?.theme === "dark" || saved?.theme === "system"
+                ? saved.theme
+                : settings.theme ?? "dark"
+            }
+            onChange={(value) => void change("theme", value, { theme: value })}
+            tabs={[
+              { value: "light", label: "Day" },
+              { value: "dark", label: "Night" },
+              { value: "system", label: "Device" },
+            ]}
           />
         </SettingRow>
         <div className="px-[17px] py-3.5">

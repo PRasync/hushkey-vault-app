@@ -42,6 +42,7 @@ export interface UserSettingsRow {
   clipboard_clear_seconds?: number | null;
   allow_screenshots?: boolean | null;
   group_items_by_category?: boolean | null;
+  theme?: string | null;
   accent_color?: AccentColor | null;
   auto_delete_days?: number | null;
   /** All other columns, such as notify_backup_health */

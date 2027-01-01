@@ -323,17 +323,17 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
         )}
 
         {mode === "camera" && (
-          <div className="relative w-full aspect-video flex items-center justify-center bg-gray-950 rounded-xl overflow-hidden border border-gray-800">
+          <div className="relative w-full aspect-video flex items-center justify-center bg-canvas rounded-control overflow-hidden border border-divider">
             {cameraError ? (
-              <p role="alert" className="p-4 flex flex-col items-center gap-3 text-center text-red-300">
+              <p role="alert" className="p-4 flex flex-col items-center gap-3 text-center text-label text-fix">
                 <CameraOff size={24} /> {cameraError}
               </p>
             ) : isCameraLoading ? (
-              <p role="status" className="p-4 text-center text-gray-300">Allow the camera, then hold it over the QR code</p>
+              <p role="status" className="p-4 text-center text-body text-dim">Allow the camera, then hold it over the QR code</p>
             ) : (
               <>
                 <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
-                <span className="absolute inset-0 m-auto h-4/5 aspect-square border-2 border-white/80 rounded-xl pointer-events-none" aria-hidden="true" />
+                <span className="absolute inset-0 m-auto h-4/5 aspect-square border-2 border-ink rounded-control pointer-events-none" aria-hidden="true" />
               </>
             )}
             <canvas ref={canvasRef} className="hidden" />
@@ -349,11 +349,11 @@ const TotpSetupModal: React.FC<TotpSetupModalProps> = ({
           </>
         )}
 
-        {error && <p role="alert" className="text-red-400">{error}</p>}
+        {error && <p role="alert" className="text-label text-fix">{error}</p>}
       </div>
 
       {mode === "manual" && (
-        <div className="p-4 border-t border-gray-800 flex justify-end gap-3">
+        <div className="p-4 border-t border-divider flex justify-end gap-3">
           <Button variant="ghost" onClick={handleClose}>Cancel</Button>
           <Button variant="primary" onClick={handleSave}>Save</Button>
         </div>

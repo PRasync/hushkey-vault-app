@@ -36,9 +36,9 @@ const PWAUpdater = () => {
   return (
     <div
       role="status"
-      className="fixed z-50 inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-8 md:bottom-8 md:w-96 flex items-center gap-3 p-4 bg-gray-800 border border-gray-600 rounded-xl shadow-xl animate-fade-in"
+      className="fixed z-50 inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-auto md:right-8 md:bottom-8 md:w-96 flex items-center gap-3 p-4 bg-up border border-line rounded-toast shadow-window animate-fade-in"
     >
-      <p className="flex-1 text-white">A new version is ready.</p>
+      <p className="flex-1 text-body-strong text-ink">A new version is ready.</p>
       <Button variant="ghost" onClick={close}>Later</Button>
       <Button variant="primary"
         onClick={() => updateServiceWorker(true)}>

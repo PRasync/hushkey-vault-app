@@ -43,6 +43,7 @@ const LoginV2 = React.lazy(() => import("./src/pages/LoginV2"));
 const OnboardingFlow = React.lazy(() => import("./src/components/OnboardingFlow"));
 const DeviceSetup = React.lazy(() => import("./src/components/DeviceSetup"));
 const ProtectVault = React.lazy(() => import("./src/components/auth/ProtectVault"));
+const Home = React.lazy(() => import("./src/pages/Home"));
 const Items = React.lazy(() => import("./src/pages/Items"));
 const Vaults = React.lazy(() => import("./src/pages/Vaults"));
 const Guardian = React.lazy(() => import("./src/pages/Guardian"));
@@ -594,7 +595,7 @@ export const AppRoutes = () => {
     if (isShareRoute) return;
     if (appView === "app" && location.pathname === "/") {
       // Just unlocked — push into the app
-      navigate("/vaults", { replace: true });
+      navigate("/home", { replace: true });
     } else if (appView !== "app" && appView !== "loading" && location.pathname !== "/") {
       // Locked, signed-out or in setup — collapse history to root so back button can't reach vault pages
       navigate("/", { replace: true });
@@ -626,7 +627,8 @@ export const AppRoutes = () => {
     <React.Suspense fallback={null}>
       <Routes>
         <Route path="/" element={<AppLayout />}>
-          <Route index element={<Navigate to="/vaults" replace />} />
+          <Route index element={<Navigate to="/home" replace />} />
+          <Route path="home" element={<Home />} />
           <Route path="vaults" element={<Vaults />} />
           <Route path="items" element={<Items />} />
           <Route path="items/:itemId" element={<ItemDetail />} />

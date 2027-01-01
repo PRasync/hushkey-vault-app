@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  Archive, Bell, Check, Folder, Key, LayoutGrid, Lock, LogOut, Plus, Search, Settings, Shield, Trash, Trash2,
+  Archive, Bell, Check, Folder, Home as HomeIcon, Key, LayoutGrid, Lock, LogOut, Plus, Search, Settings, Shield, Trash, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import { useAuthStore } from "../stores/auth";
@@ -21,6 +21,7 @@ import { Logo } from "./ui/Logo";
 import { Painting } from "./Painting";
 
 const PAGES = [
+  { to: "/home", icon: HomeIcon, label: "Home" },
   { to: "/vaults", icon: LayoutGrid, label: "Vaults" },
   { to: "/items", icon: Key, label: "Items" },
   { to: "/guardian", icon: Shield, label: "Guardian" },
@@ -29,8 +30,8 @@ const PAGES = [
   { to: "/settings", icon: Settings, label: "Settings" },
 ];
 
-/** On phones, Settings leads to the archive and the trash. Their place is for a new item. */
-const TABS = PAGES.filter(({ to }) => to !== "/archive" && to !== "/trash");
+/** On phones, Settings leads to the archive and the trash, and Home links to Vaults. */
+const TABS = PAGES.filter(({ to }) => to !== "/archive" && to !== "/trash" && to !== "/vaults");
 
 const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘ K" : "Ctrl K";
 
@@ -95,6 +96,7 @@ const Sidebar: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
 
       <nav aria-label="Main" className="flex-1 flex flex-col gap-px">
         {place(PAGES[0])}
+        {place(PAGES[1])}
         <Link
           to="/items"
           className="hk-nav"
@@ -102,7 +104,7 @@ const Sidebar: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
         >
           <Key size={18} className="shrink-0" /> Items <Count value={total} />
         </Link>
-        {place(PAGES[2])}
+        {place(PAGES[3])}
 
         {vaults.length > 0 && (
           <>
@@ -128,9 +130,9 @@ const Sidebar: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
         )}
 
         <h2 className="mt-4 mb-1 ml-[11px] text-label text-glass-dim">More</h2>
-        {place(PAGES[3], archived > 0 ? archived : undefined)}
-        {place(PAGES[4])}
+        {place(PAGES[4], archived > 0 ? archived : undefined)}
         {place(PAGES[5])}
+        {place(PAGES[6])}
       </nav>
 
       <div className="mt-4 flex flex-col gap-px">
@@ -283,11 +285,12 @@ const AppLayout: React.FC = () => {
     </NavLink>
   );
 
-  const isGuardianHero = pathname === "/guardian" && !new URLSearchParams(search).get("view");
+  const isPaintingHero =
+    pathname === "/home" || (pathname === "/guardian" && !new URLSearchParams(search).get("view"));
 
   return (
     <div className="app min-h-screen bg-canvas text-ink font-sans relative">
-      <Painting active={isGuardianHero} />
+      <Painting active={isPaintingHero} />
       <Sidebar onSearch={() => setSearchOpen(true)} />
 
       {/* The page sits on its own pane, 10px from the edges, next to the sidebar */}
@@ -295,7 +298,7 @@ const AppLayout: React.FC = () => {
         <Header onSearch={() => setSearchOpen(true)} />
         <main
           className={`hk-lit flex-1 min-w-0 rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9 overflow-hidden ${
-            isGuardianHero ? "bg-transparent" : "bg-panel"
+            isPaintingHero ? "bg-transparent" : "bg-panel"
           }`}
         >
           {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one

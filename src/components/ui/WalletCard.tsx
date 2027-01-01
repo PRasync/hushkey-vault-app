@@ -6,9 +6,10 @@ interface WalletCardProps {
   watermark?: React.ReactNode;
   color: string;
   tag?: string;
-  /** Main line on the card front (e.g. masked card number showing only last 4 digits, or host/summary) */
+  /** Monospace line on the card front (only for masked last-4 numbers or SSH command) */
   big?: string;
-  foot?: string;
+  /** One or two non-secret summary lines anchored at the bottom of the card */
+  foot?: React.ReactNode;
   chip?: boolean;
   onOpen?: () => void;
 }
@@ -37,12 +38,14 @@ export const WalletCard: React.FC<WalletCardProps> = ({
       </span>
     )}
     <div className="hd">
-      <span className="shrink-0 flex items-center">{icon}</span>
+      <span className="w-5 h-5 shrink-0 flex items-center justify-center rounded-[5px] overflow-hidden">
+        {icon}
+      </span>
       <span className="truncate">{name}</span>
       {tag && <em>{tag}</em>}
     </div>
     {chip && <div className="hk-gold" aria-hidden="true" />}
-    {big && <div className="big">{big}</div>}
+    {big && <div className="big truncate">{big}</div>}
     {foot && <div className="ft">{foot}</div>}
   </button>
 );

@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Delete, Loader2 } from "lucide-react";
+import { SoundService } from "../../services/soundService";
 
 const PIN_LENGTH = 6;
 
@@ -21,13 +22,17 @@ export const PinPad: React.FC<PinPadProps> = ({
 }) => {
   const add = (digit: string) => {
     if (busy || pin.length >= PIN_LENGTH) return;
+    SoundService.play("press");
     const next = pin + digit;
     onChange(next);
     // Let the last dot show first
     if (next.length === PIN_LENGTH) setTimeout(() => onComplete(next), 100);
   };
   const remove = () => {
-    if (!busy) onChange(pin.slice(0, -1));
+    if (!busy && pin.length > 0) {
+      SoundService.play("deselect");
+      onChange(pin.slice(0, -1));
+    }
   };
 
   useEffect(() => {

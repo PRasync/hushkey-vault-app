@@ -1,4 +1,5 @@
 import React from "react";
+import { SoundService } from "../../services/soundService";
 
 interface Tab<T> {
   value: T;
@@ -27,7 +28,10 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, full }: {
           key={tab}
           type="button"
           aria-pressed={tab === value}
-          onClick={() => onChange(tab)}
+          onClick={() => {
+            if (tab !== value) SoundService.play("select");
+            onChange(tab);
+          }}
           className={`tap h-[34px] px-3 inline-flex items-center justify-center gap-1.5 rounded-[calc(var(--radius-control)-3px)] text-button whitespace-nowrap transition-colors ${full ? "flex-1" : ""} ${
             tab === value ? "hk-seg-on" : "text-dim hover:text-ink"
           }`}

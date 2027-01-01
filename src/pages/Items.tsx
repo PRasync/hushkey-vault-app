@@ -1,29 +1,34 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Archive, ChevronRight, Copy, Edit2, Files, FolderInput, Key, Plus, Share2, Star, Trash2, User } from "lucide-react";
+import {
+  Archive, ChevronRight, Copy, Edit2, Files, FolderInput, Key, List, Plus, Share2, Star, Trash2, User, WalletCards,
+} from "lucide-react";
 import { useData } from "../../App";
 import { analyzePassword } from "../services/passwordAnalyzer";
 import { copySecret } from "../stores/clipboard";
 import { ask, toast, toastError } from "../stores/feedback";
+import { iconHost } from "../stores/iconStore";
 import { useItemStore } from "../stores/itemStore";
 import { useVaultStore } from "../stores/vaultStore";
 import { isListed, moveToArchive } from "../utils/archive";
-import { itemSummary } from "../utils/itemSummary";
+import { itemSummary, lastDigits } from "../utils/itemSummary";
 import { Item, ItemType, Vault } from "../../types";
 import MoveToVaultModal from "../components/MoveToVaultModal";
 import ShareModal from "../components/ShareModal";
 import { SiteIcon } from "../components/SiteIcon";
 import VaultModal from "../components/VaultModal";
 import { vaultColor } from "../components/vaultLook";
-import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker, typeColor } from "../components/itemTypes";
+import { ITEM_TYPES, ItemTypeIcon, ItemTypePicker, typeColor, typeLabel } from "../components/itemTypes";
 import { Button } from "../components/ui/Button";
 import { CopyButton } from "../components/ui/CopyButton";
 import { IconButton } from "../components/ui/IconButton";
 import { Menu } from "../components/ui/Menu";
 import { BackLink } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
+import { Tabs } from "../components/ui/Tabs";
 import { Tag } from "../components/ui/Tag";
 import { Tile } from "../components/ui/Tile";
+import { WalletCard } from "../components/ui/WalletCard";
 import { cardClass } from "../components/ui/styles";
 
 /** The secret that people open the item for */
@@ -48,8 +53,23 @@ const Items: React.FC = () => {
 
   // Not "Nothing here yet" for a moment, before the first load starts
   const [ready, setReady] = useState(items.length > 0);
-  const [picking, setPicking] = useState(false);
-  const [editingVault, setEditingVault] = useState(false);
+  const [view, setView] = useState<"list" | "cards">(() => {
+    try {
+      return localStorage.getItem("hushkey_items_view") === "cards" ? "cards" : "list";
+    } catch {
+      return "list";
+    }
+  });
+  /** true = current vault (or none), string = specific vault id from a stack header */
+  const [picking, setPicking] = useState<boolean | string>(false);
+
+  const changeView = (next: "list" | "cards") => {
+    setView(next);
+    try {
+      localStorage.setItem("hushkey_items_view", next);
+    } catch {}
+  };
+  const [editingVault, setEditingVault] = useState<Vault | null>(null);
   const [sharing, setSharing] = useState<{ item: Item | Vault; type: "item" | "vault" } | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -103,8 +123,117 @@ const Items: React.FC = () => {
     );
   }, [shown, settings.groupItemsByCategory, categories]);
 
-  const addItem = (type: ItemType) =>
-    navigate(`/items/new?type=${type}${vault ? `&vault=${vault.id}` : ""}`);
+  const vaultStacks = useMemo(() => {
+    const sortByName = (list: Item[]) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+    if (vaultId) {
+      return [{ id: vaultId, name: vault?.name ?? "Items", vault, items: sortByName(shown) }];
+    }
+    const activeVaults = vaults.filter((v) => !v.deletedAt);
+    const knownIds = new Set(activeVaults.map((v) => v.id));
+    const stacks = activeVaults
+      .map((v) => ({
+        id: v.id,
+        name: v.name,
+        vault: v as Vault | undefined,
+        items: sortByName(shown.filter((item) => item.vaultId === v.id)),
+      }))
+      .filter((stack) => stack.items.length > 0);
+    const unassigned = shown.filter((item) => !knownIds.has(item.vaultId));
+    if (unassigned.length > 0) {
+      stacks.push({
+        id: "unassigned",
+        name: activeVaults.length > 0 ? "Other" : "Items",
+        vault: undefined,
+        items: sortByName(unassigned),
+      });
+    }
+    return stacks;
+  }, [vaultId, vault, vaults, shown]);
+
+  const footLines = (...parts: (string | null | undefined)[]): React.ReactNode => {
+    const lines = parts.map((p) => p?.trim()).filter(Boolean) as string[];
+    if (lines.length === 0) return undefined;
+    return lines.map((line, idx) => (
+      <span key={idx} className="block truncate">
+        {line}
+      </span>
+    ));
+  };
+
+  const cardFace = ({ type, data }: Item): { big?: string; foot?: React.ReactNode; chip?: boolean } => {
+    switch (type) {
+      case ItemType.CARD: {
+        const clean = String(data?.number ?? "").replace(/\s/g, "");
+        return {
+          chip: true,
+          big: clean.length > 4 ? `•••• •••• •••• ${clean.slice(-4)}` : "•••• •••• •••• ••••",
+          foot: footLines([data?.holderName, data?.expiry].filter(Boolean).join("  ") || "Card"),
+        };
+      }
+      case ItemType.BANK:
+        return {
+          big: lastDigits(data?.accountNumber) || undefined,
+          foot: footLines(data?.bankName || "Bank account", data?.holderName || data?.accountType),
+        };
+      case ItemType.SSH_KEY:
+        return {
+          big: data?.username ? `$ ssh ${data.username}` : undefined,
+          foot: footLines(data?.host || "SSH key"),
+        };
+      case ItemType.LOGIN:
+        return {
+          foot: footLines(iconHost(data?.url) || "Login", data?.username),
+        };
+      case ItemType.SERVER:
+        return {
+          foot: footLines(data?.ip || data?.hostname || "Server", data?.username || data?.os),
+        };
+      case ItemType.DATABASE: {
+        const top = data?.host || data?.databaseName || "Database";
+        const sub = data?.host
+          ? [data?.databaseName, data?.username].filter(Boolean).join(" · ") || data?.dbType
+          : data?.username || data?.dbType;
+        return { foot: footLines(top, sub) };
+      }
+      case ItemType.WIFI:
+        return {
+          foot: footLines(
+            data?.ssid ? `Network: ${data.ssid}` : "Wi-Fi",
+            data?.securityType && data.securityType !== "nopass" ? data.securityType : undefined
+          ),
+        };
+      case ItemType.IDENTITY: {
+        const fullName = [data?.firstName, data?.lastName].filter(Boolean).join(" ");
+        return {
+          foot: footLines(
+            fullName || "Identity",
+            data?.email || lastDigits(data?.passportNumber) || lastDigits(data?.licenseNumber)
+          ),
+        };
+      }
+      case ItemType.ID_CARD: {
+        const top = data?.fullName || data?.idName || "ID card";
+        const sub = data?.validTill
+          ? `Valid until ${data.validTill}`
+          : data?.fullName && data?.idName
+            ? data.idName
+            : undefined;
+        return { foot: footLines(top, sub) };
+      }
+      case ItemType.NOTE:
+        return { foot: footLines("Secure note") };
+      case ItemType.FILE:
+        return { foot: footLines("Files", data?.fileName) };
+      default:
+        return { foot: footLines(typeLabel(type)) };
+    }
+  };
+
+  const addItem = (type: ItemType) => {
+    const targetVaultId = typeof picking === "string" ? picking : vault?.id;
+    setPicking(false);
+    navigate(`/items/new?type=${type}${targetVaultId ? `&vault=${targetVaultId}` : ""}`);
+  };
 
   const duplicate = (item: Item) =>
     navigate(`/items/new?type=${item.type}&copy=${item.id}`);
@@ -121,19 +250,22 @@ const Items: React.FC = () => {
     toast("Moved to Trash");
   };
 
-  const removeVault = async () => {
+  const removeVault = async (target: Vault = vault!) => {
     const sure = await ask({
-      title: `Delete “${vault!.name}”?`,
+      title: `Delete “${target.name}”?`,
       message: "The vault and all its items move to Trash. You can restore them from there.",
       confirmText: "Move to Trash",
       type: "warning",
     });
     if (!sure) return;
-    // Without this, an empty page shows for a moment before the next one
-    setIsClosing(true);
+    if (vaultId) setIsClosing(true);
     try {
-      await deleteVault(vault!.id);
-      navigate("/vaults");
+      await deleteVault(target.id);
+      if (vaultId) navigate("/vaults");
+      else {
+        void loadVaults();
+        void loadItems();
+      }
     } catch (error) {
       console.error("Failed to delete vault:", error);
       setIsClosing(false);
@@ -234,7 +366,7 @@ const Items: React.FC = () => {
 
   return (
     <div>
-      <VaultModal isOpen={editingVault} onClose={() => { setEditingVault(false); void loadVaults(); }} vault={vault} />
+      <VaultModal isOpen={!!editingVault} onClose={() => { setEditingVault(null); void loadVaults(); }} vault={editingVault ?? undefined} />
       <ShareModal isOpen={!!sharing} onClose={() => setSharing(null)} item={sharing?.item ?? null} type={sharing?.type ?? "item"} />
       <MoveToVaultModal
         isOpen={!!moving}
@@ -255,6 +387,15 @@ const Items: React.FC = () => {
             {typeFilter === "ALL" ? inVault.length : `${shown.length} of ${inVault.length}`}
           </span>
         </div>
+        <Tabs
+          label="View"
+          value={view}
+          onChange={changeView}
+          tabs={[
+            { value: "list", label: "List", icon: List },
+            { value: "cards", label: "Cards", icon: WalletCards },
+          ]}
+        />
         {(types.length > 1 || typeFilter !== "ALL") && (
           <select
             aria-label="Show"
@@ -273,9 +414,9 @@ const Items: React.FC = () => {
           <Menu
             label={`More options for ${vault.name}`}
             options={[
-              { label: "Edit vault", icon: Edit2, onSelect: () => setEditingVault(true) },
+              { label: "Edit vault", icon: Edit2, onSelect: () => setEditingVault(vault) },
               { label: "Share vault", icon: Share2, onSelect: () => setSharing({ item: vault, type: "vault" }) },
-              { label: "Delete vault", icon: Trash2, danger: true, onSelect: () => void removeVault() },
+              { label: "Delete vault", icon: Trash2, danger: true, onSelect: () => void removeVault(vault) },
             ]}
           />
         )}
@@ -293,6 +434,60 @@ const Items: React.FC = () => {
           <Button variant="primary" onClick={() => (inVault.length > 0 ? setTypeFilter("ALL") : setPicking(true))}>
             {inVault.length > 0 ? "Show all types" : "New item"}
           </Button>
+        </div>
+      ) : view === "cards" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+          {vaultStacks.map((stack) => (
+            <section key={stack.id} className="min-w-0">
+              {!vaultId && (
+                <div className="flex items-center justify-between gap-2 mb-3 max-w-[360px]">
+                  <h2 className="min-w-0 text-body-strong text-ink flex items-center gap-2">
+                    <span className="truncate">{stack.name}</span>
+                    <span className="text-dim font-normal tabular-nums">{stack.items.length}</span>
+                  </h2>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <IconButton
+                      label={`New item in ${stack.name}`}
+                      className="w-8 h-8"
+                      onClick={() => setPicking(stack.vault ? stack.id : true)}
+                    >
+                      <Plus size={18} />
+                    </IconButton>
+                    {stack.vault && (
+                      <Menu
+                        label={`More options for ${stack.name}`}
+                        options={[
+                          { label: "Edit vault", icon: Edit2, onSelect: () => setEditingVault(stack.vault!) },
+                          { label: "Share vault", icon: Share2, onSelect: () => setSharing({ item: stack.vault!, type: "vault" }) },
+                          { label: "Delete vault", icon: Trash2, danger: true, onSelect: () => void removeVault(stack.vault!) },
+                        ]}
+                      />
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="hk-stack">
+                {stack.items.map((item) => {
+                  const site = item.type === ItemType.LOGIN ? item.data?.url : item.type === ItemType.BANK ? item.data?.website : undefined;
+                  const face = cardFace(item);
+                  return (
+                    <WalletCard
+                      key={item.id}
+                      name={item.name}
+                      color={typeColor(item.type)}
+                      icon={<SiteIcon url={site} fallback={<ItemTypeIcon type={item.type} size={18} />} />}
+                      watermark={<ItemTypeIcon type={item.type} size={160} />}
+                      tag={passwordIssues.get(item.id)}
+                      chip={face.chip}
+                      big={face.big}
+                      foot={face.foot}
+                      onOpen={() => navigate(`/items/${item.id}`)}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       ) : (
         <div className="space-y-6">

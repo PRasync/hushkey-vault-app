@@ -487,6 +487,7 @@ const Guardian: React.FC = () => {
             ]}
           />
 
+          <div className="bg-panel rounded-t-pane -mx-[clamp(18px,2.8vw,36px)] px-[clamp(18px,2.8vw,36px)] pt-6 pb-8 space-y-6">
           {toFix.length > 0 && (
             <section>
               <div className="flex items-center justify-between mb-2.5">
@@ -596,6 +597,7 @@ const Guardian: React.FC = () => {
               </>
             )}
           </section>
+          </div>
         </div>
       )}
     </div>

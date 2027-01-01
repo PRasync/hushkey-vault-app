@@ -18,6 +18,7 @@ import { VAULT_ICONS, vaultColor } from "./vaultLook";
 import { Skeleton } from "./ui/Skeleton";
 import { IconButton } from "./ui/IconButton";
 import { Logo } from "./ui/Logo";
+import { Painting } from "./Painting";
 
 const PAGES = [
   { to: "/vaults", icon: LayoutGrid, label: "Vaults" },
@@ -75,7 +76,7 @@ const Sidebar: React.FC<{ onSearch: () => void }> = ({ onSearch }) => {
   );
 
   return (
-    <aside className="hidden md:flex flex-col fixed left-0 top-0 z-20 h-screen w-[200px] min-[1081px]:w-[var(--size-sidebar)] px-3 py-3.5 overflow-y-auto">
+    <aside className="hidden md:flex flex-col fixed left-0 top-0 z-20 h-screen w-[200px] min-[1081px]:w-[var(--size-sidebar)] px-3 py-3.5 overflow-y-auto bg-glass backdrop-blur-2xl">
       <div className="flex items-center gap-1 pl-[9px]">
         <Logo />
         <span className="flex-1 min-w-0 ml-1.5 text-body-strong text-ink">
@@ -282,14 +283,21 @@ const AppLayout: React.FC = () => {
     </NavLink>
   );
 
+  const isGuardianHero = pathname === "/guardian" && !new URLSearchParams(search).get("view");
+
   return (
-    <div className="app min-h-screen bg-canvas text-ink font-sans">
+    <div className="app min-h-screen bg-canvas text-ink font-sans relative">
+      <Painting active={isGuardianHero} />
       <Sidebar onSearch={() => setSearchOpen(true)} />
 
       {/* The page sits on its own pane, 10px from the edges, next to the sidebar */}
-      <div className="min-h-screen flex flex-col md:ml-[200px] min-[1081px]:ml-[var(--size-sidebar)] md:py-2.5 md:pr-2.5">
+      <div className="relative z-10 min-h-screen flex flex-col md:ml-[200px] min-[1081px]:ml-[var(--size-sidebar)] md:py-2.5 md:pr-2.5">
         <Header onSearch={() => setSearchOpen(true)} />
-        <main className="hk-lit flex-1 min-w-0 bg-panel rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9">
+        <main
+          className={`hk-lit flex-1 min-w-0 rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9 overflow-hidden ${
+            isGuardianHero ? "bg-transparent" : "bg-panel"
+          }`}
+        >
           {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one
               is there. Every new item starts with an empty form, also when a form is open already. */}
           <React.Suspense key={pathname === "/items/new" ? key : pathname} fallback={<Skeleton title />}>

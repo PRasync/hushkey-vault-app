@@ -8,6 +8,7 @@ import { PinBoxes } from "./auth/PinBoxes";
 import { RecoveryCode } from "./auth/RecoveryCode";
 import { SetPin } from "./auth/SetPin";
 import { Dialog, DialogHeader } from "./ui/Dialog";
+import { SceneBanner } from "./ui/SceneWindow";
 import { Button } from "./ui/Button";
 import { SettingRow } from "./ui/SettingRow";
 import { Switch } from "./ui/Switch";
@@ -160,6 +161,9 @@ export const VaultKeyModal: React.FC<{ onClose: () => void }> = ({ onClose }) =>
     <Dialog side label={title} onClose={task ? back : onClose} closeOnBackdrop={false}>
       <DialogHeader title={title} onClose={onClose} onBack={task ? back : undefined} />
       <div className="overflow-y-auto">
+      {pin !== null && (task === "pin" || task === "code") && (
+        <SceneBanner object={task === "pin" ? "lantern" : "ring"} />
+      )}
       {message && (
         <p role="status" className={`mx-4 mt-4 p-3 rounded-control text-label ${message.ok ? "bg-okbg text-ok" : "bg-fixbg text-fix"}`}>
           {message.text}

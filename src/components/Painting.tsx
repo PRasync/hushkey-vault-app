@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { SceneController } from "../lib/scene";
+import { analyzePassword } from "../services/passwordAnalyzer";
+import { useItemStore } from "../stores/itemStore";
+import { useWorldSettings } from "../hooks/useWorldSettings";
 
 interface PaintingProps {
   /** Whether the WebGL scene should animate (true on lock screen and Guardian, false on work pages). */
   active?: boolean;
-  /** Roughness of the sea (0 = calm, 1 = roughest). */
+  /** Roughness of the sea (0 = calm, 1 = roughest). Defaults to password health. */
   rough?: number;
   /** Lamp brightness (0..1). */
   lamp?: number;
@@ -18,7 +21,7 @@ const getNight = () => (document.documentElement.dataset.theme === "dark" ? 1 : 
  */
 export const Painting: React.FC<PaintingProps> = ({
   active = true,
-  rough = 0.25,
+  rough: roughProp,
   lamp = 0.85,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,6 +32,24 @@ export const Painting: React.FC<PaintingProps> = ({
   const [reduced, setReduced] = useState(
     () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
   );
+  const { sky, calmMotion } = useWorldSettings();
+  const items = useItemStore((state) => state.items);
+
+  const fixCount = useMemo(() => {
+    const activeItems = items.filter((item) => !item.deletedAt && !item.archivedAt && item.data?.password);
+    const counts = new Map<string, number>();
+    for (const item of activeItems) {
+      counts.set(item.data.password!, (counts.get(item.data.password!) ?? 0) + 1);
+    }
+    let fixes = 0;
+    for (const item of activeItems) {
+      const pw = item.data.password!;
+      if ((counts.get(pw) ?? 0) > 1 || analyzePassword(pw).strength === "weak") {
+        fixes++;
+      }
+    }
+    return fixes;
+  }, [items]);
 
   // Track theme changes on <html data-theme>
   useEffect(() => {
@@ -55,7 +76,18 @@ export const Painting: React.FC<PaintingProps> = ({
     };
   }, []);
 
-  const paused = !active || hidden || reduced;
+  const activeSky = night === 1 ? sky.night : sky.day;
+  const gold = activeSky === "gold" ? 1 : 0;
+  const storm = activeSky === "storm" ? 1 : 0;
+  const aur = activeSky === "aurora" ? 1 : 0;
+  const rough =
+    roughProp ??
+    (activeSky === "storm"
+      ? fixCount > 0
+        ? Math.max(0.55, Math.min(1, fixCount / 6))
+        : 0.25
+      : Math.min(1, Math.max(0.12, fixCount / 6)));
+  const paused = !active || hidden || reduced || calmMotion;
 
   // Lazy-load WebGL scene chunk after the app is ready
   useEffect(() => {
@@ -67,7 +99,7 @@ export const Painting: React.FC<PaintingProps> = ({
           if (cancelled || !canvasRef.current) return;
           return mountScene(
             canvasRef.current,
-            { night: getNight(), lamp, rough, paused },
+            { night: getNight(), lamp, rough, gold, storm, aur, paused },
             () => {
               if (!cancelled) setGlReady(true);
             }
@@ -92,8 +124,8 @@ export const Painting: React.FC<PaintingProps> = ({
 
   // Push state updates to running WebGL controller
   useEffect(() => {
-    ctrlRef.current?.update({ night, lamp, rough, paused });
-  }, [night, lamp, rough, paused]);
+    ctrlRef.current?.update({ night, lamp, rough, gold, storm, aur, paused });
+  }, [night, lamp, rough, gold, storm, aur, paused]);
 
   const isDark = night === 1;
 
@@ -122,6 +154,31 @@ export const Painting: React.FC<PaintingProps> = ({
           }}
           className="absolute transition-opacity duration-500"
         />
+        {gold > 0 && (
+          <div
+            className="absolute inset-0"
+            style={{ background: "linear-gradient(#a06cc8d9, #ff9a56e6)", mixBlendMode: "color", opacity: 0.72 }}
+          />
+        )}
+        {storm > 0 && (
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(16, 24, 38, 0.68), rgba(38, 50, 68, 0.25) 60%, rgba(12, 18, 30, 0.45))",
+            }}
+          />
+        )}
+        {aur > 0 && (
+          <div
+            className="absolute inset-0"
+            style={{
+              background: "radial-gradient(120% 60% at 30% 24%, #2bffa0b3, #6a3dff70 55%, transparent 85%)",
+              mixBlendMode: "screen",
+              opacity: 0.72,
+            }}
+          />
+        )}
       </div>
       <canvas
         ref={canvasRef}

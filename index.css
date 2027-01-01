@@ -2003,3 +2003,53 @@ kbd {
     color: #666;
   }
 }
+
+.hk-skies {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 740px;
+}
+.hk-skies button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.hk-skies .hk-sky-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.18;
+  margin-bottom: 7px;
+  border-radius: var(--radius-pin);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1);
+}
+.hk-skies button:hover .hk-sky-thumb {
+  transform: translateY(-3px);
+}
+.hk-skies [aria-checked="true"] {
+  color: var(--ink);
+}
+.hk-skies [aria-checked="true"] .hk-sky-thumb {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--acc);
+}
+@media (max-width: 560px) {
+  .hk-skies {
+    gap: 8px;
+  }
+}
+
+[data-calm="true"] *,
+[data-calm="true"] *::before,
+[data-calm="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+

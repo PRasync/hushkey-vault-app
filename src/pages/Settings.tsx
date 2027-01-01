@@ -2,13 +2,14 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, Archive, Bell, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
-  Palette, RefreshCw, SunMoon, Trash2,
+  Palette, RefreshCw, SunMoon, Terminal, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import DatabaseService, { type UserSettingsRow } from "../services/database";
 import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
 import { syncWithServer } from "../stores/connection";
+import { useCommandBarMode } from "../hooks/useCommandBarMode";
 import { readNotificationSettings } from "../utils/notificationSettings";
 import { signOutWithWarning } from "../utils/signOut";
 import type { AccentColor, AppSettings } from "../../types";
@@ -63,6 +64,7 @@ const Settings: React.FC = () => {
   const navigate = useNavigate();
   const { user, lock, autoLockMinutes, setAutoLockMinutes } = useAuthStore();
   const { settings, updateSettings } = useData();
+  const [commandBar, setCommandBar] = useCommandBarMode();
   const [saved, setSaved] = useState<UserSettingsRow | null>(null);
   const [modal, setModal] = useState<"profile" | "vaultKey" | "privacy" | "terms" | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -203,6 +205,17 @@ const Settings: React.FC = () => {
             label="Group items by category"
             checked={grouped}
             onChange={(on) => change("group_items_by_category", on, { groupItemsByCategory: on })}
+          />
+        </SettingRow>
+        <SettingRow icon={Terminal} title="Command bar mode" text="Search, copy and open from one bar">
+          <Switch
+            label="Command bar mode"
+            checked={commandBar}
+            onChange={(on) => {
+              setCommandBar(on);
+              if (on) navigate("/items");
+              toast(on ? "Command bar mode is on" : "Command bar mode is off");
+            }}
           />
         </SettingRow>
         <SettingRow icon={SunMoon} title="Theme">

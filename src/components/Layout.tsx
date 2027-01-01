@@ -10,8 +10,11 @@ import { useVaultStore } from "../stores/vaultStore";
 import { signOutWithWarning } from "../utils/signOut";
 import { canLeave } from "../hooks/useUnsavedChanges";
 import { useAutoLock } from "../hooks/useAutoLock";
+import { useCommandBarMode } from "../hooks/useCommandBarMode";
+import { toast } from "../stores/feedback";
 import { NotificationType, type ItemType, type Vault } from "../../types";
 import { ItemTypePicker } from "./itemTypes";
+import { CommandWorkspace } from "./CommandWorkspace";
 import SyncStatus from "./SyncStatus";
 import SearchOverlay from "./SearchOverlay";
 import { VAULT_ICONS, vaultColor } from "./vaultLook";
@@ -160,7 +163,7 @@ const NOTIFICATION_ICONS = {
   [NotificationType.INFO]: <Bell size={18} className="text-acc" />,
 };
 
-const Notifications: React.FC = () => {
+const Notifications: React.FC<{ alignRight?: boolean }> = ({ alignRight = false }) => {
   const { notifications, unreadNotificationCount, markNotificationsRead, clearNotifications } = useData();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -184,6 +187,7 @@ const Notifications: React.FC = () => {
   return (
     <div className="md:relative" ref={box}>
       <IconButton
+        raised={alignRight}
         label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} new` : "Notifications"}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -195,7 +199,11 @@ const Notifications: React.FC = () => {
       </IconButton>
 
       {open && (
-        <div className="hk-lit absolute z-50 top-full mt-2 inset-x-4 md:inset-x-auto md:-left-2 md:w-96 bg-panel text-ink shadow-window rounded-window overflow-hidden animate-fade-in">
+        <div
+          className={`hk-lit absolute z-50 top-full mt-2 inset-x-4 md:inset-x-auto md:w-96 bg-panel text-ink shadow-window rounded-window overflow-hidden animate-fade-in ${
+            alignRight ? "md:right-0 md:left-auto" : "md:-left-2"
+          }`}
+        >
           <div className="pl-4 pr-2 py-2 border-b border-divider flex items-center justify-between">
             <h2 className="text-body-strong">Notifications</h2>
             {notifications.length > 0 && (
@@ -251,8 +259,10 @@ const AppLayout: React.FC = () => {
   const vaults = useVaultStore((state) => state.vaults);
   const { pathname, search, key } = useLocation();
   const navigate = useNavigate();
+  const lock = useLock();
   const [picking, setPicking] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [commandBar, setCommandBar] = useCommandBarMode();
   useAutoLock();
 
   useEffect(() => {
@@ -261,6 +271,7 @@ const AppLayout: React.FC = () => {
   }, [pathname]);
 
   useEffect(() => {
+    if (commandBar) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -269,7 +280,7 @@ const AppLayout: React.FC = () => {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [commandBar]);
 
   const addItem = async (type: ItemType) => {
     setPicking(false);
@@ -286,46 +297,70 @@ const AppLayout: React.FC = () => {
   );
 
   const isPaintingHero =
-    pathname === "/home" || (pathname === "/guardian" && !new URLSearchParams(search).get("view"));
+    commandBar ||
+    pathname === "/home" ||
+    (pathname === "/guardian" && !new URLSearchParams(search).get("view"));
+
+  const outlet = (
+    /* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one
+       is there. Every new item starts with an empty form, also when a form is open already. */
+    <React.Suspense key={pathname === "/items/new" ? key : pathname} fallback={<Skeleton title />}>
+      <Outlet />
+    </React.Suspense>
+  );
 
   return (
     <div className="app min-h-screen bg-canvas text-ink font-sans relative">
       <Painting active={isPaintingHero} />
-      <Sidebar onSearch={() => setSearchOpen(true)} />
 
-      {/* The page sits on its own pane, 10px from the edges, next to the sidebar */}
-      <div className="relative z-10 min-h-screen flex flex-col md:ml-[200px] min-[1081px]:ml-[var(--size-sidebar)] md:py-2.5 md:pr-2.5">
-        <Header onSearch={() => setSearchOpen(true)} />
-        <main
-          className={`hk-lit flex-1 min-w-0 rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9 overflow-hidden ${
-            isPaintingHero ? "bg-transparent" : "bg-panel"
-          }`}
+      {commandBar ? (
+        <CommandWorkspace
+          onLeaveMode={() => {
+            setCommandBar(false);
+            toast("Command bar mode is off");
+          }}
+          onAdd={() => setPicking(true)}
+          onLock={lock}
+          notifications={<Notifications alignRight />}
         >
-          {/* With the key, a new page shows its skeleton at once. Without it, the old page stays until the new one
-              is there. Every new item starts with an empty form, also when a form is open already. */}
-          <React.Suspense key={pathname === "/items/new" ? key : pathname} fallback={<Skeleton title />}>
-            <Outlet />
-          </React.Suspense>
-        </main>
-      </div>
+          {outlet}
+        </CommandWorkspace>
+      ) : (
+        <>
+          <Sidebar onSearch={() => setSearchOpen(true)} />
+
+          {/* The page sits on its own pane, 10px from the edges, next to the sidebar */}
+          <div className="relative z-10 min-h-screen flex flex-col md:ml-[200px] min-[1081px]:ml-[var(--size-sidebar)] md:py-2.5 md:pr-2.5">
+            <Header onSearch={() => setSearchOpen(true)} />
+            <main
+              className={`hk-lit flex-1 min-w-0 rounded-t-pane md:rounded-pane px-[clamp(18px,2.8vw,36px)] pt-7 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-9 overflow-hidden ${
+                isPaintingHero ? "bg-transparent" : "bg-panel"
+              }`}
+            >
+              {outlet}
+            </main>
+          </div>
+
+          <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} items={items} vaults={vaults} />
+
+          {/* The places of the app on phones, within reach of the thumb */}
+          <nav
+            aria-label="Main"
+            className="hk-tabs md:hidden fixed inset-x-0 bottom-0 z-30 flex px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
+          >
+            {TABS.slice(0, 2).map(tab)}
+            <button type="button" onClick={() => setPicking(true)} className="!text-ink">
+              <span className="w-10 h-[22px] flex items-center justify-center rounded-control bg-acc text-onacc">
+                <Plus size={18} />
+              </span>
+              New item
+            </button>
+            {TABS.slice(2).map(tab)}
+          </nav>
+        </>
+      )}
 
       {picking && <ItemTypePicker onClose={() => setPicking(false)} onSelect={addItem} />}
-      <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} items={items} vaults={vaults} />
-
-      {/* The places of the app on phones, within reach of the thumb */}
-      <nav
-        aria-label="Main"
-        className="hk-tabs md:hidden fixed inset-x-0 bottom-0 z-30 flex px-2 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))]"
-      >
-        {TABS.slice(0, 2).map(tab)}
-        <button type="button" onClick={() => setPicking(true)} className="!text-ink">
-          <span className="w-10 h-[22px] flex items-center justify-center rounded-control bg-acc text-onacc">
-            <Plus size={18} />
-          </span>
-          New item
-        </button>
-        {TABS.slice(2).map(tab)}
-      </nav>
     </div>
   );
 };

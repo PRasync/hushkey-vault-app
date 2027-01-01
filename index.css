@@ -633,6 +633,150 @@ html:has(.app) {
     font-weight: 600;
   }
 
+  /* Command bar mode */
+  .hk-cmd {
+    width: var(--size-command);
+    max-width: 100%;
+    margin: 0 auto;
+    border-radius: var(--radius-window);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .hk-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 66px;
+    padding: 0 14px 0 20px;
+    flex: none;
+  }
+  .hk-bar input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    font-size: 19px;
+    letter-spacing: -0.015em;
+    height: 100%;
+    padding: 0 8px;
+    color: var(--ink);
+    caret-color: var(--acc);
+  }
+  .hk-bar input::placeholder {
+    color: var(--glass-dim);
+    opacity: 1;
+  }
+  .hk-bar input:focus-visible {
+    box-shadow: none;
+  }
+  .hk-bar .hk-btn {
+    min-height: 38px;
+    padding: 0 12px;
+  }
+  .hk-places {
+    display: flex;
+    gap: 2px;
+    padding: 0 9px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: none;
+  }
+  .hk-places button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 11px;
+    flex: none;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--glass-dim);
+    white-space: nowrap;
+    transition: background 0.18s, color 0.18s;
+  }
+  .hk-places button:hover {
+    color: var(--ink);
+    background: var(--hover);
+  }
+  .hk-places em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--fix);
+    font-variant-numeric: tabular-nums;
+  }
+  .hk-places [aria-current="page"] {
+    background: var(--rowon);
+    color: var(--acc);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--divider);
+  }
+  .hk-results {
+    padding: 8px;
+    border-top: 1px solid var(--divider);
+  }
+  .hk-results h4 {
+    margin: 0;
+    padding: 10px 12px 6px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--glass-dim);
+  }
+  .hk-hints {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 46px;
+    padding: 0 12px;
+    border-top: 1px solid var(--divider);
+    font-size: 13px;
+    color: var(--glass-dim);
+    flex: none;
+  }
+  .hk-hints button,
+  .hk-hints span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 8px;
+    border-radius: var(--radius-control);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .hk-hints button:hover {
+    color: var(--ink);
+  }
+  .hk-hints > :last-child:not(:first-child) {
+    margin-left: auto;
+  }
+  @media (max-width: 767px) {
+    .hk-cmd {
+      width: 100%;
+      border-radius: var(--radius-pane) var(--radius-pane) 0 0;
+    }
+    .hk-bar {
+      order: 4;
+      border-top: 1px solid var(--divider);
+      height: calc(66px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .hk-places {
+      order: 1;
+      padding-top: 10px;
+    }
+    .hk-results {
+      order: 2;
+      flex: 1;
+      min-height: 0;
+    }
+    .hk-hints {
+      display: none;
+    }
+  }
+
   /* Items: tiles, tags, meters, rows, type cards, notices, secrets, fields, dropzone */
   .hk-tile {
     width: var(--size-tile);

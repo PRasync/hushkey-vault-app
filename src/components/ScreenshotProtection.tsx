@@ -187,16 +187,16 @@ const ScreenshotProtection: React.FC = () => {
   if (isHidden) {
     return (
       <div
-        className="fixed inset-0 z-[9999] bg-gray-950 flex items-center justify-center"
+        className="fixed inset-0 z-[9999] bg-canvas flex items-center justify-center"
         style={{
           backdropFilter: "blur(20px)",
           WebkitBackdropFilter: "blur(20px)",
         }}
       >
         <div className="text-center">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-800 flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-hi shadow-control flex items-center justify-center">
             <svg
-              className="w-8 h-8 text-gray-400"
+              className="w-8 h-8 text-dim"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -209,8 +209,8 @@ const ScreenshotProtection: React.FC = () => {
               />
             </svg>
           </div>
-          <p className="text-gray-400 text-xs font-medium">Content Protected</p>
-          <p className="text-gray-400 text-xs mt-1">Return to view your vault</p>
+          <p className="text-dim text-label">Content Protected</p>
+          <p className="text-dim text-label mt-1">Return to view your vault</p>
         </div>
       </div>
     );

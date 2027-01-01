@@ -170,7 +170,7 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     refreshData();
   }, [refreshData]);
 
-  // Re-sync notifications after unlock so login-time notifications (new device, etc.) are visible
+  // Re-sync notifications and appearance settings after unlock
   useEffect(() => {
     if (!isUnlocked) return;
     const { user } = useAuthStore.getState();
@@ -178,6 +178,23 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     import("./src/services/notificationService").then(({ default: notificationService }) => {
       notificationService.syncNotifications(user.id).then(setNotifications);
     });
+    DatabaseService.getUserSettings(user.id).then((row) => {
+      if (!row) return;
+      setSettings((prev) => {
+        const rowTheme =
+          row.theme === "light" || row.theme === "dark" || row.theme === "system"
+            ? row.theme
+            : prev.theme;
+        const next: AppSettings = {
+          ...prev,
+          theme: rowTheme,
+          accentColor: row.accent_color ?? prev.accentColor,
+        };
+        if (next.theme === prev.theme && next.accentColor === prev.accentColor) return prev;
+        storageService.saveSettings(next);
+        return next;
+      });
+    }).catch((error) => console.error("Theme sync:", error));
   }, [isUnlocked]);
 
   // Remind about backups, at most once a week
@@ -206,25 +223,47 @@ const DataProvider: React.FC<{ children: React.ReactNode }> = ({
     remind().catch((error) => console.error("Backup reminder:", error));
   }, [isUnlocked]);
 
-  // Apply Accent Color Effect
+  // Apply Theme and Accent Color Effect
   useEffect(() => {
-    const root = document.documentElement;
-    const isLight = root.dataset.theme === "light";
-    const token = ACCENT_TOKENS[settings.accentColor];
-    if (token) {
-      root.style.setProperty("--acc", token);
-      if (isLight) root.style.removeProperty("--onacc");
-      else root.style.setProperty("--onacc", "color-mix(in srgb, var(--acc) 15%, black)");
-    } else {
-      root.style.removeProperty("--acc");
-      root.style.removeProperty("--onacc");
+    const mode = settings.theme === "light" || settings.theme === "dark" || settings.theme === "system"
+      ? settings.theme
+      : "dark";
+    try {
+      localStorage.setItem("hushkey_theme", mode);
+    } catch {}
+
+    const media = window.matchMedia?.("(prefers-color-scheme: light)");
+    const apply = () => {
+      const resolved = mode === "system" ? (media?.matches ? "light" : "dark") : mode;
+      const root = document.documentElement;
+      root.dataset.theme = resolved;
+      root.classList.toggle("dark", resolved === "dark");
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", resolved === "light" ? "#dfeaf5" : "#070f1c");
+
+      const isLight = resolved === "light";
+      const token = ACCENT_TOKENS[settings.accentColor];
+      if (token) {
+        root.style.setProperty("--acc", token);
+        if (isLight) root.style.removeProperty("--onacc");
+        else root.style.setProperty("--onacc", "color-mix(in srgb, var(--acc) 15%, black)");
+      } else {
+        root.style.removeProperty("--acc");
+        root.style.removeProperty("--onacc");
+      }
+      const defaultPalette = isLight ? ACCENTS.blue : ACCENTS.amber;
+      const palette = token ? (ACCENTS[settings.accentColor] || defaultPalette) : defaultPalette;
+      palette.split(" ").forEach((hex, i) => {
+        root.style.setProperty(`--color-primary-${SHADES[i]}`, channels(hex));
+      });
+    };
+
+    apply();
+    if (mode === "system" && media) {
+      media.addEventListener("change", apply);
+      return () => media.removeEventListener("change", apply);
     }
-    const defaultPalette = isLight ? ACCENTS.blue : ACCENTS.amber;
-    const palette = token ? (ACCENTS[settings.accentColor] || defaultPalette) : defaultPalette;
-    palette.split(" ").forEach((hex, i) => {
-      root.style.setProperty(`--color-primary-${SHADES[i]}`, channels(hex));
-    });
-  }, [settings.accentColor]);
+  }, [settings.theme, settings.accentColor]);
 
   const addLog = (action: LogEntry["action"], details: string) => {
     const log: LogEntry = {

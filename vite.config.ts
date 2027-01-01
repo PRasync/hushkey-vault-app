@@ -144,7 +144,7 @@ export default defineConfig(({ mode }) => {
           categories: ["productivity", "utilities", "security"],
         },
         workbox: {
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,webp}"],
           // The manifest adds the few icons that an installed app needs
           globIgnores: ["AppImages/**"],
           cleanupOutdatedCaches: true,

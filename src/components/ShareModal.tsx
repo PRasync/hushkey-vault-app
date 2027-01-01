@@ -7,6 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import { useShareStore } from "../stores/shareStore";
 import { Button } from "./ui/Button";
 import { Dialog, DialogHeader } from "./ui/Dialog";
+import { SceneBanner } from "./ui/SceneWindow";
 import { FieldGroup } from "./ui/FieldGroup";
 import { Switch } from "./ui/Switch";
 
@@ -106,7 +107,8 @@ const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose, item, type }) 
   if (!isOpen || !item) return null;
 
   return (
-    <Dialog label={`Share ${item.name}`} onClose={onClose} className="max-w-md">
+    <Dialog label={`Share ${item.name}`} onClose={onClose} className="max-w-md overflow-hidden">
+      <SceneBanner object={passwordProtected ? "bottleSealed" : "bottle"} />
       <DialogHeader title={type === "vault" ? "Share vault" : "Share item"} text={item.name} onClose={onClose} />
 
       <div className="p-6 space-y-4 overflow-y-auto">

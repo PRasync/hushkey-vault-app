@@ -1373,6 +1373,92 @@ html:has(.app) {
       gap: 10px 16px;
     }
   }
+
+  .hk-window {
+    position: relative;
+    width: var(--size-window);
+    max-width: 100%;
+    border-radius: var(--radius-window);
+    overflow: hidden;
+    background: var(--panel);
+    box-shadow: var(--shadow-window);
+  }
+  .hk-window .x {
+    position: absolute;
+    top: 13px;
+    right: 13px;
+    z-index: 4;
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    color: var(--ink);
+  }
+  .hk-window .b {
+    position: relative;
+    padding: 22px 26px 24px;
+  }
+  .hk-window h2 {
+    font-size: 22px;
+    line-height: 25px;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+    margin-bottom: 5px;
+    padding-right: 26px;
+  }
+  .hk-window .s {
+    color: var(--dim);
+    margin-bottom: 20px;
+  }
+  .hk-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 24px;
+  }
+
+  .hk-scene {
+    position: relative;
+    height: 152px;
+    overflow: hidden;
+    --hk-sea: url(/painting/sky-and-sea-day.webp);
+    background: var(--hk-sea) 50% 62% / 760px auto;
+    --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60' preserveAspectRatio='none'%3E%3Cpath d='M0 10Q15 0 30 10T60 10T90 10T120 10V60H0Z'/%3E%3C/svg%3E");
+  }
+  [data-theme="dark"] .hk-scene {
+    --hk-sea: url(/painting/sky-and-sea-night.webp);
+  }
+  .hk-scene::after {
+    content: "";
+    position: absolute;
+    inset: auto -60px -1px;
+    height: 15px;
+    background: var(--panel);
+    -webkit-mask: var(--wave) 40px 0 / 120px 60px repeat-x;
+    mask: var(--wave) 40px 0 / 120px 60px repeat-x;
+  }
+  .hk-scene .o {
+    position: absolute;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    animation: hk-sway 5s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+  .hk-scene .o svg {
+    display: block;
+    height: 104px;
+    filter: drop-shadow(0 9px 9px #04102859);
+  }
+  .hk-scene .o-bottle svg {
+    height: 86px;
+  }
+}
+
+@keyframes hk-sway {
+  0%, 100% {
+    transform: translateX(-50%) translateY(2px) rotate(-3deg);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-5px) rotate(3.5deg);
+  }
 }
 
 /* The soft light behind the sign-in pages, in the accent colour */

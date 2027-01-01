@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, Archive, Bell, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
-  Palette, RefreshCw, SunMoon, Terminal, Trash2,
+  Palette, RefreshCw, Sparkles, Sun, SunMoon, Terminal, Trash2,
 } from "lucide-react";
 import { useData } from "../../App";
 import DatabaseService, { type UserSettingsRow } from "../services/database";
@@ -10,6 +10,7 @@ import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
 import { syncWithServer } from "../stores/connection";
 import { useCommandBarMode } from "../hooks/useCommandBarMode";
+import { isDaySky, useWorldSettings } from "../hooks/useWorldSettings";
 import { readNotificationSettings } from "../utils/notificationSettings";
 import { signOutWithWarning } from "../utils/signOut";
 import type { AccentColor, AppSettings } from "../../types";
@@ -18,9 +19,9 @@ import { ProfilePanel } from "../components/ProfilePanel";
 import { Button } from "../components/ui/Button";
 import { Dialog, DialogHeader } from "../components/ui/Dialog";
 import { SettingGroup, SettingRow } from "../components/ui/SettingRow";
+import { SkyPicker } from "../components/ui/SkyPicker";
 import { Swatches } from "../components/ui/Swatches";
 import { Switch } from "../components/ui/Switch";
-import { Tabs } from "../components/ui/Tabs";
 import { cardClass } from "../components/ui/styles";
 
 /** The two texts at the bottom of the page */
@@ -65,6 +66,7 @@ const Settings: React.FC = () => {
   const { user, lock, autoLockMinutes, setAutoLockMinutes } = useAuthStore();
   const { settings, updateSettings } = useData();
   const [commandBar, setCommandBar] = useCommandBarMode();
+  const { sky, setSky, calmMotion, setCalmMotion } = useWorldSettings();
   const [saved, setSaved] = useState<UserSettingsRow | null>(null);
   const [modal, setModal] = useState<"profile" | "vaultKey" | "privacy" | "terms" | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -218,20 +220,69 @@ const Settings: React.FC = () => {
             }}
           />
         </SettingRow>
-        <SettingRow icon={SunMoon} title="Theme">
-          <Tabs
-            label="Theme"
-            value={
+        <div className="px-[17px] py-3.5">
+          <div className="flex items-center gap-[13px]">
+            <span className="hk-ibox"><Sun size={18} /></span>
+            <div>
+              <p className="text-body-strong text-ink">Sky</p>
+              <p className="text-label text-dim">A day sky is the light theme, a night sky is the dark one</p>
+            </div>
+          </div>
+          {(() => {
+            const themeSetting =
               saved?.theme === "light" || saved?.theme === "dark" || saved?.theme === "system"
                 ? saved.theme
-                : settings.theme ?? "dark"
-            }
-            onChange={(value) => void change("theme", value, { theme: value })}
-            tabs={[
-              { value: "light", label: "Day" },
-              { value: "dark", label: "Night" },
-              { value: "system", label: "Device" },
-            ]}
+                : settings.theme ?? "dark";
+            const prefersDark =
+              typeof window !== "undefined" &&
+              window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            const isDark =
+              themeSetting === "dark" || (themeSetting === "system" && prefersDark);
+            const activeSky = isDark ? sky.night : sky.day;
+            return (
+              <SkyPicker
+                value={activeSky}
+                onChange={(chosen) => {
+                  setSky(chosen);
+                  const nextTheme = isDaySky(chosen) ? "light" : "dark";
+                  void change("theme", nextTheme, { theme: nextTheme });
+                }}
+                className="mt-3 sm:pl-[47px]"
+              />
+            );
+          })()}
+        </div>
+        <SettingRow icon={SunMoon} title="Follow my device" text="Day and night change with your device">
+          {(() => {
+            const themeSetting =
+              saved?.theme === "light" || saved?.theme === "dark" || saved?.theme === "system"
+                ? saved.theme
+                : settings.theme ?? "dark";
+            const prefersDark =
+              typeof window !== "undefined" &&
+              window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+            const isDark =
+              themeSetting === "dark" || (themeSetting === "system" && prefersDark);
+            return (
+              <Switch
+                label="Follow my device"
+                checked={themeSetting === "system"}
+                onChange={(on) => {
+                  const next = on ? "system" : isDark ? "dark" : "light";
+                  void change("theme", next, { theme: next });
+                }}
+              />
+            );
+          })()}
+        </SettingRow>
+        <SettingRow icon={Sparkles} title="Calm motion" text="Less movement across the app">
+          <Switch
+            label="Calm motion"
+            checked={calmMotion}
+            onChange={(on) => {
+              setCalmMotion(on);
+              toast(on ? "Calm motion is on" : "Calm motion is off");
+            }}
           />
         </SettingRow>
         <div className="px-[17px] py-3.5">

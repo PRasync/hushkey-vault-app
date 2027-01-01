@@ -4,6 +4,9 @@ export interface SceneState {
   night: number;
   lamp: number;
   rough: number;
+  gold: number;
+  storm: number;
+  aur: number;
   paused: boolean;
 }
 
@@ -190,10 +193,23 @@ export async function mountScene(
   });
 
   const target: SceneState = { ...initial };
-  const current = { night: initial.night, lamp: initial.lamp, rough: initial.rough, mx: 0, my: 0 };
+  const current = {
+    night: initial.night,
+    lamp: initial.lamp,
+    rough: initial.rough,
+    gold: initial.gold,
+    storm: initial.storm,
+    aur: initial.aur,
+    flash: 0,
+    boltX: 500,
+    boltSeed: 1,
+    mx: 0,
+    my: 0,
+  };
   const ptr = [0, 0];
   let t = 20;
   let ang = 2.4;
+  let nextStrike = 5 + Math.random() * 9;
   let last = 0;
   let rafId = 0;
   let ready = true;
@@ -235,19 +251,19 @@ export async function mountScene(
     f("M", current.mx, current.my);
     f("wetn", target.paused ? 0 : 1);
     f("cut", 0);
-    f("bolt", 500, 0, 1);
+    f("bolt", current.boltX, 0, current.boltSeed);
     f("B", 0, 0, 0, 0);
     f("rr", 0);
     f("T", t);
     f("N", current.night);
     f("L", current.lamp);
     f("rough", current.rough);
-    f("gold", 0);
-    f("storm", 0);
-    f("aur", 0);
+    f("gold", current.gold);
+    f("storm", current.storm);
+    f("aur", current.aur);
     f("fb", 0);
     f("fi", 0);
-    f("flash", 0);
+    f("flash", current.flash);
     f("ang", ang);
     f("boost", 0);
     f("shade", 0);
@@ -265,21 +281,39 @@ export async function mountScene(
     const e = 1 - Math.exp(-dt * 3.6);
     current.mx += (ptr[0] - current.mx) * e;
     current.my += (ptr[1] - current.my) * e;
-    current.night += (target.night - current.night) * Math.min(1, dt * 4);
+    const skyRate = Math.min(1, dt * 4);
+    current.night += (target.night - current.night) * skyRate;
+    current.gold += (target.gold - current.gold) * skyRate;
+    current.storm += (target.storm - current.storm) * skyRate;
+    current.aur += (target.aur - current.aur) * skyRate;
     current.lamp += (target.lamp - current.lamp) * Math.min(1, dt * 9);
     current.rough += (target.rough - current.rough) * Math.min(1, dt * 2);
+    current.flash *= Math.exp(-dt * 7);
 
     if (!target.paused) {
       t += dt;
       ang += dt * 0.42;
+      if (current.storm > 0.5) {
+        nextStrike -= dt;
+        if (nextStrike <= 0) {
+          current.flash = 0.45 + Math.random() * 0.45;
+          current.boltX = 320 + Math.random() * 680;
+          current.boltSeed = Math.random() * 100;
+          nextStrike = 5 + Math.random() * 9;
+        }
+      }
     }
 
     paint();
 
     const settling =
       Math.abs(target.night - current.night) > 0.002 ||
+      Math.abs(target.gold - current.gold) > 0.002 ||
+      Math.abs(target.storm - current.storm) > 0.002 ||
+      Math.abs(target.aur - current.aur) > 0.002 ||
       Math.abs(target.lamp - current.lamp) > 0.002 ||
-      Math.abs(target.rough - current.rough) > 0.002;
+      Math.abs(target.rough - current.rough) > 0.002 ||
+      current.flash > 0.005;
 
     if (!target.paused || settling) {
       rafId = requestAnimationFrame(loop);

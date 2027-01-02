@@ -10,11 +10,13 @@ import { Button } from "../ui/Button";
 import { FieldGroup } from "../ui/FieldGroup";
 import { IconButton } from "../ui/IconButton";
 import { StrengthMeter } from "../ui/StrengthMeter";
+import { readOwnFields } from "../../utils/ownFields";
 import { brandName, CARD_BRANDS, CardBrand } from "./CardPicture";
 import { FIELDS, fieldId, spaced, type Field, type ItemData } from "./fields";
+import { OwnFieldsForm } from "./OwnFieldsForm";
 
 /** HushKey keeps these itself, so other password managers stay out */
-const NO_AUTOFILL = {
+export const NO_AUTOFILL = {
   autoComplete: "off",
   "data-form-type": "other",
   "data-lpignore": "true",
@@ -277,6 +279,8 @@ export const ItemForm: React.FC<{
           />
         </div>
       )}
+
+      <OwnFieldsForm fields={readOwnFields(data)} errors={errors} onChange={(next) => onChange("ownFields", next)} />
     </div>
   );
 };

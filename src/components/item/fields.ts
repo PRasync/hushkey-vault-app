@@ -1,4 +1,5 @@
 import { ItemType, type Item } from "../../../types";
+import { ownFieldError, readOwnFields } from "../../utils/ownFields";
 import { websiteUrl } from "../../utils/website";
 
 export type ItemData = Record<string, any>;
@@ -169,6 +170,10 @@ export function findErrors(item: Partial<Item>): Record<string, string> {
   }
   if (item.type === ItemType.ID_CARD && !data.idName?.trim() && !data.fullName?.trim()) {
     errors.idName = "Fill in the kind of ID or the full name";
+  }
+  for (const field of readOwnFields(data)) {
+    const error = ownFieldError(field);
+    if (error) errors[`own-${field.id}-${error.part}`] = error.text;
   }
   return errors;
 }

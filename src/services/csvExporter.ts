@@ -1,5 +1,6 @@
 import { Item, ItemType, Vault, Category } from "../../types";
 import EncryptionService from "./encryption";
+import { cleanOwnFields, readOwnFields } from "../utils/ownFields";
 
 /** The CSV column of each item field */
 const COLUMNS: Partial<Record<ItemType, Record<string, string>>> = {
@@ -77,6 +78,12 @@ class CSVExporter {
     return str;
   }
 
+  /** As JSON, so that an import can read them back */
+  private ownFields(item: Item): string {
+    const fields = readOwnFields(item.data);
+    return fields.length > 0 ? JSON.stringify(fields) : "";
+  }
+
   async exportVaults(vaults: Vault[]): Promise<string> {
     const headers = ["ID", "Name", "Description", "Created", "Items Count"];
     const rows = [headers.join(",")];
@@ -122,6 +129,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -140,6 +148,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated), // Duplicated column name in original, keeping consistent
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -162,6 +171,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -184,6 +194,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -211,6 +222,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -240,6 +252,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -256,6 +269,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -270,6 +284,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -289,6 +304,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -306,6 +322,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -328,6 +345,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -348,6 +366,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -371,6 +390,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -392,6 +412,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -414,6 +435,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -434,6 +456,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -453,6 +476,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -470,6 +494,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -492,6 +517,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -512,6 +538,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -532,6 +559,7 @@ class CSVExporter {
       "Favorite",
       "Created",
       "Updated",
+      "Own fields",
     ];
     const rows = [headers.join(",")];
 
@@ -550,6 +578,7 @@ class CSVExporter {
         this.escapeCSV(item.isFavorite),
         this.escapeCSV(item.lastUpdated),
         this.escapeCSV(item.lastUpdated),
+        this.escapeCSV(this.ownFields(item)),
       ];
       rows.push(row.join(","));
     }
@@ -607,6 +636,14 @@ class CSVExporter {
         const [first, ...rest] = row["Full Name"].split(" ");
         data.firstName = first;
         data.lastName = rest.join(" ");
+      }
+      if (row["Own fields"]) {
+        try {
+          data.ownFields = cleanOwnFields({ ownFields: JSON.parse(row["Own fields"]) });
+        } catch {
+          // Changed by hand: keep the text
+          data.ownFields = [{ id: crypto.randomUUID(), label: "Own fields", kind: "hidden", value: row["Own fields"] }];
+        }
       }
       return {
         id: crypto.randomUUID(),

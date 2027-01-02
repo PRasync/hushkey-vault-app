@@ -1,4 +1,5 @@
 import { Item, Vault, ItemType } from '../../types';
+import { ownFieldsText } from './ownFields';
 
 /**
  * Search utility functions for testing and validation
@@ -33,6 +34,7 @@ export function searchVault(query: string, items: Item[], vaults: Vault[]): Sear
     // Common fields across all types
     if (data.username?.toLowerCase().includes(searchTerm)) return true;
     if (data.content?.toLowerCase().includes(searchTerm)) return true;
+    if (ownFieldsText(data).toLowerCase().includes(searchTerm)) return true;
     
     // Type-specific fields
     switch (item.type) {

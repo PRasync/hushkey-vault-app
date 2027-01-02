@@ -1,4 +1,5 @@
 import React from "react";
+import { SoundService } from "../../services/soundService";
 
 export const Switch: React.FC<{
   label: string;
@@ -12,7 +13,10 @@ export const Switch: React.FC<{
     aria-checked={checked}
     aria-label={label}
     disabled={disabled}
-    onClick={() => onChange(!checked)}
+    onClick={() => {
+      SoundService.play(!checked ? "toggle-on" : "toggle-off");
+      onChange(!checked);
+    }}
     className="tap hk-switch disabled:opacity-50 disabled:cursor-not-allowed"
   >
     <span />

@@ -2,10 +2,11 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, Archive, Bell, ChevronRight, Clock, Copy, EyeOff, HardDrive, KeyRound, Layers, List, Lock, LogOut,
-  Palette, RefreshCw, Sparkles, Sun, SunMoon, Terminal, Trash2,
+  Palette, RefreshCw, Sparkles, Sun, SunMoon, Terminal, Trash2, Volume2,
 } from "lucide-react";
 import { useData } from "../../App";
 import DatabaseService, { type UserSettingsRow } from "../services/database";
+import { SOUND_SETS, SoundService } from "../services/soundService";
 import { useAuthStore } from "../stores/auth";
 import { toast, toastError } from "../stores/feedback";
 import { syncWithServer } from "../stores/connection";
@@ -67,6 +68,9 @@ const Settings: React.FC = () => {
   const { settings, updateSettings } = useData();
   const [commandBar, setCommandBar] = useCommandBarMode();
   const { sky, setSky, calmMotion, setCalmMotion } = useWorldSettings();
+  const [soundsOn, setSoundsOn] = useState(() => SoundService.isEnabled());
+  const [soundPack, setSoundPack] = useState(() => SoundService.getPack());
+  const [soundVol, setSoundVol] = useState(() => Math.round(SoundService.getVolume() * 100));
   const [saved, setSaved] = useState<UserSettingsRow | null>(null);
   const [modal, setModal] = useState<"profile" | "vaultKey" | "privacy" | "terms" | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -285,6 +289,60 @@ const Settings: React.FC = () => {
             }}
           />
         </SettingRow>
+        <SettingRow icon={Volume2} title="Sounds" text="Small sounds confirm what you did">
+          <Switch
+            label="Sounds"
+            checked={soundsOn}
+            onChange={(on) => {
+              SoundService.setEnabled(on);
+              setSoundsOn(on);
+              if (on) SoundService.play("toggle-on");
+            }}
+          />
+        </SettingRow>
+        {soundsOn && (
+          <>
+            <SettingRow title="Sound set">
+              <select
+                aria-label="Sound set"
+                value={soundPack}
+                onChange={(event) => {
+                  const pack = event.target.value;
+                  SoundService.setPack(pack);
+                  setSoundPack(pack);
+                  SoundService.play("success");
+                }}
+                className="h-9 max-w-[9.5rem] px-3 rounded-control bg-well shadow-well border border-divider text-button text-ink"
+              >
+                {SOUND_SETS.map((pack) => (
+                  <option key={pack.name} value={pack.name} className="bg-panel text-ink">
+                    {pack.label}
+                  </option>
+                ))}
+              </select>
+            </SettingRow>
+            <SettingRow title="Volume">
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  aria-label="Volume"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={soundVol}
+                  onChange={(event) => {
+                    const vol = Number(event.target.value);
+                    SoundService.setVolume(vol / 100);
+                    setSoundVol(vol);
+                    SoundService.play("volume-change");
+                  }}
+                  className="w-28 accent-[var(--acc)]"
+                />
+                <span className="w-10 text-right text-label text-dim tabular-nums">{soundVol}%</span>
+              </div>
+            </SettingRow>
+          </>
+        )}
         <div className="px-[17px] py-3.5">
           <p id="accent" className="flex items-center gap-[13px] text-body-strong text-ink">
             <span className="hk-ibox"><Palette size={18} /></span>

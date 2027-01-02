@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useData } from "../../../App";
+import { SoundService } from "../../services/soundService";
 import { copySecret, useClipboard } from "../../stores/clipboard";
 
 const chipText = (name: string) => {
@@ -41,6 +42,7 @@ export const CopyButton: React.FC<{
         event.stopPropagation();
         await copySecret(id, value, settings.clipboardClearSeconds);
         if (useClipboard.getState().copiedId !== id) return;
+        SoundService.play("copy");
         setDone(true);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setDone(false), 1300);

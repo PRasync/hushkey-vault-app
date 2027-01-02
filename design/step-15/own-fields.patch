@@ -1,0 +1,823 @@
+diff --git a/src/components/CommandWorkspace.tsx b/src/components/CommandWorkspace.tsx
+index 8ace2f3..8832fce 100644
+--- a/src/components/CommandWorkspace.tsx
++++ b/src/components/CommandWorkspace.tsx
+@@ -12,6 +12,7 @@ import { canLeave } from "../hooks/useUnsavedChanges";
+ import { isListed } from "../utils/archive";
+ import { itemSummary } from "../utils/itemSummary";
+ import { signOutWithWarning } from "../utils/signOut";
++import { ownFieldsText } from "../utils/ownFields";
+ import { Item, ItemType } from "../../types";
+ import { ItemTypeIcon, typeColor } from "./itemTypes";
+ import { SiteIcon } from "./SiteIcon";
+@@ -77,6 +78,7 @@ function matchesItem(item: Item, term: string): boolean {
+     data?.email,
+     data?.firstName,
+     data?.lastName,
++    ownFieldsText(data),
+   ]
+     .filter(Boolean)
+     .join(" ")
+diff --git a/src/components/item/ItemForm.tsx b/src/components/item/ItemForm.tsx
+index 5d8e383..3642d51 100644
+--- a/src/components/item/ItemForm.tsx
++++ b/src/components/item/ItemForm.tsx
+@@ -10,11 +10,13 @@ import { Button } from "../ui/Button";
+ import { FieldGroup } from "../ui/FieldGroup";
+ import { IconButton } from "../ui/IconButton";
+ import { StrengthMeter } from "../ui/StrengthMeter";
++import { readOwnFields } from "../../utils/ownFields";
+ import { brandName, CARD_BRANDS, CardBrand } from "./CardPicture";
+ import { FIELDS, fieldId, spaced, type Field, type ItemData } from "./fields";
++import { OwnFieldsForm } from "./OwnFieldsForm";
+ 
+ /** HushKey keeps these itself, so other password managers stay out */
+-const NO_AUTOFILL = {
++export const NO_AUTOFILL = {
+   autoComplete: "off",
+   "data-form-type": "other",
+   "data-lpignore": "true",
+@@ -277,6 +279,8 @@ export const ItemForm: React.FC<{
+           />
+         </div>
+       )}
++
++      <OwnFieldsForm fields={readOwnFields(data)} errors={errors} onChange={(next) => onChange("ownFields", next)} />
+     </div>
+   );
+ };
+diff --git a/src/components/item/ItemView.tsx b/src/components/item/ItemView.tsx
+index 556034d..112fa83 100644
+--- a/src/components/item/ItemView.tsx
++++ b/src/components/item/ItemView.tsx
+@@ -9,6 +9,7 @@ import { generateTOTP } from "../../services/passwordGenerator";
+ import { checkUrlSupports2FA } from "../../services/twoFactorChecker";
+ import { generateWifiQR } from "../../services/wifiDetector";
+ import { lastDigits } from "../../utils/itemSummary";
++import { readOwnFields } from "../../utils/ownFields";
+ import { CopyButton } from "../ui/CopyButton";
+ import { FieldGroup } from "../ui/FieldGroup";
+ import { IconButton } from "../ui/IconButton";
+@@ -26,6 +27,9 @@ const STRENGTH = {
+   strong: { level: 3 as const, text: "Strong", className: "text-ok" },
+ };
+ 
++const longDate = (value: string) =>
++  isNaN(Date.parse(value)) ? value : new Date(value).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" });
++
+ /** One value inside a FieldGroup, with buttons to show and copy it */
+ const Value: React.FC<{
+   id: string;
+@@ -151,6 +155,7 @@ export const ItemView: React.FC<{
+   isShared?: boolean;
+ }> = ({ item, isShared }) => {
+   const data = (item.data ?? {}) as ItemData;
++  const ownFields = readOwnFields(data).filter(({ value }) => value.trim());
+   const [showQr, setShowQr] = useState(false);
+   const [showPhoto, setShowPhoto] = useState(false);
+   const picture = useRef<HTMLDivElement>(null);
+@@ -347,6 +352,27 @@ export const ItemView: React.FC<{
+         </div>
+       )}
+ 
++      {ownFields.length > 0 && (
++        <section>
++          <h2 className="mb-2 text-body-strong text-ink">Your own fields</h2>
++          <FieldGroup>
++            {ownFields.map(({ id, label, kind, value }, index) => {
++              const common = { id: `${item.id}-own-${id}`, label: label || "No name", value };
++              switch (kind) {
++                case "hidden":
++                  return <Value key={`${id}-${index}`} {...common} mono hidden="••••••••••" />;
++                case "date":
++                  return <Value key={`${id}-${index}`} {...common} text={longDate(value)} />;
++                case "link":
++                  return <WebsiteField key={`${id}-${index}`} label={common.label} value={value} onChange={() => {}} isEditing={false} labelClass="" />;
++                default:
++                  return <Value key={`${id}-${index}`} {...common} />;
++              }
++            })}
++          </FieldGroup>
++        </section>
++      )}
++
+       {item.notes && item.type !== ItemType.NOTE && (
+         <FieldGroup>
+           <div className="hk-field">
+diff --git a/src/components/item/OwnFieldsForm.tsx b/src/components/item/OwnFieldsForm.tsx
+new file mode 100644
+index 0000000..18ba596
+--- /dev/null
++++ b/src/components/item/OwnFieldsForm.tsx
+@@ -0,0 +1,152 @@
++import React, { useEffect, useRef, useState } from "react";
++import { ArrowDown, ArrowUp, Calendar, Eye, EyeOff, Link, Lock, Text, Trash2 } from "lucide-react";
++import type { OwnField, OwnFieldKind } from "../../../types";
++import { MAX_OWN_FIELDS, MAX_OWN_LABEL, MAX_OWN_VALUE, ownFieldError } from "../../utils/ownFields";
++import { Button } from "../ui/Button";
++import { FieldGroup } from "../ui/FieldGroup";
++import { IconButton } from "../ui/IconButton";
++import { Menu } from "../ui/Menu";
++import { fieldId } from "./fields";
++import { errorProps, FieldError, NO_AUTOFILL } from "./ItemForm";
++
++const KINDS: { kind: OwnFieldKind; name: string; icon: React.ElementType; example: string }[] = [
++  { kind: "text", name: "Text", icon: Text, example: "Member number" },
++  { kind: "hidden", name: "Hidden", icon: Lock, example: "Secret answer" },
++  { kind: "date", name: "Date", icon: Calendar, example: "Renew before" },
++  { kind: "link", name: "Link", icon: Link, example: "Help page" },
++];
++
++const OwnFieldRow: React.FC<{
++  field: OwnField;
++  /** Saving was tried, so show what is wrong */
++  checked: boolean;
++  isFirst: boolean;
++  isLast: boolean;
++  onChange: (next: Partial<OwnField>) => void;
++  onMove: (step: -1 | 1) => void;
++  onRemove: () => void;
++}> = ({ field, checked, isFirst, isLast, onChange, onMove, onRemove }) => {
++  const { id, label, kind, value } = field;
++  const [show, setShow] = useState(false);
++  const { name, example } = KINDS.find((entry) => entry.kind === kind)!;
++  const error = checked ? ownFieldError(field) : null;
++  const labelId = fieldId(`own-${id}-label`);
++  const valueId = fieldId(`own-${id}-value`);
++  const labelError = error?.part === "label" ? error.text : undefined;
++  const valueError = error?.part === "value" ? error.text : undefined;
++  const title = label.trim() || `${name.toLowerCase()} field`;
++
++  return (
++    <FieldGroup className="overflow-hidden">
++      <div className={`hk-field ${labelError ? "hk-field-bad" : ""}`}>
++        <label htmlFor={labelId} className="block text-label text-dim">Name of the {name.toLowerCase()} field</label>
++        <div className="flex items-center gap-1">
++          <input
++            {...NO_AUTOFILL}
++            {...errorProps(labelId, labelError)}
++            className="focus-visible:!shadow-none"
++            maxLength={MAX_OWN_LABEL}
++            placeholder={example}
++            value={label}
++            onChange={(event) => onChange({ label: event.target.value })}
++          />
++          <Menu
++            label={`More options for ${title}`}
++            options={[
++              !isFirst && { label: "Move up", icon: ArrowUp, onSelect: () => onMove(-1) },
++              !isLast && { label: "Move down", icon: ArrowDown, onSelect: () => onMove(1) },
++              { label: "Remove", icon: Trash2, onSelect: onRemove, danger: true },
++            ]}
++          />
++        </div>
++        <FieldError id={labelId} text={labelError} />
++      </div>
++      <div className={`hk-field ${valueError ? "hk-field-bad" : ""}`}>
++        <label htmlFor={valueId} className="block text-label text-dim">{kind === "link" ? "Address" : kind === "date" ? "Day" : "Value"}</label>
++        <div className="flex items-center gap-1">
++          <input
++            {...NO_AUTOFILL}
++            {...errorProps(valueId, valueError)}
++            type={kind === "date" ? "date" : kind === "hidden" && !show ? "password" : "text"}
++            autoComplete={kind === "hidden" ? "new-password" : "off"}
++            inputMode={kind === "link" ? "url" : undefined}
++            autoCapitalize={kind === "text" ? undefined : "none"}
++            spellCheck={false}
++            className={`focus-visible:!shadow-none ${kind === "hidden" ? "font-mono text-secret" : ""}`}
++            maxLength={kind === "date" ? undefined : MAX_OWN_VALUE}
++            value={value}
++            onChange={(event) => onChange({ value: event.target.value })}
++          />
++          {kind === "hidden" && (
++            <IconButton label={`${show ? "Hide" : "Show"} ${title}`} onClick={() => setShow(!show)}>
++              {show ? <EyeOff size={18} /> : <Eye size={18} />}
++            </IconButton>
++          )}
++        </div>
++        <FieldError id={valueId} text={valueError} />
++      </div>
++    </FieldGroup>
++  );
++};
++
++/** Fields that a person adds to an item. They are saved with the item. */
++export const OwnFieldsForm: React.FC<{
++  fields: OwnField[];
++  errors: Record<string, string>;
++  onChange: (fields: OwnField[]) => void;
++}> = ({ fields, errors, onChange }) => {
++  const [added, setAdded] = useState("");
++  const list = useRef<HTMLFieldSetElement>(null);
++
++  // Start typing in the new field at once
++  useEffect(() => {
++    if (added) document.getElementById(fieldId(`own-${added}-label`))?.focus();
++  }, [added]);
++
++  const add = (kind: OwnFieldKind) => {
++    const id = crypto.randomUUID();
++    onChange([...fields, { id, label: "", kind, value: "" }]);
++    setAdded(id);
++  };
++  const move = (index: number, step: -1 | 1) => {
++    const next = [...fields];
++    [next[index], next[index + step]] = [next[index + step], next[index]];
++    onChange(next);
++  };
++  const remove = (id: string) => {
++    onChange(fields.filter((field) => field.id !== id));
++    list.current?.focus(); // the button that had the focus is gone
++  };
++
++  return (
++    <fieldset ref={list} tabIndex={-1} className="outline-none">
++      <legend className="mb-2 text-body-strong text-ink">Your own fields</legend>
++      <div className="space-y-3">
++        {fields.map((field, index) => (
++          <OwnFieldRow
++            key={field.id}
++            field={field}
++            checked={!!(errors[`own-${field.id}-label`] || errors[`own-${field.id}-value`])}
++            isFirst={index === 0}
++            isLast={index === fields.length - 1}
++            onChange={(next) => onChange(fields.map((other) => (other.id === field.id ? { ...other, ...next } : other)))}
++            onMove={(step) => move(index, step)}
++            onRemove={() => remove(field.id)}
++          />
++        ))}
++        {fields.length < MAX_OWN_FIELDS ? (
++          <div role="group" aria-label="Add a field" className="flex flex-wrap items-center gap-2">
++            <span className="w-full text-label text-dim">Add a field</span>
++            {KINDS.map(({ kind, name, icon: Icon }) => (
++              <Button key={kind} aria-label={`Add a ${name.toLowerCase()} field`} onClick={() => add(kind)}>
++                <Icon size={16} /> {name}
++              </Button>
++            ))}
++          </div>
++        ) : (
++          <p className="text-label text-dim">An item can have {MAX_OWN_FIELDS} of your own fields.</p>
++        )}
++      </div>
++    </fieldset>
++  );
++};
+diff --git a/src/components/item/fields.ts b/src/components/item/fields.ts
+index 83c7fc2..4fbb73b 100644
+--- a/src/components/item/fields.ts
++++ b/src/components/item/fields.ts
+@@ -1,4 +1,5 @@
+ import { ItemType, type Item } from "../../../types";
++import { ownFieldError, readOwnFields } from "../../utils/ownFields";
+ import { websiteUrl } from "../../utils/website";
+ 
+ export type ItemData = Record<string, any>;
+@@ -170,5 +171,9 @@ export function findErrors(item: Partial<Item>): Record<string, string> {
+   if (item.type === ItemType.ID_CARD && !data.idName?.trim() && !data.fullName?.trim()) {
+     errors.idName = "Fill in the kind of ID or the full name";
+   }
++  for (const field of readOwnFields(data)) {
++    const error = ownFieldError(field);
++    if (error) errors[`own-${field.id}-${error.part}`] = error.text;
++  }
+   return errors;
+ }
+diff --git a/src/pages/ItemDetail.tsx b/src/pages/ItemDetail.tsx
+index 02fd594..929ba1d 100644
+--- a/src/pages/ItemDetail.tsx
++++ b/src/pages/ItemDetail.tsx
+@@ -15,6 +15,7 @@ import { Item, ItemType } from "../../types";
+ import { FileAttachments } from "../components/FileAttachments";
+ import { FieldError, errorProps, ItemForm } from "../components/item/ItemForm";
+ import { ItemView } from "../components/item/ItemView";
++import { cleanOwnFields } from "../utils/ownFields";
+ import { fieldId, findErrors } from "../components/item/fields";
+ import { ItemTypeIcon, typeColor, typeInText, typeLabel } from "../components/itemTypes";
+ import MoveToVaultModal from "../components/MoveToVaultModal";
+@@ -220,7 +221,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
+     }
+ 
+     const before = JSON.parse(saved) as Partial<Item>;
+-    const data = { ...item.data } as Item["data"];
++    const data = { ...item.data, ownFields: cleanOwnFields(item.data) } as Item["data"];
+     if (data.password && (isNew || data.password !== before.data?.password)) {
+       data.passwordLastModified = new Date().toISOString();
+     }
+diff --git a/src/services/csvExporter.ts b/src/services/csvExporter.ts
+index b4302b1..895d8d7 100644
+--- a/src/services/csvExporter.ts
++++ b/src/services/csvExporter.ts
+@@ -1,5 +1,6 @@
+ import { Item, ItemType, Vault, Category } from "../../types";
+ import EncryptionService from "./encryption";
++import { cleanOwnFields, readOwnFields } from "../utils/ownFields";
+ 
+ /** The CSV column of each item field */
+ const COLUMNS: Partial<Record<ItemType, Record<string, string>>> = {
+@@ -77,6 +78,12 @@ class CSVExporter {
+     return str;
+   }
+ 
++  /** As JSON, so that an import can read them back */
++  private ownFields(item: Item): string {
++    const fields = readOwnFields(item.data);
++    return fields.length > 0 ? JSON.stringify(fields) : "";
++  }
++
+   async exportVaults(vaults: Vault[]): Promise<string> {
+     const headers = ["ID", "Name", "Description", "Created", "Items Count"];
+     const rows = [headers.join(",")];
+@@ -122,6 +129,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -140,6 +148,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated), // Duplicated column name in original, keeping consistent
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -162,6 +171,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -184,6 +194,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -211,6 +222,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -240,6 +252,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -256,6 +269,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -270,6 +284,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -289,6 +304,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -306,6 +322,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -328,6 +345,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -348,6 +366,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -371,6 +390,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -392,6 +412,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -414,6 +435,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -434,6 +456,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -453,6 +476,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -470,6 +494,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -492,6 +517,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -512,6 +538,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -532,6 +559,7 @@ class CSVExporter {
+       "Favorite",
+       "Created",
+       "Updated",
++      "Own fields",
+     ];
+     const rows = [headers.join(",")];
+ 
+@@ -550,6 +578,7 @@ class CSVExporter {
+         this.escapeCSV(item.isFavorite),
+         this.escapeCSV(item.lastUpdated),
+         this.escapeCSV(item.lastUpdated),
++        this.escapeCSV(this.ownFields(item)),
+       ];
+       rows.push(row.join(","));
+     }
+@@ -608,6 +637,14 @@ class CSVExporter {
+         data.firstName = first;
+         data.lastName = rest.join(" ");
+       }
++      if (row["Own fields"]) {
++        try {
++          data.ownFields = cleanOwnFields({ ownFields: JSON.parse(row["Own fields"]) });
++        } catch {
++          // Changed by hand: keep the text
++          data.ownFields = [{ id: crypto.randomUUID(), label: "Own fields", kind: "hidden", value: row["Own fields"] }];
++        }
++      }
+       return {
+         id: crypto.randomUUID(),
+         type,
+diff --git a/src/utils/ownFields.ts b/src/utils/ownFields.ts
+new file mode 100644
+index 0000000..baa15fd
+--- /dev/null
++++ b/src/utils/ownFields.ts
+@@ -0,0 +1,46 @@
++import type { OwnField, OwnFieldKind } from "../../types";
++import { websiteUrl } from "./website";
++
++export const MAX_OWN_FIELDS = 20;
++export const MAX_OWN_LABEL = 40;
++export const MAX_OWN_VALUE = 2000;
++
++const KINDS: OwnFieldKind[] = ["text", "hidden", "date", "link"];
++
++/** The own fields of an item. Shared links and CSV files come from outside, so check every part. */
++export function readOwnFields(data: unknown): OwnField[] {
++  const list = (data as { ownFields?: unknown } | null | undefined)?.ownFields;
++  if (!Array.isArray(list)) return [];
++  return list
++    .filter((field) => field && typeof field.label === "string" && typeof field.value === "string")
++    .map(({ id, label, kind, value }, index) => ({
++      id: typeof id === "string" && id ? id : `own-${index}`,
++      label,
++      // An unknown kind may be a secret from a newer version
++      kind: KINDS.includes(kind) ? kind : "hidden",
++      value,
++    }));
++}
++
++/** What is saved: no spaces around names, and no empty rows. Undefined when nothing is left. */
++export function cleanOwnFields(data: unknown): OwnField[] | undefined {
++  const fields = readOwnFields(data)
++    .map((field) => ({ ...field, label: field.label.trim() }))
++    .filter(({ label, value }) => label || value.trim());
++  return fields.length > 0 ? fields : undefined;
++}
++
++/** What must be put right, and in which of the two inputs */
++export function ownFieldError({ label, kind, value }: OwnField): { part: "label" | "value"; text: string } | null {
++  if (!label.trim() && value.trim()) return { part: "label", text: "Give this field a name" };
++  if (kind === "link" && value.trim() && !websiteUrl(value)) {
++    return { part: "value", text: "This does not look like a website address" };
++  }
++  return null;
++}
++
++/** Names and values for the search. Never the value of a hidden field. */
++export const ownFieldsText = (data: unknown): string =>
++  readOwnFields(data)
++    .map(({ label, kind, value }) => (kind === "hidden" ? label : `${label} ${value}`))
++    .join(" ");
+diff --git a/src/utils/searchUtils.ts b/src/utils/searchUtils.ts
+index fc765da..61a8c86 100644
+--- a/src/utils/searchUtils.ts
++++ b/src/utils/searchUtils.ts
+@@ -1,4 +1,5 @@
+ import { Item, Vault, ItemType } from '../../types';
++import { ownFieldsText } from './ownFields';
+ 
+ /**
+  * Search utility functions for testing and validation
+@@ -33,6 +34,7 @@ export function searchVault(query: string, items: Item[], vaults: Vault[]): Sear
+     // Common fields across all types
+     if (data.username?.toLowerCase().includes(searchTerm)) return true;
+     if (data.content?.toLowerCase().includes(searchTerm)) return true;
++    if (ownFieldsText(data).toLowerCase().includes(searchTerm)) return true;
+     
+     // Type-specific fields
+     switch (item.type) {
+diff --git a/tests/ownFields.test.tsx b/tests/ownFields.test.tsx
+new file mode 100644
+index 0000000..b16adc6
+--- /dev/null
++++ b/tests/ownFields.test.tsx
+@@ -0,0 +1,199 @@
++import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
++import { HashRouter, Route, Routes } from "react-router-dom";
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { ItemType, type Item, type OwnField } from "../types";
++import { login, resetApp, unlock } from "./helpers";
++import { network } from "./setup";
++import { ItemView } from "../src/components/item/ItemView";
++import ItemDetail from "../src/pages/ItemDetail";
++import BackupService from "../src/services/backupService";
++import CSVExporter from "../src/services/csvExporter";
++import DatabaseService from "../src/services/database";
++import HushKeyBackupService from "../src/services/hushkeyBackup";
++import ShareEncryptionService from "../src/services/shareEncryption";
++import SyncService from "../src/services/syncService";
++import { buildVaultShare } from "../src/services/vaultShare";
++import { useFeedback } from "../src/stores/feedback";
++import { useItemStore } from "../src/stores/itemStore";
++import { cleanOwnFields, readOwnFields } from "../src/utils/ownFields";
++import { searchVault } from "../src/utils/searchUtils";
++
++vi.mock("../src/supabaseClient", () => import("./fakeSupabase"));
++vi.mock("../src/services/soundService", () => ({
++  SoundService: new Proxy({}, { get: () => () => {} }),
++}));
++vi.mock("../App", () => ({ useData: () => ({ settings: { clipboardClearSeconds: 30 } }) }));
++vi.spyOn(console, "error").mockImplementation(() => {});
++window.matchMedia ??= (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as any;
++
++const FIELDS: OwnField[] = [
++  { id: "a", label: "Member number", kind: "text", value: 'HC-20, "gold"\nline 2' },
++  { id: "b", label: "Secret answer", kind: "hidden", value: "blue-otter" },
++  { id: "c", label: "Renew before", kind: "date", value: "2031-01-02" },
++  { id: "d", label: "Help page", kind: "link", value: "https://help.example.com" },
++];
++const withFields = (name = "Bank") => {
++  const item = login(name);
++  return { ...item, data: { ...item.data, ownFields: FIELDS } };
++};
++
++let key: Uint8Array;
++let vault: Awaited<ReturnType<typeof DatabaseService.createVault>>;
++let itemId: string;
++
++beforeEach(async () => {
++  await resetApp();
++  useFeedback.setState({ toasts: [], question: null });
++  key = unlock();
++  vault = await DatabaseService.createVault("user-1", "Family", "User", key);
++  itemId = (await DatabaseService.createItem(vault.id, withFields(), key)).id;
++  await useItemStore.getState().loadItems();
++});
++afterEach(cleanup);
++
++const onServer = async () => (await DatabaseService.getItems(vault.id, key)).map(({ data }) => data.ownFields);
++const open = (page: string) => {
++  window.location.hash = page;
++  render(
++    <HashRouter>
++      <Routes>
++        <Route path="/items/new" element={<ItemDetail isNew />} />
++        <Route path="/items/:itemId" element={<ItemDetail />} />
++      </Routes>
++    </HashRouter>
++  );
++};
++const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole("button", { name }));
++const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
++const saved = () => waitFor(() => expect(useFeedback.getState().toasts.map(({ text }) => text)).toContain("Saved"));
++
++describe("the form", () => {
++  it("adds fields, asks for what is missing, and saves them without empty rows", async () => {
++    open("/items/new?type=NOTE");
++    await screen.findByLabelText("Name");
++    type("Name", "Passport");
++    await press("Add a hidden field");
++    expect(document.activeElement).toBe(screen.getByLabelText("Name of the hidden field"));
++    type("Value", "blue-otter");
++    expect((screen.getByLabelText("Value") as HTMLInputElement).type).toBe("password");
++    await press("Save");
++    await screen.findByText("Give this field a name");
++    type("Name of the hidden field", " Secret answer ");
++    expect(screen.queryByText("Give this field a name")).toBeNull();
++
++    await press("Add a link field");
++    type("Name of the link field", "Help page");
++    type("Address", "javascript:alert(1)");
++    await press("Save");
++    await screen.findByText("This does not look like a website address");
++    type("Address", "help.example.com");
++    await press("Add a date field");
++    await press("Save");
++    await saved();
++    const item = useItemStore.getState().items.find(({ name }) => name === "Passport")!;
++    expect(item.data.ownFields).toEqual([
++      { id: expect.any(String), label: "Secret answer", kind: "hidden", value: "blue-otter" },
++      { id: expect.any(String), label: "Help page", kind: "link", value: "help.example.com" },
++    ]);
++  });
++
++  it("moves and removes fields", async () => {
++    open(`/items/${itemId}`);
++    await press(/^Edit$/);
++    await press("More options for Secret answer");
++    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
++    await press("More options for Help page");
++    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
++    await press("Save");
++    await saved();
++    await act(() => SyncService.processSyncQueue());
++    expect((await onServer())[0]!.map(({ id }) => id)).toEqual(["b", "a", "c"]);
++  });
++
++  it("removes the last one from the server too", async () => {
++    await useItemStore.getState().updateItem(itemId, { data: { ...login("x").data, ownFields: cleanOwnFields({ ownFields: [] }) } });
++    await SyncService.processSyncQueue();
++    expect(await onServer()).toEqual([undefined]);
++  });
++});
++
++describe("the item page", () => {
++  const view = (ownFields: unknown, isShared = false) =>
++    render(<ItemView item={{ ...login("Bank"), id: "x", data: { ownFields } } as Item} isShared={isShared} />);
++
++  it("hides a hidden value until it is asked for, also on a shared link", () => {
++    for (const isShared of [false, true]) {
++      const { container } = view(FIELDS, isShared);
++      expect(container.innerHTML).not.toContain("blue-otter");
++      fireEvent.click(screen.getByRole("button", { name: "Show secret answer" }));
++      expect(container.textContent).toContain("blue-otter");
++      cleanup();
++    }
++  });
++
++  it("links only to websites, and survives damaged data", () => {
++    view([{ id: "1", label: "Bad", kind: "link", value: "javascript:alert(1)" }]);
++    expect(screen.queryByRole("link")).toBeNull();
++    cleanup();
++    for (const broken of ["text", 7, {}, [null, 1, { label: 1 }]]) expect(() => view(broken)).not.toThrow();
++    cleanup();
++    const { container } = view([{ id: "1", label: "New kind", kind: "future", value: "blue-otter" }]);
++    expect(container.innerHTML).not.toContain("blue-otter");
++  });
++});
++
++it("finds names and values, but never a hidden value", () => {
++  const { items } = useItemStore.getState();
++  const found = (text: string) => searchVault(text, items, []).items.length;
++  expect([found("member"), found("hc-20"), found("secret answer"), found("blue-otter")]).toEqual([1, 1, 1, 0]);
++});
++
++describe("nothing is lost", () => {
++  it("in an offline change", async () => {
++    network.online = false;
++    const changed = [{ ...FIELDS[0], value: "HC-21" }];
++    await useItemStore.getState().updateItem(itemId, { data: { ...login("x").data, ownFields: changed } });
++    useItemStore.setState({ items: [] });
++    await useItemStore.getState().loadItems();
++    expect(useItemStore.getState().items[0].data.ownFields).toEqual(changed);
++    network.online = true;
++    await SyncService.processSyncQueue();
++    expect(await onServer()).toEqual([changed]);
++  });
++
++  it("in a duplicate", async () => {
++    open(`/items/new?type=LOGIN&copy=${itemId}`);
++    await waitFor(() => expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Bank (copy)"));
++    await press("Save");
++    await saved();
++    expect(useItemStore.getState().items.map(({ data }) => data.ownFields)).toEqual([FIELDS, FIELDS]);
++  });
++
++  it("in a shared vault", async () => {
++    const shareKey = await ShareEncryptionService.generateShareKey();
++    const sent = await ShareEncryptionService.encryptForShare(await buildVaultShare(vault, key), shareKey);
++    const seen = await ShareEncryptionService.decryptShare<any>(sent, shareKey);
++    expect(seen.items[0].data.ownFields).toEqual(FIELDS);
++  });
++
++  it.each(["hkb", "zip"] as const)("in an encrypted %s backup", async (format) => {
++    const options = { pin: "123456", password: "zip-password" };
++    const { blob } = await BackupService.createBackup({ format, ...options });
++    const data = format === "hkb"
++      ? await HushKeyBackupService.read(blob, options.pin)
++      : await BackupService.readEncryptedZip(blob, options.password);
++    expect(data.items.map((item) => item.data.ownFields)).toEqual([FIELDS]);
++  });
++
++  it("in a CSV file of any type", async () => {
++    for (const type of Object.values(ItemType)) {
++      const csv = await CSVExporter.exportByType([{ ...withFields(), type }, { ...login("Plain"), type }], type);
++      expect(CSVExporter.parseItems(csv, type).map(({ data }) => data.ownFields), type).toEqual([FIELDS, undefined]);
++    }
++  });
++
++  it("in a CSV cell that was changed by hand", () => {
++    const [item] = CSVExporter.parseItems("Name,Own fields\nBank,PIN is 4417", ItemType.LOGIN);
++    expect(readOwnFields(item.data)).toMatchObject([{ kind: "hidden", value: "PIN is 4417" }]);
++  });
++});
+diff --git a/types.ts b/types.ts
+index e29bac9..e13db4a 100644
+--- a/types.ts
++++ b/types.ts
+@@ -190,8 +190,22 @@ export type ItemData =
+   | ({ type: ItemType.ID_CARD } & IdCardData)
+   | ({ type: ItemType.FILE } & FileData);
+ 
++export type OwnFieldKind = "text" | "hidden" | "date" | "link";
++
++/** A field that a person adds to an item */
++export interface OwnField {
++  id: string;
++  label: string;
++  kind: OwnFieldKind;
++  value: string;
++}
++
++export interface OwnFieldsData {
++  ownFields?: OwnField[];
++}
++
+ export interface Item extends ItemBase {
+-  data: LoginData & CardData & IdentityData & NoteData & WifiData & BankData & DatabaseData & ServerData & SSHKeyData & IdCardData & FileData;
++  data: OwnFieldsData & LoginData & CardData & IdentityData & NoteData & WifiData & BankData & DatabaseData & ServerData & SSHKeyData & IdCardData & FileData;
+ }
+ 
+ export interface UserProfile {

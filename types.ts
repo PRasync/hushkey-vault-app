@@ -190,8 +190,22 @@ export type ItemData =
   | ({ type: ItemType.ID_CARD } & IdCardData)
   | ({ type: ItemType.FILE } & FileData);
 
+export type OwnFieldKind = "text" | "hidden" | "date" | "link";
+
+/** A field that a person adds to an item */
+export interface OwnField {
+  id: string;
+  label: string;
+  kind: OwnFieldKind;
+  value: string;
+}
+
+export interface OwnFieldsData {
+  ownFields?: OwnField[];
+}
+
 export interface Item extends ItemBase {
-  data: LoginData & CardData & IdentityData & NoteData & WifiData & BankData & DatabaseData & ServerData & SSHKeyData & IdCardData & FileData;
+  data: OwnFieldsData & LoginData & CardData & IdentityData & NoteData & WifiData & BankData & DatabaseData & ServerData & SSHKeyData & IdCardData & FileData;
 }
 
 export interface UserProfile {

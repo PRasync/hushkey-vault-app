@@ -9,6 +9,7 @@ import { generateTOTP } from "../../services/passwordGenerator";
 import { checkUrlSupports2FA } from "../../services/twoFactorChecker";
 import { generateWifiQR } from "../../services/wifiDetector";
 import { lastDigits } from "../../utils/itemSummary";
+import { readOwnFields } from "../../utils/ownFields";
 import { CopyButton } from "../ui/CopyButton";
 import { FieldGroup } from "../ui/FieldGroup";
 import { IconButton } from "../ui/IconButton";
@@ -25,6 +26,9 @@ const STRENGTH = {
   medium: { level: 2 as const, text: "Fair", className: "text-lamp" },
   strong: { level: 3 as const, text: "Strong", className: "text-ok" },
 };
+
+const longDate = (value: string) =>
+  isNaN(Date.parse(value)) ? value : new Date(value).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" });
 
 /** One value inside a FieldGroup, with buttons to show and copy it */
 const Value: React.FC<{
@@ -151,6 +155,7 @@ export const ItemView: React.FC<{
   isShared?: boolean;
 }> = ({ item, isShared }) => {
   const data = (item.data ?? {}) as ItemData;
+  const ownFields = readOwnFields(data).filter(({ value }) => value.trim());
   const [showQr, setShowQr] = useState(false);
   const [showPhoto, setShowPhoto] = useState(false);
   const picture = useRef<HTMLDivElement>(null);
@@ -345,6 +350,27 @@ export const ItemView: React.FC<{
           )}
           {showPhoto && <img src={data.cardImage} alt="Photo of the card" className="w-full max-w-sm rounded-card" />}
         </div>
+      )}
+
+      {ownFields.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-body-strong text-ink">Your own fields</h2>
+          <FieldGroup>
+            {ownFields.map(({ id, label, kind, value }, index) => {
+              const common = { id: `${item.id}-own-${id}`, label: label || "No name", value };
+              switch (kind) {
+                case "hidden":
+                  return <Value key={`${id}-${index}`} {...common} mono hidden="••••••••••" />;
+                case "date":
+                  return <Value key={`${id}-${index}`} {...common} text={longDate(value)} />;
+                case "link":
+                  return <WebsiteField key={`${id}-${index}`} label={common.label} value={value} onChange={() => {}} isEditing={false} labelClass="" />;
+                default:
+                  return <Value key={`${id}-${index}`} {...common} />;
+              }
+            })}
+          </FieldGroup>
+        </section>
       )}
 
       {item.notes && item.type !== ItemType.NOTE && (

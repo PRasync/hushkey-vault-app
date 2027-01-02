@@ -15,6 +15,7 @@ import { Item, ItemType } from "../../types";
 import { FileAttachments } from "../components/FileAttachments";
 import { FieldError, errorProps, ItemForm } from "../components/item/ItemForm";
 import { ItemView } from "../components/item/ItemView";
+import { cleanOwnFields } from "../utils/ownFields";
 import { fieldId, findErrors } from "../components/item/fields";
 import { ItemTypeIcon, typeColor, typeInText, typeLabel } from "../components/itemTypes";
 import MoveToVaultModal from "../components/MoveToVaultModal";
@@ -220,7 +221,7 @@ const ItemDetail: React.FC<{ isNew?: boolean }> = ({ isNew = false }) => {
     }
 
     const before = JSON.parse(saved) as Partial<Item>;
-    const data = { ...item.data } as Item["data"];
+    const data = { ...item.data, ownFields: cleanOwnFields(item.data) } as Item["data"];
     if (data.password && (isNew || data.password !== before.data?.password)) {
       data.passwordLastModified = new Date().toISOString();
     }

@@ -12,6 +12,7 @@ import { canLeave } from "../hooks/useUnsavedChanges";
 import { isListed } from "../utils/archive";
 import { itemSummary } from "../utils/itemSummary";
 import { signOutWithWarning } from "../utils/signOut";
+import { ownFieldsText } from "../utils/ownFields";
 import { Item, ItemType } from "../../types";
 import { ItemTypeIcon, typeColor } from "./itemTypes";
 import { SiteIcon } from "./SiteIcon";
@@ -77,6 +78,7 @@ function matchesItem(item: Item, term: string): boolean {
     data?.email,
     data?.firstName,
     data?.lastName,
+    ownFieldsText(data),
   ]
     .filter(Boolean)
     .join(" ")
